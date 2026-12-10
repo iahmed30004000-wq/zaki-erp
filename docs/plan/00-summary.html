@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>خلاصة خطة الفصل</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1315);--ink:light-dark(#14161a,#e9eef0);--mut:light-dark(#566068,#9fb0b8);--ln:light-dark(#d9dfe3,#27343a);--sf:light-dark(#f3f6f7,#151d20);--ac:light-dark(#0b5d63,#5cc9d1);--aci:light-dark(#ffffff,#06181a);--keep:light-dark(#0f7b46,#5fd39a);--keepb:light-dark(#e6f5ed,#12301f);--swap:light-dark(#a85a05,#f0b35c);--swapb:light-dark(#fdf1df,#3a2a10);--drop:light-dark(#b42318,#ff8a7d);--dropb:light-dark(#fdeceb,#3a1512)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.75 "Segoe UI","Noto Sans Arabic","Noto Naskh Arabic","Geeza Pro",Tahoma,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:820px;margin-inline:auto;padding:22px 16px 60px}
+h1{font-size:clamp(26px,7vw,38px);line-height:1.25;margin:0 0 6px;font-weight:800;text-wrap:balance}
+h2{font-size:21px;line-height:1.4;margin:38px 0 10px;font-weight:800;padding-top:14px;border-top:3px solid var(--ink)}
+h3{font-size:17px;margin:0 0 6px;font-weight:700}
+p{margin:8px 0}
+.lead{color:var(--mut);margin:0 0 16px}
+.mut{color:var(--mut);font-size:14px}
+b.n,.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+ul,ol{margin:8px 0;padding-inline-start:22px}
+li{margin:4px 0}
+.three{list-style:none;padding:0;display:grid;gap:10px}
+.three li{background:var(--sf);border-radius:12px;padding:12px 14px;margin:0;border-inline-start:5px solid var(--ac)}
+.figs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:16px 0}
+.figs div{border:1px solid var(--ln);border-radius:12px;padding:10px 8px;text-align:center;grid-column:span 2}
+.figs div:nth-child(-n+2){grid-column:span 3}
+@media(min-width:700px){.figs{grid-template-columns:repeat(5,minmax(0,1fr))}.figs div,.figs div:nth-child(-n+2){grid-column:span 1}}
+.figs b{display:block;font-size:26px;line-height:1.2;font-weight:800}
+.figs span{font-size:13px;color:var(--mut)}
+.figs .k b{color:var(--keep)}.figs .s b{color:var(--swap)}.figs .d b{color:var(--drop)}
+.fig{border:1px solid var(--ln);border-radius:14px;padding:14px;margin:14px 0;background:var(--bg)}
+.cap{font-size:14px;color:var(--mut);margin:10px 0 0}
+.sys{display:grid;gap:10px}
+.box{border-radius:12px;padding:12px 14px;background:var(--sf)}
+.box.erp{background:var(--ac);color:var(--aci)}
+.chips{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.chips li{margin:0;font-size:14px;padding:3px 10px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 35%,transparent)}
+.pipe{display:grid;gap:6px;font-size:14px}
+.pipe div{border:1px dashed var(--ln);border-radius:10px;padding:8px 10px}
+.pipe b{display:block}
+@media(min-width:700px){.sys{grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1fr);align-items:center}}
+.lay{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.lay li{margin:0;border-radius:12px;padding:10px 12px;background:var(--sf);border-inline-start:6px solid var(--ac)}
+.lay li:nth-child(2){margin-inline-start:12px}.lay li:nth-child(3){margin-inline-start:24px}.lay li:nth-child(4){margin-inline-start:36px}
+.lay small{display:block;color:var(--mut);font-size:14px}
+.bar{display:flex;height:46px;border-radius:10px;overflow:hidden;font-weight:700;font-size:14px}
+.bar span{display:grid;place-items:center;color:#fff;padding:0 4px;text-align:center;line-height:1.2}
+.b1{background:#0f7b46}.b2{background:#a85a05}.b3{background:#0b5d63}.b4{background:#5b6770}
+.moves{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px}
+.moves li{margin:0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--ln);padding-bottom:8px}
+.moves li:last-child{border:0;padding:0}
+.tg{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.tg.k{background:var(--keepb);color:var(--keep)}.tg.s{background:var(--swapb);color:var(--swap)}.tg.d{background:var(--dropb);color:var(--drop)}.tg.a{background:var(--sf);color:var(--ink);border:1px solid var(--ln)}
+.cap3{display:grid;gap:12px}
+.cap3 h3{font-size:15px;margin:0 0 4px}
+.steps{list-style:none;padding:0;margin:0;counter-reset:s;display:grid;gap:8px}
+.steps li{margin:0;counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start}
+.steps li::before{content:counter(s);width:34px;height:34px;border-radius:50%;background:var(--ac);color:var(--aci);display:grid;place-items:center;font-weight:800}
+.steps small{display:block;color:var(--mut);font-size:14px}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th,.tbl td{padding:9px 6px;border-bottom:1px solid var(--ln);text-align:start;vertical-align:top}
+.tbl th{font-size:13px;color:var(--mut);font-weight:700}
+.two{display:grid;gap:12px}
+@media(min-width:700px){.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
+.q{border-inline-start:5px solid var(--swap);background:var(--sf);border-radius:10px;padding:10px 12px;margin:8px 0}
+.q b{display:block}
+.how{font-size:14px;color:var(--mut);border-top:1px dashed var(--ln);margin-top:8px;padding-top:6px}
+.how::before{content:"كيف انحسب؟ ";font-weight:700;color:var(--ac)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+.reuse td:first-child{width:30%;vertical-align:top}.reuse .has,.reuse .do{font-weight:700}.reuse .has{color:var(--mut)}.reuse .do{color:var(--keep)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>خطة فصل مدير الطلبات عن المخزون والمالية</h1>
+<p class="lead">خلاصة للمالك · 9/12/2026 · تخطيط بس، ولا سطر كود تغيّر بأي نظام.</p>
+
+<ul class="three">
+  <li><b>مدير الطلبات بيضل للمتاجر:</b> الطلبات، التأكيد، الشحن والمرتجعات، مطابقة شركات الشحن، صفحات الهبوط والبكسل. وبيضل فيه <b>عدّاد مخزون</b> بس، بلا تكاليف.</li>
+  <li><b>نظام جديد اسمه «الإدارة العامة»:</b> البلدان، المخازن، الدفعات، التجميع، النقل، الإتلاف، المحافظ، المصاريف، رأس المال، الأرباح، التحليلات والذكاء. وما بينبنى من الصفر: الكود المجرَّب تبع «مخزون التصنيع» بتيم ذكي، وقواعد المخازن والمحافظ اللي بمدير الطلبات، بينستعملوا فيه.</li>
+  <li><b>الشغل 39 خطوة بجزئين.</b> أول شي الإدارة العامة لحالها (21 خطوة)، وبس تقول «شغّالة» بنلمس المواقع الشغّالة (18 خطوة). كل خطوة تبديلة قطعة وحدة، والتأكيد والشحن والمطابقة ما بيوقفوا ولا يوم.</li>
+</ul>
+
+<div class="figs">
+  <div><b class="n">39</b><span>خطوة</span></div>
+  <div><b class="n">10</b><span>مراحل، بجزئين</span></div>
+  <div class="k"><b class="n">38</b><span>شاشة بتضل</span></div>
+  <div class="s"><b class="n">13</b><span>بتتبدّل</span></div>
+  <div class="d"><b class="n">10</b><span>بتنشال</span></div>
+</div>
+<p class="mut">العدّ من جدول «قطع السيارة» بملف التحليل: كل شاشة بمدير الطلبات اليوم أخدت ملصق واحد.</p>
+
+<h2>1 · النظامين: مين ماسك شو</h2>
+<div class="fig">
+  <div class="sys">
+    <div class="box">
+      <h3>مدير الطلبات · المتاجر</h3>
+      <ul class="chips"><li>الطلبات</li><li>مركز التأكيد</li><li>الشحن والمرتجعات</li><li>المطابقة</li><li>شركات الشحن</li><li>صفحات الهبوط والبكسل</li><li>عدّاد المخزون</li></ul>
+    </div>
+    <div class="pipe">
+      <div><b>من الطلبات للإدارة العامة، فوراً:</b>حجز · شحن · تسليم · مرتجع · مصروف متجر · كشف مطابَق ومعتمد</div>
+      <div><b>من الإدارة العامة للطلبات، فوراً:</b>بضاعة دخلت أو طلعت · ربط المتاجر بالمخازن · المحافظ</div>
+    </div>
+    <div class="box erp">
+      <h3>الإدارة العامة · جديد</h3>
+      <ul class="chips"><li>البلدان والمخازن</li><li>الأصناف والدفعات</li><li>التجميع</li><li>النقل والإتلاف والجرد</li><li>المحافظ والمصاريف</li><li>الإعلانات</li><li>رأس المال والأرباح</li><li>التحليلات والذكاء</li></ul>
+    </div>
+  </div>
+  <p class="cap">إذا انقطع الاتصال، الأحداث بتنتظر بالدور وبتنبعت مرة وحدة بلا تكرار. وكل ليلة النظامين بيتطابقوا، وأي فرق بيطلع تنبيه. وإذا وقع واحد منهم، التاني بيكمّل شغله.</p>
+</div>
+
+<h2>2 · الطبقات الأربع، والمصروف كيف بينزل</h2>
+<div class="fig">
+  <ol class="lay">
+    <li><b>الإدارة العامة · كل البلدان</b><small>اشتراك ذكاء اصطناعي <span class="n">100$</span> ÷ 3 بلدان = <span class="n">33.3$</span> لكل بلد</small></li>
+    <li><b>البلد · الأردن</b><small><span class="n">33.3</span> من فوق + مكتب <span class="n">60</span> = <span class="n">93.3$</span> ÷ مخزنين = <span class="n">46.7$</span></small></li>
+    <li><b>المخزن · مكان وأمين</b><small><span class="n">46.7</span> من فوق + أمين المستودع <span class="n">40</span> = <span class="n">86.7$</span> ÷ متجرين = <span class="n">43.3$</span></small></li>
+    <li><b>المتجر</b><small><span class="n">43.3</span> من فوق + موظفين <span class="n">150</span> + إعلانات <span class="n">200</span> = <b class="n">393.3$</b></small></li>
+  </ol>
+  <p class="cap">هاد مثالك بالحرف، وصار اختبار بالخطة (بالنظام الأرقام بخانتين، والقرش الزايد من التقريب بيروح لأول فرع: 33.34 · 33.33 · 33.33). المصروف بينكتب مرة وحدة بمستواه، والتوزيع حساب مش حركة مصاري، فما بينعدّ مرتين. طريقة التوزيع بتختارها لكل بند: بالتساوي، حسب عدد الطلبات، حسب المبيعات، أو نسبة.</p>
+</div>
+
+<h2>3 · المخزون: الكل = متاح + محجوز + مشحون</h2>
+<div class="fig">
+  <div class="bar" role="img" aria-label="الكل يساوي متاح زائد محجوز زائد مشحون">
+    <span class="b1" style="width:52%">متاح</span><span class="b2" style="width:26%">محجوز</span><span class="b3" style="width:22%">مشحون</span>
+  </div>
+  <ul class="moves">
+    <li><span>تأكيد الطلب، بنفس لحظة التأكيد</span><span><span class="tg k">متاح</span> ← <span class="tg s">محجوز</span></span></li>
+    <li><span>طباعة البوليصة</span><span><span class="tg s">محجوز</span> ← <span class="tg a">مشحون</span></span></li>
+    <li><span>تسليم للزبون</span><span><span class="tg a">مشحون</span> ← برّا «الكل»</span></li>
+    <li><span>مرتجع سليم، بعد العدّ والفحص</span><span><span class="tg a">مشحون</span> ← <span class="tg k">متاح</span></span></li>
+    <li><span>مرتجع تالف أو ناقص</span><span><span class="tg a">مشحون</span> ← <span class="tg d">إتلاف</span></span></li>
+  </ul>
+  <p class="cap">كلمة «على الرف» بتنشال. المخزون للمخزن مش للمتجر، والمتجر مربوط بمخزن أو أكتر بأولوية (عين ترما أول، بعدين قدسيا). الحجز بيضل جوّا مدير الطلبات، والكلفة والدفعات بالإدارة العامة.</p>
+</div>
+
+<h2>4 · الدفعات، التجميع، ورأس المال</h2>
+<p>كل شراء دفعة لحالها بعددها وسعرها: <span class="n">1,200</span> قطّارة بـ<span class="n">0.14</span> والمرة الجاية بـ<span class="n">0.12</span> بيضلوا دفعتين، والأقدم بيطلع أول. الألوان والمقاسات لازم مجموعها يساوي الدفعة، وأي فرق بيوقّف الحفظ.</p>
+<div class="fig">
+  <div class="cap3">
+    <div><h3>قبل: 4 مواد × 10 × 0.1، وخمس قطع جاهزة</h3>
+      <div class="bar"><span class="b1" style="width:66.6%">مواد 4.00</span><span class="b3" style="width:33.4%">جاهز 2.00</span></div></div>
+    <div><h3>فتحت أمر تجميع وسحبت 5 من كل مادة</h3>
+      <div class="bar"><span class="b1" style="width:33.3%">مواد 2.00</span><span class="b2" style="width:33.3%">قيد التجميع 2.00</span><span class="b3" style="width:33.4%">جاهز 2.00</span></div></div>
+    <div><h3>كبست «جاهز»: صار عندك 10 قطع</h3>
+      <div class="bar"><span class="b1" style="width:33.3%">مواد 2.00</span><span class="b3" style="width:66.7%">جاهز 4.00</span></div></div>
+  </div>
+  <p class="cap">رأس المال <b class="n">6.00</b> بالثلاث صور. «اللي بروح من هون برجع هون». نفس الشي بتكاليف النقل بين المخازن وبالإتلاف المعوَّض: القيمة بتنتقل من خانة لخانة وما بتضيع.</p>
+  <p class="how">كلفة القطعة الجديدة = (قيمة المواد المسحوبة 2.00 + التكاليف 0) ÷ 5 قطع = 0.40</p>
+</div>
+<p><b>الإتلاف</b> على أي شي: مادة، دفعة كاملة، جزء من دفعة، أو مكوّن واحد جوّا دفعة (الكراتين بس، الستيكرات بس). «خسارة» بتنقّص رأس المال، و«معوَّض» بيصير مكانه مستحق على شركة الشحن أو المورّد. وبدّه موافقة شخص تاني.</p>
+
+<h2>5 · المصاري</h2>
+<div class="fig">
+  <ol class="steps">
+    <li><div><b>الشركة بتبعت الكشف وبتنطابق أسطره</b><small>المطابقة بتضل بمدير الطلبات، ومالها علاقة بالربح.</small></div></li>
+    <li><div><b>«مستحق على شركة الشحن»</b><small>بيبيّن برأس المال لحد ما تعتمد.</small></div></li>
+    <li><div><b>الاعتماد: المصاري بتنزل بالمحفظة</b><small>محفظة وحدة حقيقية بالإدارة العامة، والحركة عليها وسم المتجر والبلد.</small></div></li>
+    <li><div><b>مصاري كل طلب بتتقسم على منتجاته بعدد القطع</b><small>محصَّل <span class="n">30</span> − أجرة الشحن <span class="n">3</span> = <span class="n">27</span>: منتج أ قطعتين = <span class="n">18</span>، منتج ب قطعة = <span class="n">9</span>.</small></div></li>
+  </ol>
+</div>
+<ul>
+  <li><b>المحفظة</b> بتنعمل مرة وحدة بالإدارة العامة وبتنربط ببلد وبمتجر أو أكتر (قرارك 9/12). المتجر بيشوف محافظه وحركاته هو بس، والرصيد الحقيقي واحد.</li>
+  <li><b>كل حركة</b> فيها: العملة، المحفظة، سعر صرف يومها، وعمولة اختيارية على أي بند.</li>
+  <li><b>مصروف المتجر</b> بينكتب بمدير الطلبات وبيوصل للإدارة العامة فوراً. مصاريف الإدارة العامة ما بترجع للمتجر.</li>
+  <li><b>الإعلانات:</b> الصرف بينسحب لكل حملة، وما بينحسب إلا بعد اعتمادك، وبيتسجّل على المنتج والبلد والمتجر. شحن الحساب بيسجّل المحفظة والمبلغ والعمولة.</li>
+</ul>
+<div class="two">
+  <div class="card"><h3>رأس المال</h3><p>المحافظ + البضاعة الجاهزة + المواد والإكسسوارات + قيد التجميع + بالطريق بين المخازن + المستحقات</p><p class="mut">البضاعة المشحونة بتطلع منه، وبترجع مصاري مع الكشف.</p></div>
+  <div class="card"><h3>الربح الحقيقي</h3><p>ربح الكاش (الداخل − الطالع، كل يوم بسعره) + فرق قيمة المخزون + فرق المستحقات</p><p class="mut">بضاعة اشتريتها وما انباعت مخزون، مش خسارة.</p></div>
+</div>
+
+<h2>6 · شو لقيت بالنظام الحالي</h2>
+<div class="two">
+  <div class="card"><h3>قوي وبيضل</h3><ul>
+    <li>ولا شي بينحذف: كل تصحيح قيد عكسي بسبب.</li>
+    <li>إيدين على الإغلاق والجرد والإخراج، والجرد أعمى.</li>
+    <li>الحجز جوّا معاملة التأكيد.</li>
+    <li>المخازن والنقل والجرد والخيارات موجودين ومبنيين صح.</li>
+    <li>اختبارات بتحرس كل قاعدة مال ومخزون.</li>
+  </ul></div>
+  <div class="card"><h3>ضعيف وبيتصلّح</h3><ul>
+    <li>كل شي جوّا متجر، حتى الإدارة العامة.</li>
+    <li>المخزون للمتجر مش للمخزن.</li>
+    <li>الكلفة إلها ثلاث أجوبة.</li>
+    <li>تكاليف البضاعة ما بتطلع من محفظة.</li>
+    <li>البضاعة التالفة ما بتأثر على الربح.</li>
+    <li>المواد والوصفات والمورّدين موجودين بتيم ذكي، بس مش مربوطين بالمخزون ولا بالمحافظ.</li>
+  </ul></div>
+</div>
+<table class="tbl">
+  <thead><tr><th>المكرر اليوم</th><th>مين بيمسك الشغلة</th></tr></thead>
+  <tbody>
+    <tr><td>«إضافة بلد» بشاشة الدخول وبشاشة البلدان</td><td>البلدان بالإدارة العامة</td></tr>
+    <tr><td>نفس المنتج بمتجرين = منتجين وتوأم ونقل بينهم</td><td>صنف واحد بالإدارة العامة</td></tr>
+    <tr><td>العدد محفوظ بأربع أشكال</td><td>عدّاد واحد لكل مخزن وصنف ولون</td></tr>
+    <tr><td>المحفظة الحقيقية مكررة لكل متجر</td><td>محفظة وحدة مربوطة بالمتاجر</td></tr>
+    <tr><td>صرف الإعلانات بثلاث أماكن وما مسجّل بولا واحد</td><td>طابور اعتماد واحد</td></tr>
+    <tr><td>شركة الشحن وأسعارها مكررة لكل متجر</td><td>شركة تحت البلد، وحساب لكل متجر</td></tr>
+    <tr><td>البضاعة الضايعة بخمس أماكن</td><td>مستند «إتلاف» واحد</td></tr>
+    <tr><td>رأس المال بمركز القيادة وبالإدارة العامة</td><td>الإدارة العامة بتحسب، ومركز القيادة بيقرأ</td></tr>
+    <tr><td>المواد والوصفات بتيم ذكي، والبضاعة الجاهزة بمدير الطلبات</td><td>نموذج واحد: تبع الإدارة العامة (قرارك 9/12). الكود المجرَّب بينستعمل، وتيم ذكي بيعرضه بنفس الكلمات</td></tr>
+    <tr><td>طلب المصروف بتيم ذكي، وتسجيله مرة تانية وين المحفظة</td><td>الطلب والموافقة بتيم ذكي، والمصاري بتتحرك بالإدارة العامة بس</td></tr>
+  </tbody>
+</table>
+
+<h2>7 · شو موجود بكل نظام: بنستعمله وما بنعيد بناءه</h2>
+<p class="mut">قريت كل الأنظمة مرتين: قواعدها، جداولها، عقودها، أبوابها وشاشاتها. هاد اللي لقيته جاهز.</p>
+<table class="tbl reuse">
+  <tbody>
+    <tr><td><b>مدير الطلبات</b></td><td><span class="has">فيه:</span> الحجز بلحظة التأكيد، قواعد المخازن والنقل والإخراج والجرد الأعمى، قواعد المحافظ والشركاء، سحب صرف الإعلانات كل يوم، التحصيل والمطابقة، الثيمات وزر العين.<br><span class="do">بنعمل:</span> القواعد بتنتقل للإدارة العامة زي ما هي. الحجز والمطابقة بيضلوا عنده.</td></tr>
+    <tr><td><b>تيم ذكي</b></td><td><span class="has">فيه:</span> «مخزون التصنيع» كامل: مواد، وحدات وتحويلات، مورّدين، دفعات بصورة الإيصال، وصفات، أوامر تصنيع، جرد بإيدين، تقارير. و«طلب مصروف» و«تحويل بين الصناديق» بموافقات. وباب المهام.<br><span class="do">بنعمل:</span> النموذج واحد، تبع الإدارة العامة (قرارك 9/12): بنستعمل كوده المجرَّب وبننقل بياناته، وشاشته بتيم ذكي بتصير تعرض مخزون الإدارة العامة بكلماتها، آخر شي. طلب المصروف بيضل بتيم ذكي، واللي بيتوافق عليه بيوصل مسودة. مهام أمين المخزن بتنفتح بتيم ذكي.</td></tr>
+    <tr><td><b>مدير صفحات الهبوط</b></td><td><span class="has">فيه:</span> العجلة (عجلة · شبكة · قائمة)، والمتاح بيقرأه من مدير الطلبات.<br><span class="do">بنعمل:</span> بناخد العجلة نفسها. ما بيتغيّر عليه شي.</td></tr>
+    <tr><td><b>مدير الردود</b></td><td><span class="has">فيه:</span> البوت الشغّال ولوحة الردود، الاتنين بيقرأوا «متوفر / خلص» من باب واحد بمدير الطلبات.<br><span class="do">بنعمل:</span> بنزيد على نفس الباب «بيرجع إمتى». بلا ربط جديد.</td></tr>
+    <tr><td><b>مدير المهمات</b></td><td><span class="has">فيه:</span> حسابات الإعلان، صرف كل يوم، أرقام كل منتج.<br><span class="do">بنعمل:</span> الصرف بنقرأه من باب موجود، وهو بياخد كلفة القطعة وربحها من الإدارة العامة.</td></tr>
+    <tr><td><b>مركز القيادة</b></td><td><span class="has">فيه:</span> خريطة رأس المال، الخطط، طابور القرارات وزر الإيقاف.<br><span class="do">بنعمل:</span> بيضل للخطط والقرارات، والأرقام بياخدها من الإدارة العامة بدل ما تنحسب مرتين.</td></tr>
+    <tr><td><b>Zaki Link</b></td><td>تطبيق وصول عن بُعد. ما فيه مخزون ولا مصاري، فما في شي ينربط.</td></tr>
+    <tr><td><b>الاستوديو · الترند · الكليبر · n8n</b></td><td>لاحقاً. إلهم مكان محجوز بشاشة «الربط».</td></tr>
+  </tbody>
+</table>
+
+<h2>8 · قطع السيارة</h2>
+<p><span class="tg k">يضل</span> شغّال وما بيتغيّر · <span class="tg s">يتبدّل</span> قطعة أحسن بنفس المكان · <span class="tg d">ينشال</span> مكرر، وشغله عند غيره</p>
+<table class="tbl">
+  <tbody>
+    <tr><td>الطلبات، العملاء، مركز التأكيد كله، محرر القواعد</td><td><span class="tg k">يضل</span></td></tr>
+    <tr><td>التجهيز، دفعات الشحن، متابعة الشحن، المطابقة، عهدة المندوبين</td><td><span class="tg k">يضل</span></td></tr>
+    <tr><td>أرصدة المخزون: بتصير شاشة العدّاد</td><td><span class="tg s">يتبدّل</span></td></tr>
+    <tr><td>إنشاء شحنة، المرتجعات، المنتجات، التحصيل والكشوف</td><td><span class="tg s">يتبدّل</span></td></tr>
+    <tr><td>البلدان والمتاجر، شركات الشحن، البكسل: لإدارة عامة برّا المتجر</td><td><span class="tg s">يتبدّل</span></td></tr>
+    <tr><td>تشغيلات الإنتاج، حركات المخزون، النقل، الإخراج، الجرد</td><td><span class="tg d">ينشال</span></td></tr>
+    <tr><td>المحافظ، التحويلات، الإغلاق اليومي، الأرباح، الشركاء</td><td><span class="tg d">ينشال</span></td></tr>
+    <tr><td>«إضافة بلد» من شاشة الدخول</td><td><span class="tg d">ينشال</span></td></tr>
+  </tbody>
+</table>
+<p class="mut">اللي بينشال ما بينحذف إلا آخر شي، بعد أسبوع تشغيل نظيف وكلمتك. وكل عنوان قديم بيضل شهر يقول «انتقلت» ويودّيك.</p>
+
+<h2>9 · ترتيب الشغل</h2>
+<p><b>قرارك 9/12 (16:56):</b> الإدارة العامة بتنبنى وبتشتغل لحالها أول، والتغيير على المواقع الشغّالة بيجي آخر شي.</p>
+<h3>الجزء الأول: الإدارة العامة لحالها · ولا موقع شغّال بينلمس</h3>
+<ol class="steps">
+  <li><div><b>الأرض</b><small>نظام إدارة عامة فاضي بتفوت عليه.</small></div></li>
+  <li><div><b>الإدارة العامة، والربط من جهتها</b><small>بلدان، مخازن، وحدات، مورّدين، أصناف. بتحكي مع «مدير طلبات تجريبي» مبني من نفس العقد.</small></div></li>
+  <li><div><b>قلب المصاري</b><small>محافظ، تحويلات، إغلاق، مصاريف بالطبقات، شركاء.</small></div></li>
+  <li><div><b>قلب المخزون</b><small>دفعات، تجميع، نقل، إتلاف، جرد.</small></div></li>
+  <li><div><b>الطلبات ومصاري المتاجر، من جهتها</b><small>العدّاد، كلفة المشحون، الكشف بالقطع، اعتماد الإعلانات. كله على أيام تجريبية.</small></div></li>
+  <li><div><b>الأرقام، الأبواب، الذكاء، وكلمتك</b><small>رأس المال والأرباح، التحليلات، أبواب باقي الأنظمة، الذكاء. وبآخرها بتجرّب أمثلتك بإيدك وبتكتب «الإدارة العامة شغّالة».</small></div></li>
+</ol>
+<h3 style="margin-top:18px">الجزء التاني: المواقع الشغّالة · آخر شي</h3>
+<ol class="steps" style="counter-reset:s 6">
+  <li><div><b>ربط مدير الطلبات</b><small>نسخة تجريبية منه، وأبواب قراءة بس.</small></div></li>
+  <li><div><b>تبديلة العدّاد</b><small>مدير الطلبات بيحجز على العدّاد: الكل، متاح، محجوز، مشحون.</small></div></li>
+  <li><div><b>تبديلة المصاري</b><small>مصروف المتجر والكشف المعتمد والعمولات بينزلوا بمحافظ الإدارة العامة.</small></div></li>
+  <li><div><b>باقي المواقع والانطلاق</b><small>مركز القيادة، مدير المهمات، مدير الردود، تيم ذكي. بعدها تجربة كاملة، يوم الجرد، أسبوع تشغيل، وشيل الشاشات القديمة. و«مخزون التصنيع» بتيم ذكي بيصير يعرض مخزون الإدارة العامة بكلماتها.</small></div></li>
+</ol>
+<p class="mut">الجزء الأول بيتجرّب على موقع تجريبي للإدارة العامة. الجزء التاني بيتجرّب أول على نسخة تجريبية من مدير الطلبات. وأي خطوة بتلمس مصاري أو مخزون أو بيانات زباين أو قاعدة البيانات بتستنى فحص المشرف قبل الدمج.</p>
+
+<h2>10 · الشكل: الوضوح أولاً</h2>
+<ul>
+  <li>كل شاشة شغلة وحدة، وبتعرض بس اللي الشغلة بدها إياه.</li>
+  <li>الرقم المهم أول شي. التفاصيل بكبسة وحدة.</li>
+  <li>كلمات بسيطة، كروت قليلة، مسافات واسعة، وولا جدول محشي أعمدة.</li>
+  <li>إذا الشاشة ما انفهمت بخمس ثواني على الجوال، بتتبسّط قبل ما نقول خلصت.</li>
+</ul>
+<p>الشكل بتشوفه قبل ما ينبنى شي: نموذج بتكبس عليه اسمه <b>«شكل شاشات الإدارة العامة»</b>، وهو الملف <code>07-mockup-preview.html</code>: معاينة، مش معتمد لسا. ولا شاشة بتنرسم قبل ما توافق عليه.</p>
+
+<h2>11 · يوم الانطلاق</h2>
+<ul>
+  <li>الأرقام بتبلّش من يوم الانطلاق. قبل 1/10/2026 مرجع بس.</li>
+  <li>جرد فعلي لكل مخزن (ستيكرات، علب، منتجات)، وعدّ المحافظ. الطلبات بتضل تدخل وتتأكد، بس طباعة البوالص بتوقف وقت الجرد.</li>
+  <li>الطلبات اللي عند شركات الشحن بتنسجّل «مشحون»، واللي بيرجع منها بعد الجرد بيرجع للمخزون.</li>
+  <li>بينتقلوا: مخزن عين ترما وقدسيا ومخزن الأردن، والمحافظ الـ11.</li>
+  <li>الكلف المعروفة لثلاث منتجات بتنحط بالجرد الافتتاحي (الأرقام بنسخة المالك). الرقم المؤقت اللي بالنظام ما بينستعمل.</li>
+  <li>قبله أسبوع «ظل» على النظام الحي: العدّاد بينحسب جنب الحساب القديم وبينقارن كل ساعة. وبعده أسبوع مطابقة كل صبح.</li>
+</ul>
+
+<h2>12 · قرارات بدها كلمتك</h2>
+<div class="q"><b>أ · الكلفة: الأقدم يطلع أول، أو متوسط؟</b>التوصية: الأقدم أول (كل دفعة بسعرها، متل ما وصفت).</div>
+<div class="q"><b>ب · المرتجع بيرجع للمتاح بعد الفحص، أو فوراً؟</b>التوصية: بعد الفحص، متل اليوم.</div>
+<div class="q"><b>ج · الحدود:</b>البلدان والمخازن والمحافظ بالإدارة العامة؛ المتاجر وشركات الشحن والبكسل بمدير الطلبات، بس من إدارة عامة برّا المتجر. التوصية: هيك.</div>
+<div class="q"><b>د · الإدارة العامة نظام لحاله، أو جزء من مدير الطلبات؟</b>التوصية: لحاله، عشان الطلبات ما توقف لو وقع.</div>
+<div class="q"><b>و · مصاري الكشف بتنزل بالمحفظة إيمتى؟</b>التوصية: بالاعتماد، بعد ما كل سطر ياخد حكم والإيصالات تغطي الكشف. والسطر المختلَف عليه بينركن بسبب، عشان ما يعلّق مصاري الكشف كله.</div>
+<div class="q"><b>ز · رقم كلفة واحد بمدير الطلبات؟</b>قاعدة «ما بنبيع الاسترجاع تحت الكلفة» بدها رقم. التوصية: رقم واحد لكل منتج، بتكتبه الإدارة العامة بس، وما بيبيّن بأي شاشة.</div>
+<div class="q"><b>ح · منتج التست:</b>إعلاناته مصروف، ومبيعاته برّا كل حسبة. التوصية: هيك.</div>
+<div class="q"><b>ك · الشركاء:</b>النسب على الربح الحقيقي من يوم الانطلاق، ورصيد كل شريك اليوم بينتقل معه. التوصية: هيك.</div>
+<div class="q"><b>ل · بتشتري بالدَّين من مورّدين؟</b>الخطة مفترضة لا. إذا آه، بتنضاف خطوة.</div>
+<div class="q"><b>س · شاشة «مخزون التصنيع» بتيم ذكي: للعرض بس، ولا شغل كمان؟</b>قرارك حسم الأساس: نموذج واحد، تبع الإدارة العامة. الباقي: الخطة مخلّيتها تعرض مخزون الإدارة العامة، وكل شغلة (استلام، أمر تجميع، جرد) بتفتح الإدارة العامة. لو بدك يشتغلوا منها مباشرة، بتنضاف بعدين.</div>
+<div class="q"><b>ف · الشكل:</b>شوف نموذج «شكل شاشات الإدارة العامة» وقول إذا هيك بدك.</div>
+<p class="mut">انحسموا بقراراتك 9/12 ودخلوا بالخطة: محفظة وحدة مربوطة بالمتاجر · نموذج مخزون واحد تبع الإدارة العامة وبكلماتها («أمر تجميع») · المواقع الشغّالة آخر شي. باقي التفاصيل بملف القرارات.</p>
+
+<h2>13 · شو بحتاج من المشرف</h2>
+<ul>
+  <li>كل محفظة من الـ11 مربوطة بأي متجر اليوم.</li>
+  <li>متاجر الأردن ومخزنها، وإذا موزّعة على مخازن.</li>
+  <li>شركات الشحن وحسابات كل متجر، ونطاق كل بكسل.</li>
+  <li>لكل منتج: تصنيع عنا، تصنيع كامل بالمصنع، أو جاهز. ومواد القطعة للي بينصنّع عنا.</li>
+  <li>الحسابات الإعلانية وأي محفظة بتشحن كل واحد.</li>
+  <li>«مخزون التصنيع» بتيم ذكي: مستعمل فعلياً؟ كم مادة ودفعة ووصفة فيه؟</li>
+  <li>المواقع بدها تسجيل دخول وأنا ما بسجّل. الشاشات اللي بدي أشوفها مكتوبة مرة وحدة بملف القرارات (قسم 5).</li>
+</ul>
+
+<h2>14 · الملفات</h2>
+<table class="tbl">
+  <tbody>
+    <tr><td><code>01-analysis.md</code></td><td>القوي والضعيف والمكرر لكل نظام، شو فيه جاهز وبنستعمله، وقطع السيارة شاشة شاشة.</td></tr>
+    <tr><td><code>02-architecture.md</code></td><td>الحدود، نموذج البيانات، العقود بين الأنظمة، والمعادلات.</td></tr>
+    <tr><td><code>03-build-plan.md</code></td><td>الـ39 خطوة بجزئين: الهدف، الملفات، الاختبارات، الفحص، وقاعدة الدمج.</td></tr>
+    <tr><td><code>04-ui.md</code></td><td>كل شاشة وحالاتها وفلاترها، والعرض: عجلة، شبكة، قائمة. ومع كل شاشة سطر «فحص الوضوح»: شو بتشوف أول شي، وشو ورا الكبسة.</td></tr>
+    <tr><td><code>05-migration-golive.md</code></td><td>النقل والانطلاق والأسبوعين.</td></tr>
+    <tr><td><code>06-open-decisions.md</code></td><td>القرارات المفتوحة والتوصيات، والشاشات اللي بدي أشوفها.</td></tr>
+    <tr><td><code>07-mockup-preview.html</code></td><td>«شكل شاشات الإدارة العامة»: نموذج بتكبس عليه، عشان تشوف الشكل قبل البناء. معاينة، مش معتمد لسا. ملف واحد بيفتح لحاله على الجوال.</td></tr>
+  </tbody>
+</table>
+
+</div>
+</body>
+</html>
