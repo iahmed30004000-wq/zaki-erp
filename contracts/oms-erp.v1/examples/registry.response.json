@@ -1,0 +1,146 @@
+{
+  "system": "oms",
+  "version": "1",
+  "generated_at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "countries": [
+      {
+        "id": "ctry-a",
+        "code": "XA",
+        "name": "بلد تجريبي أ",
+        "currency": "XAA",
+        "minor_unit": 3,
+        "timezone": "UTC",
+        "is_active": true
+      },
+      {
+        "id": "ctry-b",
+        "code": "XB",
+        "name": "بلد تجريبي ب",
+        "currency": "XBB",
+        "minor_unit": 0,
+        "timezone": "UTC",
+        "is_active": true
+      }
+    ],
+    "stores": [
+      {
+        "id": "store-a1",
+        "name": "متجر تجريبي أ",
+        "country_id": "ctry-a",
+        "currency": "XAA",
+        "is_test": false,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "store-b1",
+        "name": "متجر تجريبي ب",
+        "country_id": "ctry-b",
+        "currency": "XBB",
+        "is_test": false,
+        "status": "ACTIVE"
+      },
+      {
+        "id": "store-bench",
+        "name": "متجر اختبار",
+        "country_id": "ctry-a",
+        "currency": "XAA",
+        "is_test": true,
+        "status": "ACTIVE"
+      }
+    ],
+    "warehouses": [
+      {
+        "id": "wh-a1",
+        "country_id": "ctry-a",
+        "name": "مخزن تجريبي أ",
+        "is_active": true
+      },
+      {
+        "id": "wh-b1",
+        "country_id": "ctry-b",
+        "name": "مخزن تجريبي ب",
+        "is_active": true
+      }
+    ],
+    "couriers": [
+      {
+        "code": "COUR1",
+        "name": "شركة شحن تجريبية",
+        "country_id": "ctry-a"
+      }
+    ],
+    "products": [
+      {
+        "id": "prod-1",
+        "store_id": "store-a1",
+        "sku": "SKU-1",
+        "name": "منتج تجريبي ١",
+        "erp_item_id": null,
+        "variants": [
+          {
+            "id": "var-1a",
+            "label": "أزرق",
+            "option_values": [
+              "أزرق"
+            ],
+            "erp_variant_id": null
+          },
+          {
+            "id": "var-1b",
+            "label": "أحمر",
+            "option_values": [
+              "أحمر"
+            ],
+            "erp_variant_id": null
+          }
+        ]
+      },
+      {
+        "id": "prod-2",
+        "store_id": "store-b1",
+        "sku": "SKU-1",
+        "name": "منتج تجريبي ١",
+        "erp_item_id": null,
+        "variants": []
+      },
+      {
+        "id": "prod-3",
+        "store_id": "store-a1",
+        "sku": null,
+        "name": "منتج تجريبي ٢",
+        "erp_item_id": null,
+        "variants": []
+      },
+      {
+        "id": "prod-bench",
+        "store_id": "store-bench",
+        "sku": null,
+        "name": "منتج للتجربة",
+        "erp_item_id": null,
+        "variants": []
+      }
+    ],
+    "campaigns": [
+      {
+        "id": "camp-1",
+        "code": "CMP-1",
+        "external_id": "ext-1",
+        "store_id": "store-a1",
+        "product_id": "prod-1",
+        "platform": "META",
+        "ad_account_id": "acct-1"
+      }
+    ],
+    "expense_categories": [
+      {
+        "code": "MARKETING",
+        "name": "تسويق"
+      },
+      {
+        "code": "OTHER",
+        "name": "أخرى"
+      }
+    ]
+  }
+}

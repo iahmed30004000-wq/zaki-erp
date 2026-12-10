@@ -1,0 +1,11 @@
+{
+  "seq": 18,
+  "type": "courier.changed",
+  "key": "oms:courier.changed:18",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "code": "COUR1",
+    "name": "شركة شحن تجريبية",
+    "country_id": "ctry-a"
+  }
+}

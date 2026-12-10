@@ -1,0 +1,13 @@
+{
+  "code": "NOT_ENOUGH_AVAILABLE",
+  "rows": [
+    {
+      "warehouse_id": "wh-a1",
+      "item_key": "item-1",
+      "variant_key": "var-1a",
+      "available": 3,
+      "reserved": 2,
+      "shipped": 0
+    }
+  ]
+}

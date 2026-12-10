@@ -275,6 +275,63 @@ test('S02: the owner builds the registry — a warehouse with its keeper and pla
   await expect(page.getByText('موقوف').first()).toBeVisible();
 });
 
+test('S03: the owner links the order system (the stand-in), sees its sample stores, cuts the link and gets it back', async ({ page }) => {
+  const FAKE = 'http://127.0.0.1:4010';
+  const fakeKey = { headers: { authorization: 'Bearer test-fake-oms-key' } };
+  await page.request.post(`${FAKE}/__fake/reset`, fakeKey);
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/links');
+  const card = page.getByRole('article', { name: 'مدير الطلبات' });
+  await expect(card.getByText('غير مربوط')).toBeVisible();
+  await expect(page.getByRole('article', { name: 'مدير المهمات' }).getByText('قريبًا')).toBeVisible();
+  await checkLook(page, 'links-empty', 's03');
+
+  await card.getByRole('button', { name: 'اربطه' }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByLabel('عنوان النظام').fill(FAKE);
+  await sheet.getByLabel('المفتاح', { exact: true }).fill('test-fake-oms-key');
+  await sheet.getByLabel(/سر التوقيع/).fill('test-fake-oms-signing');
+  await sheet.getByLabel('شغّل الربط').check();
+  await page.waitForTimeout(500); // the sheet finishes sliding in
+  if (shots) await page.screenshot({ path: 'docs/screens/s03-links-sheet.png' });
+  await sheet.getByRole('button', { name: 'احفظ' }).click();
+  await expect(sheet).toBeHidden();
+
+  // the key is never shown back: only its last four characters when it is opened again
+  await card.getByRole('button', { name: 'الإعدادات' }).click();
+  await expect(page.getByRole('dialog').getByText(/محفوظ ومخفي \(آخره .{4}\)/).first()).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('test-fake-oms-key')).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: 'جرّب الاتصال' }).click();
+  await expect(page.getByRole('dialog').getByText('الاتصال شغّال (الطرف الثاني تجريبي)')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await card.getByRole('button', { name: 'اجلب هسا' }).click();
+  await expect(card.getByText('شغّال', { exact: true })).toBeVisible();
+  await expect(card.getByText('عيّنة تجريبية')).toBeVisible();
+  await checkLook(page, 'links', 's03');
+
+  // the stand-in's sample stores, read-only, tagged
+  await page.goto('/general/stores');
+  await expect(page.locator('tr', { hasText: 'متجر تجريبي أ' }).getByText('عيّنة تجريبية')).toBeVisible();
+  await expect(page.getByText('متجر تجريبي ب').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /عدّل|جديد/ })).toHaveCount(0);
+  await checkLook(page, 'stores', 's03');
+
+  // the link is cut: events happen on the other side, the card turns «مقطوع», and nothing is lost when it comes back
+  await page.request.post(`${FAKE}/__fake/outage?on=1`, fakeKey);
+  await page.request.post(`${FAKE}/__fake/play`, fakeKey);
+  await page.request.post(`${FAKE}/__fake/play`, fakeKey);
+  await page.goto('/links');
+  await card.getByRole('button', { name: 'اجلب هسا' }).click();
+  await expect(card.getByText(/مقطوع/).first()).toBeVisible();
+  await checkLook(page, 'links-cut', 's03');
+  await page.request.post(`${FAKE}/__fake/outage?on=0`, fakeKey);
+  await card.getByRole('button', { name: 'اجلب هسا' }).click();
+  await expect(card.getByText('انجاب')).toBeVisible();
+  await expect(card.getByText('شغّال', { exact: true })).toBeVisible();
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();

@@ -25,6 +25,23 @@ export const SETTING_DEFAULTS = {
   /** Bookkeeping of the daily fetch: when it was last tried, and the last failure (empty = none). Written by the job only. */
   'rates.attemptedAt': '',
   'rates.lastError': '',
+  /** Links (02 §10). Hosts, comma separated, that may be spoken to without https (the owner's own network). Loopback is always allowed. */
+  'links.insecureHosts': '',
+  /** How many events one call of the events door asks for (the contract caps it at 500). */
+  'links.pageSize': 200,
+  /** How many pages one run of the pull takes before it lets go (the next run, a minute later, takes the rest). */
+  'links.maxPagesPerRun': 20,
+  /** A link that has been failing this long turns red on the screen. */
+  'links.redAfterMinutes': 60,
+  /** The wait after a failed delivery doubles from the first figure up to the second, in seconds; there is no cap on the number of tries. */
+  'links.retryBaseSeconds': 5,
+  'links.retryMaxSeconds': 900,
+  /** A call to another system that takes longer than this fails and is retried. */
+  'links.timeoutSeconds': 10,
+  /** How often the background runner pulls and delivers. A poke from the other system makes it sooner. */
+  'links.pullEverySeconds': 60,
+  /** When the first import of countries and warehouses from the order system was done (empty = not yet). */
+  'links.registryImportedAt': '',
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

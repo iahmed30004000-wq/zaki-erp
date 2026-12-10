@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "product-links.request.json",
+  "title": "PUT /api/v1/erp/product-links",
+  "type": "object",
+  "properties": {
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "erp_item_id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "variant_id": {
+                  "$ref": "common.json#/definitions/id"
+                },
+                "erp_variant_id": {
+                  "$ref": "common.json#/definitions/id"
+                }
+              },
+              "required": [
+                "variant_id",
+                "erp_variant_id"
+              ]
+            }
+          }
+        },
+        "required": [
+          "product_id",
+          "erp_item_id",
+          "variants"
+        ]
+      }
+    }
+  },
+  "required": [
+    "links"
+  ]
+}

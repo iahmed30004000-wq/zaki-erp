@@ -6,6 +6,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
 import { type Dec, D, MoneyError, fixed, placesOf } from '../money/decimal';
 import { getSetting } from '../settings/settings';
+import { mirrorChanged } from '../links/mirror';
 import { warehouseHolds } from './holds';
 import { type ListDef, type ListKey, LISTS, type Opt, normName } from './lists';
 
@@ -238,7 +239,32 @@ async function assertUnique(client: Client, key: ListKey, data: Record<string, u
 const toDb = (data: Record<string, unknown>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Prisma.Decimal.isDecimal(v) ? String(v) : v]));
 
-export async function createRow(client: Client, key: ListKey, raw: Raw, userId: string | null): Promise<Opt> {
+/** Runs `fn` in one transaction (the change and the message to the other system are written together, 02 §10.5); inside one already, as it is. */
+function inTx<T>(client: Client, fn: (tx: Client) => Promise<T>): Promise<T> {
+  return '$transaction' in client ? (client as PrismaClient).$transaction((tx) => fn(tx)) : fn(client);
+}
+
+export function createRow(client: Client, key: ListKey, raw: Raw, userId: string | null): Promise<Opt> {
+  return inTx(client, async (tx) => {
+    const row = await createRowIn(tx, key, raw, userId);
+    await mirrorChanged(tx, key, row.id);
+    return row;
+  });
+}
+export function updateRow(client: Client, key: ListKey, id: string, raw: Raw, userId: string | null): Promise<void> {
+  return inTx(client, async (tx) => {
+    await updateRowIn(tx, key, id, raw, userId);
+    await mirrorChanged(tx, key, id);
+  });
+}
+export function setActive(client: Client, key: ListKey, id: string, active: boolean, userId: string | null): Promise<void> {
+  return inTx(client, async (tx) => {
+    await setActiveIn(tx, key, id, active, userId);
+    await mirrorChanged(tx, key, id);
+  });
+}
+
+async function createRowIn(client: Client, key: ListKey, raw: Raw, userId: string | null): Promise<Opt> {
   const def = LISTS[key];
   const data = await prepare(client, key, raw, null);
   await assertUnique(client, key, data, null);
@@ -247,7 +273,7 @@ export async function createRow(client: Client, key: ListKey, raw: Raw, userId: 
   return { id: row.id, label: row.name };
 }
 
-export async function updateRow(client: Client, key: ListKey, id: string, raw: Raw, userId: string | null): Promise<void> {
+async function updateRowIn(client: Client, key: ListKey, id: string, raw: Raw, userId: string | null): Promise<void> {
   const def = LISTS[key];
   const before = await delegate(client, def).findUnique({ where: { id } });
   if (!before) throw new RegistryError('مو موجود');
@@ -262,7 +288,7 @@ export async function updateRow(client: Client, key: ListKey, id: string, raw: R
 }
 
 /** Stop (never delete) or bring back. A row others depend on cannot be stopped, and the sentence says how many. */
-export async function setActive(client: Client, key: ListKey, id: string, active: boolean, userId: string | null): Promise<void> {
+async function setActiveIn(client: Client, key: ListKey, id: string, active: boolean, userId: string | null): Promise<void> {
   const def = LISTS[key];
   const row = await delegate(client, def).findUnique({ where: { id } });
   if (!row) throw new RegistryError('مو موجود');

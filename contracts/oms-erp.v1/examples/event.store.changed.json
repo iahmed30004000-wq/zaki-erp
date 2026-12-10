@@ -1,0 +1,14 @@
+{
+  "seq": 17,
+  "type": "store.changed",
+  "key": "oms:store.changed:17",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "id": "store-a1",
+    "name": "متجر تجريبي أ",
+    "country_id": "ctry-a",
+    "currency": "XAA",
+    "is_test": false,
+    "status": "ACTIVE"
+  }
+}

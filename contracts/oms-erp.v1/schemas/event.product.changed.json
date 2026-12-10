@@ -1,0 +1,83 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "store_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "sku": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "erp_item_id": {
+      "anyOf": [
+        {
+          "$ref": "common.json#/definitions/id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "variants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "option_values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "erp_variant_id": {
+            "anyOf": [
+              {
+                "$ref": "common.json#/definitions/id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "option_values",
+          "erp_variant_id"
+        ]
+      }
+    }
+  },
+  "required": [
+    "id",
+    "store_id",
+    "sku",
+    "name",
+    "erp_item_id",
+    "variants"
+  ],
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "event.product.changed.json",
+  "title": "data of event product.changed"
+}

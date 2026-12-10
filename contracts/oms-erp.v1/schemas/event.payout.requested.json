@@ -1,0 +1,48 @@
+{
+  "type": "object",
+  "properties": {
+    "payout_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "kind": {
+      "enum": [
+        "COMMISSION",
+        "PAYSLIP"
+      ]
+    },
+    "store_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "wallet_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "amount": {
+      "$ref": "common.json#/definitions/decimal"
+    },
+    "currency": {
+      "$ref": "common.json#/definitions/currency"
+    },
+    "period": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "payout_id",
+    "kind",
+    "store_id",
+    "wallet_id",
+    "amount",
+    "currency",
+    "period",
+    "role"
+  ],
+  "description": "A role, never a person's name.",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "event.payout.requested.json",
+  "title": "data of event payout.requested"
+}

@@ -1,0 +1,18 @@
+{
+  "seq": 9,
+  "type": "expense.voided",
+  "key": "oms:expense.voided:9",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "expense_id": "exp-1",
+    "store_id": "store-a1",
+    "country_id": "ctry-a",
+    "type_id": "type-1",
+    "amount": "12.500",
+    "currency": "XAA",
+    "wallet_id": "wal-1",
+    "commission_amount": null,
+    "occurred_on": "2026-12-10",
+    "note": null
+  }
+}

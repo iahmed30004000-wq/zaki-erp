@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "restock.request.json",
+  "title": "PUT /api/v1/erp/restock: a null expected_on clears it",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "expected_on": {
+            "anyOf": [
+              {
+                "$ref": "common.json#/definitions/day"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_qty": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "product_id",
+          "expected_on",
+          "expected_qty"
+        ]
+      }
+    }
+  },
+  "required": [
+    "items"
+  ]
+}

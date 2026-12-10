@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "product_id": "prod-1",
+      "expected_on": "2026-12-20",
+      "expected_qty": 100
+    },
+    {
+      "product_id": "prod-3",
+      "expected_on": null,
+      "expected_qty": null
+    }
+  ]
+}

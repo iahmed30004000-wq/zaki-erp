@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "counters.response.json",
+  "title": "GET /api/v1/erp/counters",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "warehouse_id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "item_key": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "variant_key": {
+            "$ref": "common.json#/definitions/variantKey"
+          },
+          "available": {
+            "type": "integer"
+          },
+          "reserved": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "shipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_seq": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "warehouse_id",
+          "item_key",
+          "variant_key",
+          "available",
+          "reserved",
+          "shipped",
+          "last_seq"
+        ]
+      }
+    },
+    "next_after_key": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "items"
+  ]
+}

@@ -27,3 +27,13 @@ npm test                         # unit + guard tests; the DB tests make and dro
 npm run build
 npm run test:e2e -- --trace off  # Playwright at 360 px, on a database nobody has been set up in
 ```
+
+## The stand-in order system (`tools/fake-oms`)
+
+For tests and `erp-test` only: it answers `oms-erp.v1` from `contracts/oms-erp.v1/examples/`, keeps counters by the reducer of the plan, and plays scripted days. It is never in a production image (`.dockerignore`) and refuses to start without `FAKE_OMS=yes`.
+
+```bash
+FAKE_OMS=yes FAKE_OMS_KEY=test-fake-oms-key npx tsx tools/fake-oms/server.ts
+```
+
+Then, in «الربط», type `http://127.0.0.1:4010` and that key. Its control doors (`/__fake/play`, `/__fake/outage?on=1`, `/__fake/reset`) take the same bearer key.

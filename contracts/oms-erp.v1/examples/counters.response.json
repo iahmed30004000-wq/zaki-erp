@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "warehouse_id": "wh-a1",
+      "item_key": "item-1",
+      "variant_key": "var-1a",
+      "available": 8,
+      "reserved": 2,
+      "shipped": 0,
+      "last_seq": 7
+    }
+  ],
+  "next_after_key": null
+}

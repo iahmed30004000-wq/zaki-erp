@@ -1,0 +1,17 @@
+{
+  "seq": 1,
+  "type": "stock.reserved",
+  "key": "oms:stock.reserved:1",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "order_id": "ord-1",
+    "order_number": "T-1001",
+    "store_id": "store-a1",
+    "order_item_id": "oi-1",
+    "warehouse_id": "wh-a1",
+    "item_key": "item-1",
+    "variant_key": "var-1a",
+    "qty": 2,
+    "counter_seq": 7
+  }
+}

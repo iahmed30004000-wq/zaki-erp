@@ -1,0 +1,22 @@
+{
+  "applied": [
+    {
+      "warehouse_id": "wh-a1",
+      "item_key": "item-1",
+      "variant_key": "var-1a",
+      "available": 10,
+      "reserved": 0,
+      "shipped": 0,
+      "seq": 1
+    },
+    {
+      "warehouse_id": "wh-a1",
+      "item_key": "item-1",
+      "variant_key": "var-1a",
+      "available": 9,
+      "reserved": 0,
+      "shipped": 0,
+      "seq": 2
+    }
+  ]
+}

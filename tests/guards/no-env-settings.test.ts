@@ -9,9 +9,10 @@ describe('only the bootstrap variables are read from the environment', () => {
     expect(bad).toEqual([]);
   });
 
-  it('and the reads live in two files only: core/env.ts and core/db.ts', () => {
+  it('and the reads live in three files only: core/env.ts, core/db.ts, and instrumentation.ts (Next needs the literal NEXT_RUNTIME there)', () => {
     const files = walk('src', (p) => /\.tsx?$/.test(p) && !isTest(p)).filter((f) => envReads(read(f)).length > 0);
-    expect(files.sort()).toEqual(['src/core/db.ts', 'src/core/env.ts']);
+    expect(files.sort()).toEqual(['src/core/db.ts', 'src/core/env.ts', 'src/instrumentation.ts']);
+    expect(envReads(read('src/instrumentation.ts'))).toEqual(['NEXT_RUNTIME']);
   });
 
   it('and the guard can tell: another variable, and a dynamic read, are both caught', () => {

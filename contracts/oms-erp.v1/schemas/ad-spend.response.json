@@ -1,0 +1,98 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "ad-spend.response.json",
+  "title": "GET /api/v1/ad-spend (an EXISTING door, scope ads.spend.read; the ERP reads it in S15)",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "$ref": "common.json#/definitions/day"
+          },
+          "ad_id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "adset_id": {
+            "anyOf": [
+              {
+                "$ref": "common.json#/definitions/id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "campaign_id": {
+            "anyOf": [
+              {
+                "$ref": "common.json#/definitions/id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spend": {
+            "$ref": "common.json#/definitions/decimal"
+          },
+          "currency": {
+            "$ref": "common.json#/definitions/currency"
+          },
+          "impressions": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "link_clicks": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "ad_id",
+          "adset_id",
+          "campaign_id",
+          "spend",
+          "currency",
+          "impressions",
+          "link_clicks"
+        ]
+      }
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "as_of": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "items",
+    "next_cursor",
+    "as_of"
+  ]
+}
