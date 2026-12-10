@@ -20,7 +20,8 @@ vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32));
 const KEY = 'test-fake-oms-key-ABCD1234';
 const SIGNING = 'test-fake-oms-signing-WXYZ9876';
 const URL_ = 'http://127.0.0.1:4010';
-const T0 = new Date('2026-12-10T08:00:00Z');
+// The clock the test lives on starts at the real moment: rows written by the database stamp the real time, and a fixed date goes stale the day it passes.
+const T0 = new Date(Math.floor(Date.now() / 60_000) * 60_000);
 const minutes = (n: number) => new Date(T0.getTime() + n * 60_000);
 
 const ev = (seq: number, type: string, data: unknown = {}) => ({ seq, type, key: `k:${type}:${seq}`, at: T0.toISOString(), data });

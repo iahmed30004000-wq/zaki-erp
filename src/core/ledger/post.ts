@@ -28,6 +28,7 @@ export interface LineDims {
   campaignRef?: string;
   orderRef?: string;
   assemblyOrderId?: string;
+  transferId?: string;
   isCommission?: boolean;
 }
 
@@ -68,7 +69,7 @@ export interface PostResult {
 }
 
 const DIM_KEYS = [
-  'walletId', 'warehouseId', 'itemId', 'batchId', 'expenseTypeId', 'partnerId', 'receivableId', 'countryId', 'storeId', 'campaignRef', 'orderRef', 'assemblyOrderId',
+  'walletId', 'warehouseId', 'itemId', 'batchId', 'expenseTypeId', 'partnerId', 'receivableId', 'countryId', 'storeId', 'campaignRef', 'orderRef', 'assemblyOrderId', 'transferId',
 ] as const;
 
 export async function post(tx: Prisma.TransactionClient, input: EntryInput): Promise<PostResult> {

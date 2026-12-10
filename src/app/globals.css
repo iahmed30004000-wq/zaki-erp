@@ -319,3 +319,26 @@ section.card[aria-label='المجموع'] .bigfig { font-size: 34px; }
   .step i { transition: background .3s; }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 }
+.nw { white-space: nowrap; unicode-bidi: isolate; }
+.lot-lines { display: flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; font-size: 14px; }
+.lot-lines > span { min-width: 0; }
+
+/* ── transfers (S10): quantity rows, the before / after card, the road line ── */
+.qty-row { display: flex; align-items: center; gap: 10px; }
+.qty-row .input { width: 120px; flex: none; }
+.qty-row .grow { flex: 1; min-width: 0; }
+.ba-row { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--sys-border); }
+.ba-row:last-of-type { border-bottom: 0; }
+.ba-grid { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; }
+.ba-fig { font-size: 18px; font-weight: 600; color: var(--sys-heading); font-variant-numeric: tabular-nums; text-align: end; }
+.route { display: flex; align-items: center; gap: 12px; }
+.route .stop { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.route .stop b { color: var(--sys-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.route .rail { flex: none; width: 56px; height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--sys-primary), transparent); position: relative; }
+.route[data-state='SENT'] .rail::after { content: ''; position: absolute; top: -3px; inset-inline-start: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--sys-primary); }
+.route[data-state='RECEIVED'] .rail, .route[data-state='RECEIVED_WITH_DIFFERENCE'] .rail { background: var(--sys-success); }
+.route[data-state='CANCELLED'] .rail { background: var(--sys-border-strong); }
+@media (prefers-reduced-motion: no-preference) {
+  .route[data-state='SENT'] .rail::after { animation: drive 2.4s var(--zk-ease-standard) infinite alternate; }
+  @keyframes drive { from { inset-inline-start: 0; } to { inset-inline-start: calc(100% - 12px); } }
+}

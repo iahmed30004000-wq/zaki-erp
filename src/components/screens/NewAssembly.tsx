@@ -59,16 +59,17 @@ export function ComponentLines({ lines, qty, ticked, problems, canLink, productN
                 <input id={`${idPrefix}-q-${l.itemId}`} className="input" style={{ width: 110 }} inputMode="decimal" dir="ltr" autoComplete="off" aria-label={`كمية ${l.name}`} value={qty[l.itemId] ?? ''} onChange={(e) => onQty(l.itemId, e.target.value)} />
               )}
             </div>
-            <small className="note">
-              متاح {ltr(fig(l.available))} {l.unitName}
-              {l.next ? <> · من دفعة {ltr(l.next.number)} {l.next.day}{l.next.pending ? ' · بدون سعر' : l.next.unitCost ? <> · {ltr(fig(l.next.unitCost, 4))}</> : null}</> : null}
-              {l.after ? <> · + دفعة تانية{l.after.unitCost ? <> {ltr(fig(l.after.unitCost, 4))}</> : null}</> : null}
-            </small>
+            <div className="lot-lines note">
+              <span>متاح {ltr(fig(l.available))} {l.unitName}</span>
+              {l.next && <span>من دفعة <span className="nw">{ltr(l.next.number)}</span> <span className="nw">{ltr(l.next.day)}</span></span>}
+              {l.next && (l.next.pending ? <span>بدون سعر</span> : l.next.unitCost ? <span>السعر {ltr(fig(l.next.unitCost, 4))}</span> : null)}
+              {l.after && <span>+ دفعة تانية{l.after.unitCost ? <> {ltr(fig(l.after.unitCost, 4))}</> : null}</span>}
+            </div>
             {bad && <p className="err" role="alert">{bad}</p>}
             <details>
               <summary>الدفعات</summary>
               <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
-                {l.lots.map((x) => <p key={x.number} className="note">{ltr(x.number)} · {x.day} · {ltr(fig(x.qty))}{x.pending ? ' · بدون سعر' : x.unitCost ? <> · {ltr(fig(x.unitCost, 4))}</> : null}</p>)}
+                {l.lots.map((x) => <p key={x.number} className="note lot-lines"><span className="nw">{ltr(x.number)}</span><span className="nw">{ltr(x.day)}</span><span>{ltr(fig(x.qty))}</span>{x.pending ? <span>بدون سعر</span> : x.unitCost ? <span>{ltr(fig(x.unitCost, 4))}</span> : null}</p>)}
                 {!l.referenced && canLink && onLink && <div className="btn-row"><button type="button" className="btn btn-ghost" onClick={() => onLink(l.itemId)}>اربطه بـ{productName}</button></div>}
               </div>
             </details>

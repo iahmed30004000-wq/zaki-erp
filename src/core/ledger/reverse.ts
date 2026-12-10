@@ -55,6 +55,8 @@ export async function reverse(
           storeId: l.storeId,
           campaignRef: l.campaignRef,
           orderRef: l.orderRef,
+          assemblyOrderId: l.assemblyOrderId,
+          transferId: l.transferId,
           isCommission: l.isCommission,
         })),
       },

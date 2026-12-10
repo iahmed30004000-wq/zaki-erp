@@ -751,6 +751,7 @@ test('S09: the owner opens an assembly order from a product, pulls with the reci
   await expect(page.getByText('خلص', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('كلفة القطعة', { exact: true })).toBeVisible();
   await expect(page.getByText('احفظها وصفة')).toHaveCount(0); // this product already has a recipe
+  await expect(page.locator('.step[data-done="true"]')).toHaveCount(3); // a finished order lights all three stages
   await checkLook(page, 'order-done', 's09');
 
   // a product with no recipe: «كل المكوّنات», pull, finish, and the one-time offer
@@ -779,6 +780,90 @@ test('S09: the owner opens an assembly order from a product, pulls with the reci
   await page.goto('/stock/assembly?tab=done');
   await expect(page.getByRole('listitem', { name: /^أمر/ })).toHaveCount(2);
   await checkLook(page, 'list-done', 's09');
+});
+
+test('S10: the owner sends units to another warehouse with a cost, the receiver counts blind and finds two missing, the cost lands on the 98, and a second transfer is cancelled on the road', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/general/warehouses');
+  await page.getByRole('button', { name: 'مخزن جديد' }).click();
+  const wh = page.getByRole('dialog', { name: 'مخزن جديد' });
+  await wh.getByLabel('اسم المخزن', { exact: true }).fill('مخزن الوصول');
+  await wh.getByRole('combobox', { name: 'البلد' }).click();
+  await wh.getByRole('option', { name: 'الأردن' }).click();
+  await wh.getByRole('button', { name: 'أضف', exact: true }).click();
+  await expect(page.getByText('مخزن الوصول')).toBeVisible();
+
+  await page.goto('/stock/transfers');
+  await expect(page.getByText('ما في شي بالطريق')).toBeVisible();
+  await checkLook(page, 'empty', 's10');
+
+  await page.getByRole('link', { name: 'نقل جديد' }).click();
+  await expect(page.getByRole('heading', { name: 'نقل جديد' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'أرسل', exact: true })).toBeDisabled();
+  await page.getByLabel('من مخزن').selectOption({ label: 'مخزن الربط' });
+  await page.getByLabel('إلى مخزن').selectOption({ label: 'مخزن الوصول' });
+  await page.getByLabel('أضف صنف').selectOption({ label: 'علبة تجريبية' });
+  await page.getByLabel('كمية علبة تجريبية').fill('100');
+  await page.getByText('التكاليف (شحن، جمرك…)').click();
+  await page.getByRole('combobox', { name: 'نوع الكلفة' }).click();
+  await page.getByRole('option', { name: 'نقل داخلي' }).click();
+  await page.getByLabel(/^المبلغ/).fill('10');
+  await page.getByLabel('انحسب من محفظة').selectOption({ label: 'دولار تجريبي' });
+  const card = page.getByRole('region', { name: 'قبل وبعد' });
+  await expect(card).toBeVisible();
+  await expect(card.getByText('0.21', { exact: false }).first()).toBeVisible(); // 100 at 0.11 + 10 over 100
+  await expect(page.getByRole('button', { name: 'أرسل', exact: true })).toBeEnabled();
+  await checkLook(page, 'new', 's10');
+  await page.getByRole('button', { name: 'أرسل', exact: true }).click();
+
+  // on the road: the owner sees what was sent; «استلمت» is the one filled button
+  await expect(page.getByText('بالطريق', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'استلمت' })).toBeVisible();
+  await checkLook(page, 'road', 's10');
+
+  // the receiver counts without the sent figure on the sheet
+  await page.getByRole('button', { name: 'استلمت' }).click();
+  await page.waitForTimeout(500);
+  const rc = page.getByRole('dialog', { name: 'استلمت' });
+  await expect(rc.getByText('100')).toHaveCount(0);
+  await expect(rc.getByRole('button', { name: 'سجّل الوصول' })).toBeDisabled();
+  await rc.getByLabel(/علبة تجريبية/).fill('98');
+  if (shots) await page.screenshot({ path: 'docs/screens/s10-count.png' });
+  await rc.getByRole('button', { name: 'سجّل الوصول' }).click();
+  await expect(page.getByText('وصل بفرق', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/انبعت 100 ووصل 98/)).toBeVisible();
+  await expect(page.getByText('0.212', { exact: false }).first()).toBeVisible(); // (98 × 0.11 + 10) ÷ 98
+  await checkLook(page, 'received', 's10');
+
+  // the list: nothing on the road, the old one is under «القديمة»
+  await page.goto('/stock/transfers');
+  await expect(page.getByText('ما في شي بالطريق')).toBeVisible();
+  await page.getByRole('link', { name: 'القديمة' }).click();
+  await expect(page.getByRole('listitem', { name: /^نقل/ })).toHaveCount(1);
+  await checkLook(page, 'old', 's10');
+
+  // a second one, cancelled on the road: the units come back
+  await page.goto('/stock/transfers/new');
+  await page.getByLabel('من مخزن').selectOption({ label: 'مخزن الربط' });
+  await page.getByLabel('إلى مخزن').selectOption({ label: 'مخزن الوصول' });
+  await page.getByLabel('أضف صنف').selectOption({ label: 'علبة تجريبية' });
+  await page.getByLabel('كمية علبة تجريبية').fill('10');
+  await page.getByRole('button', { name: 'أرسل', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'استلمت' })).toBeVisible();
+  await page.getByRole('button', { name: 'ألغِ النقل' }).click();
+  await page.waitForTimeout(500);
+  const cx = page.getByRole('dialog', { name: 'ألغِ النقل' });
+  if (shots) await page.screenshot({ path: 'docs/screens/s10-cancel.png' });
+  await cx.getByRole('button', { name: 'ألغِ النقل ورجّع القطع' }).click();
+  await expect(page.getByRole('heading', { name: 'النقل بين المخازن' })).toBeVisible();
+  await page.getByRole('link', { name: 'القديمة' }).click();
+  await expect(page.getByText('ملغي', { exact: true }).first()).toBeVisible();
+
+  // the moves show both legs of the first transfer
+  await page.goto('/stock/moves');
+  await expect(page.getByRole('listitem').filter({ hasText: 'نقل داخل' }).first()).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'نقل طالع' }).first()).toBeVisible();
 });
 
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
