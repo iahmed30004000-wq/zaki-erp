@@ -89,6 +89,11 @@ export const SETTING_DEFAULTS = {
   /** The reason a damage order opened by itself for a damaged or missing return carries (picked by name from «أسباب الإتلاف»; the first active one when this name is gone). */
   'damage.returnReason': 'مرتجع تالف',
   'receivables.numberPrefix': 'R-',
+  /** The expense type that takes a gap between a statement and its receipts. */
+  'statement.gapExpenseType': 'فرق تحصيل',
+  /** The expense types of the order system's payouts (a role, never a person). */
+  'payout.type.commission': 'عمولات موظفين',
+  'payout.type.payslip': 'رواتب',
   'counts.numberPrefix': 'C-',
   'counts.pageSize': 40,
   'counts.damageReason': 'فرق جرد',

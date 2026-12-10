@@ -879,7 +879,7 @@ test('S11: the keeper reports 3 damaged units, the owner (a second hand) decides
   await checkLook(page, 'reasons', 's11');
 
   await page.goto('/money/receivables');
-  await expect(page.getByText('ما في تعويضات مستحقة')).toBeVisible();
+  await expect(page.getByText('ما في مستحقات')).toBeVisible();
   await checkLook(page, 'receivables-empty', 's11');
 
   // the keeper reports: four big choices, then what, how many, why
@@ -948,7 +948,7 @@ test('S11: the keeper reports 3 damaged units, the owner (a second hand) decides
   await sh.getByLabel(/كم وصل/).fill('0.33');
   if (shots) await page.screenshot({ path: 'docs/screens/s11-settle.png' });
   await sh.getByRole('button', { name: 'سجّل الاستلام' }).click();
-  await expect(page.getByText('ما في تعويضات مستحقة')).toBeVisible();
+  await expect(page.getByText('ما في مستحقات')).toBeVisible();
   await page.getByRole('link', { name: 'انسدّت' }).click();
   await expect(page.getByText('شركة شحن تجريبية')).toBeVisible();
   await checkLook(page, 'receivables-done', 's11');
@@ -1079,6 +1079,22 @@ test('S13: «مطابقة المخزون» compares with the shop’s counter, l
   await page.getByRole('button', { name: 'سكّر الفرق' }).first().click();
   await expect(page.getByRole('heading', { name: 'ما في فرق' })).toBeVisible();
   await checkLook(page, 'clean', 's13');
+});
+
+test('S14: the receivables screen gains «مستحق على شركات الشحن» and says plainly what it waits for', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/money/receivables');
+  await expect(page.getByRole('heading', { name: 'المستحقات' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'مستحق على شركات الشحن' })).toBeVisible();
+  await checkLook(page, 'all', 's14');
+  await page.getByRole('link', { name: 'مستحق على شركات الشحن' }).click();
+  await expect(page).toHaveURL(/kind=COURIER/);
+  await expect(page.getByText('ما في مستحقات')).toBeVisible();
+  await checkLook(page, 'courier', 's14');
+  await page.getByRole('link', { name: 'انسدّت' }).click();
+  await expect(page.getByRole('list', { name: 'المستحقات' }).or(page.getByText('ما في شي انسدّ'))).toBeVisible();
+  await checkLook(page, 'done', 's14');
 });
 
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {

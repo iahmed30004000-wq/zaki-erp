@@ -1374,3 +1374,82 @@ model CounterWait {
   @@index([status])
   @@map("counter_wait")
 }
+
+/// What the order system told us about one statement of a courier (02 §5.5): its money is booked once at «matched» (a receivable «مستحق على شركة الشحن» and the income per product) and cleared at «approved».
+/// `kind` COLLECTION is cash taken by hand for one order (no courier, no receivable). `total` is what is owed now (the nets of its orders).
+model StatementPosting {
+  id             String             @id @default(uuid())
+  omsStatementId String             @unique
+  /// STATEMENT COLLECTION
+  kind           String             @default("STATEMENT")
+  storeId        String
+  courierCode    String
+  courierName    String
+  currencyCode   String
+  total          Decimal            @db.Decimal(18, 3)
+  feeTotal       Decimal            @default(0) @db.Decimal(18, 3)
+  /// MATCHED APPROVED
+  state          String
+  receivableId   String?
+  receivedTotal  Decimal            @default(0) @db.Decimal(18, 3)
+  gap            Decimal            @default(0) @db.Decimal(18, 3)
+  gapCode        String?
+  matchedOn      DateTime           @db.Date
+  approvedOn     DateTime?          @db.Date
+  createdAt      DateTime           @default(now())
+  orders         StatementOrder[]
+  shares         StatementShare[]
+  receipts       StatementReceipt[]
+
+  @@index([storeId, matchedOn])
+  @@map("statement_posting")
+}
+
+/// One order of a statement as the order system last said it: what the courier collected and its fee. Corrected in place (the ledger keeps every difference).
+model StatementOrder {
+  id         String           @id @default(uuid())
+  postingId  String
+  omsOrderId String
+  collected  Decimal          @db.Decimal(18, 3)
+  courierFee Decimal          @db.Decimal(18, 3)
+  posting    StatementPosting @relation(fields: [postingId], references: [id])
+
+  @@unique([postingId, omsOrderId])
+  @@map("statement_order")
+}
+
+/// One order line's share of the net, by delivered pieces (02 §5.5). It is what BY_SALES and BY_ORDERS weigh from now on. Never a customer field.
+model StatementShare {
+  id             String           @id @default(uuid())
+  postingId      String
+  omsOrderId     String
+  omsOrderItemId String
+  storeId        String
+  itemId         String
+  itemVariantId  String?
+  pieces         Int
+  netAmount      Decimal          @db.Decimal(18, 3)
+  netBase        Decimal          @db.Decimal(18, 6)
+  day            DateTime         @db.Date
+  posting        StatementPosting @relation(fields: [postingId], references: [id])
+
+  @@unique([postingId, omsOrderItemId])
+  @@index([storeId, day])
+  @@map("statement_share")
+}
+
+/// A receipt of the order system's statement approval, into the wallet its user picked. One row per receipt id: a replay posts nothing.
+model StatementReceipt {
+  id            String           @id @default(uuid())
+  postingId     String
+  omsReceiptId  String           @unique
+  walletId      String
+  amount        Decimal          @db.Decimal(18, 3)
+  currencyCode  String
+  occurredOn    DateTime         @db.Date
+  entryId       String
+  posting       StatementPosting @relation(fields: [postingId], references: [id])
+
+  @@index([postingId])
+  @@map("statement_receipt")
+}

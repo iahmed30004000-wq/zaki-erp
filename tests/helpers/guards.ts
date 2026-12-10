@@ -8,7 +8,7 @@ export function routeAsksWho(source: string, path: string, publicRoutes: readonl
   // a handler written as a plain function has no wrapper at all
   if (/export\s+(?:async\s+)?function\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/.test(code)) return false;
   const handlers = (code.match(/export\s+const\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/g) ?? []).length;
-  const wrapped = (code.match(/\bwithAuth\s*(?:<[^>()]*>)?\s*\(/g) ?? []).length;
+  const wrapped = (code.match(/\b(?:withAuth|withDoor)\s*(?:<[^>()]*>)?\s*\(/g) ?? []).length;
   return handlers > 0 && wrapped >= handlers;
 }
 

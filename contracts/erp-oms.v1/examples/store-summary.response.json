@@ -1,0 +1,16 @@
+{
+  "system": "erp",
+  "version": "1",
+  "generated_at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "store_id": "store-a1",
+    "month": "2026-12",
+    "currency": "XAA",
+    "income": "23.00",
+    "cogs": "8.00",
+    "expenses": "5.00",
+    "net": "10.00",
+    "formula": "صافي المتجر = المبيعات الصافية 23.00 − كلفة البضاعة المسلّمة 8.00 − المصاريف 5.00 = 10.00",
+    "tag": "estimate"
+  }
+}

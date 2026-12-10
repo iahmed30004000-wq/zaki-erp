@@ -69,6 +69,7 @@ export function createFakeOms(opts: FakeOptions) {
     idem = new Map();
     outage = false;
     day = 0;
+    statements = 0;
     holes.clear();
     applied.length = 0;
     for (const k of Object.keys(received)) received[k] = [];
@@ -153,6 +154,35 @@ export function createFakeOms(opts: FakeOptions) {
     () => { emit('payout.requested', { payout_id: 'pay-1', kind: 'COMMISSION', store_id: 'store-a1', wallet_id: 'wal-1', amount: '30.000', currency: 'XAA', period: now().toISOString().slice(0, 7), role: 'مؤكد طلبات' }); },
   ];
 
+  /**
+   * A statement of three orders, one of them with two products (02 §5.5): matched, then approved with two receipts into two wallets. The ids are the ones of the
+   * stand-in's own registry (`item-1`, `item-2`, `wal-1`, `wal-2`); a second call plays `stm-s2`, and so on.
+   */
+  let statements = 0;
+  function playStatement() {
+    statements++;
+    const id = `stm-s${statements}`;
+    const day = now().toISOString().slice(0, 10);
+    const line = (oi: string, item: string, pieces: number) => ({ order_item_id: oi, item_key: item, variant_key: '', delivered_pieces: pieces });
+    emit('statement.matched', {
+      statement_id: id, store_id: 'store-a1', courier_code: 'COUR1', courier_name: 'شركة شحن تجريبية', currency: 'XAA', total: '53.000',
+      orders: [
+        { order_id: `ord-${id}-1`, collected: '30.000', courier_fee: '3.000', lines: [line(`oi-${id}-1a`, 'item-1', 2), line(`oi-${id}-1b`, 'item-2', 1)] },
+        { order_id: `ord-${id}-2`, collected: '14.000', courier_fee: '2.000', lines: [line(`oi-${id}-2a`, 'item-1', 1)] },
+        { order_id: `ord-${id}-3`, collected: '14.000', courier_fee: '0.000', lines: [line(`oi-${id}-3a`, 'item-2', 1)] },
+      ],
+    });
+    emit('statement.approved', {
+      statement_id: id,
+      receipts: [
+        { receipt_id: `rcp-${id}-1`, wallet_id: 'wal-1', amount: '40.000', currency: 'XAA', occurred_on: day },
+        { receipt_id: `rcp-${id}-2`, wallet_id: 'wal-2', amount: '13.000', currency: 'XAA', occurred_on: day },
+      ],
+      gap: '0.000', gap_explanation_code: null,
+    });
+    return id;
+  }
+
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'x-stand-in': 'fake-oms' } });
 
@@ -186,6 +216,7 @@ export function createFakeOms(opts: FakeOptions) {
         await poke();
         return json(200, { day, latest_seq: nextSeq - 1 });
       }
+      if (what === 'play-statement') { const id = playStatement(); await poke(); return json(200, { statement_id: id, latest_seq: nextSeq - 1 }); }
       if (what === 'reset') { reset(); return json(200, { ok: true }); }
       if (what === 'outage') { outage = url.searchParams.get('on') === '1'; return json(200, { outage }); }
       if (what === 'hole') { const s = Number.parseInt(url.searchParams.get('seq') ?? '', 10); if (s > 0) holes.add(s); return json(200, { holes: [...holes] }); }
@@ -260,6 +291,7 @@ export function createFakeOms(opts: FakeOptions) {
     fetch: ((input: RequestInfo | URL, init?: RequestInit) => handle(new Request(input, init))) as typeof fetch,
     reset,
     play: () => { SCRIPT[day % SCRIPT.length]?.(); day++; },
+    playStatement,
     setOutage: (on: boolean) => { outage = on; },
     addHole: (seq: number) => holes.add(seq),
     clearHoles: () => holes.clear(),

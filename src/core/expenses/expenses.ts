@@ -44,6 +44,9 @@ export interface NewExpense {
   percents?: Record<string, string> | null;
   day: string;
   note?: string;
+  /** Where it was typed: ERP (default), STORE (the order system), PAYOUT. With `sourceRef` it is unique: the same one is never booked twice. */
+  source?: string;
+  sourceRef?: string;
 }
 
 interface Checked {
@@ -129,6 +132,10 @@ async function amountBaseOf(client: Client, entryId: string): Promise<string> {
 
 export function createExpense(client: Client, input: NewExpense, userId: string | null) {
   return inTx(client, async (tx) => {
+    if (input.source && input.sourceRef) {
+      const had = await tx.expense.findUnique({ where: { source_sourceRef: { source: input.source, sourceRef: input.sourceRef } } });
+      if (had) return had;
+    }
     const type = await tx.expenseType.findUnique({ where: { id: input.expenseTypeId } });
     if (!type || !type.isActive) throw new ExpenseError('BAD_INPUT', 'اختار نوع المصروف');
     const w = await tx.wallet.findUnique({ where: { id: input.walletId } });
@@ -162,7 +169,7 @@ export function createExpense(client: Client, input: NewExpense, userId: string 
         id, expenseTypeId: type.id, amount, currencyCode: w.currencyCode, walletId: w.id, commission, level: c.level,
         countryId: c.countryId, warehouseId: c.warehouseId, storeId: c.storeId, itemId: c.itemId, method: c.method,
         percents: c.percents ?? undefined, occurredOn: new Date(`${day}T00:00:00Z`), note: clean(input.note) || null,
-        source: 'ERP', entryId: entry.id, createdById: userId,
+        source: input.source ?? 'ERP', sourceRef: input.sourceRef ?? null, entryId: entry.id, createdById: userId,
       },
     });
     await rebuildAllocations(tx, monthOf(day), { tree });

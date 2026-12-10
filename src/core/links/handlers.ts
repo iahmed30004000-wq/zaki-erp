@@ -6,6 +6,9 @@ import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { applyAutoLink } from '../items/auto-link';
 import { OMS } from './contract';
+import { onExpenseRecorded, onExpenseVoided } from '../expenses/on-oms-expense';
+import { onPayout } from '../expenses/on-payout';
+import { registerStatementHandlers } from '../statements/register';
 import { registerStockHandlers } from '../stock/mirror/register';
 import { registerHandler } from './inbox';
 
@@ -52,6 +55,10 @@ export function registerLinkHandlers(): void {
   if (registered) return;
   registered = true;
   registerStockHandlers();
+  registerStatementHandlers();
+  registerHandler('expense.recorded', onExpenseRecorded);
+  registerHandler('expense.voided', onExpenseVoided);
+  registerHandler('payout.requested', onPayout);
   registerHandler('store.changed', async (tx, ev) => {
     await upsertStore(tx, ev.source, store.parse(ev.data), await isSample(tx, ev.source));
   });
