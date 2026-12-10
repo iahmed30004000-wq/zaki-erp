@@ -169,3 +169,13 @@ Each line: what · where it was seen · why it was not done now.
 - The «جرد دوري» task opens for every active warehouse each period even when a count is open; it does not look at the counts screen yet.
 - `deliverOutbox` accepts `200–204`; the order system answers `200`, the task system `201`. If a system answers a different success code, it is added there, never guessed.
 - `workspace-erp.v1` has only `approval.approved` built on the ERP's side; the manufacturing export (S32, Workspace's repository) is described in its README as proposed and not built.
+
+## From S19 (assistant, providers, proposals)
+- **The OpenAI-compatible adapter is NOT verified against the vendor's documentation.** The sandbox this was built in could not reach the vendors' documentation hosts (OpenAI, Google AI), so `src/core/ai/providers/openai-compat.ts` implements the common chat-completions shape (`POST {base}/chat/completions`, Bearer key, tools as functions, JSON-string arguments) and is proven only against a stand-in. Verify against the real docs (or a real local server) before the owner relies on it. The Anthropic adapter was checked against the provider's own documentation.
+- **The connector door `/api/mcp` follows the public MCP wire format from memory** (JSON-RPC 2.0 over POST: `initialize`, `notifications/*` → 202, `ping`, `tools/list`, `tools/call`). Check against the current spec before wiring a real chat app to it; no streaming/SSE, no sessions, no resources/prompts.
+- A purchase draft (`PURCHASE_DRAFT`) is a reminder row only — there is no list screen for it yet; the owner sees it through the inbox history. A screen (and a «حوّلها لدفعة» step) belongs with the buying flow.
+- `ADS_APPROVE` and `EXPENSE_VOID` have no «تراجع» (their services have no reverse by design; an expense is cancelled again from its own screen). The card says so before «وافق».
+- The order of providers is set with up/down buttons, not by dragging.
+- «تسجيل دخول» instead of a key is only a sentence for now: no provider offers it officially for API use as far as this build could check; add a provider card for it when one does.
+- Budgets count tokens (thousands), not money: the price of a token differs per provider and is not hard-coded. A money view of AI spend needs a price per provider typed by the owner.
+- The proposal sentence of a kind uses names from the day it is read, not from the day it was made; an item renamed in between reads with the new name.

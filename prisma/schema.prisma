@@ -1620,3 +1620,81 @@ model RestockMark {
 
   @@map("restock_mark")
 }
+
+/// An AI provider the owner linked (S19). The key and the address are sealed secrets (`ai.<id>.key`, `ai.<id>.url`), never columns.
+/// The chain tries the enabled ones in `sortOrder`; `monthlyBudgetK` is thousands of tokens for the month (0 = no cap) — a price is never guessed in code.
+model AiProvider {
+  id             String   @id @default(uuid())
+  name           String   @unique
+  /// ANTHROPIC OPENAI_COMPAT
+  kind           String
+  model          String
+  isLocal        Boolean  @default(false)
+  enabled        Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  monthlyBudgetK Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("ai_provider")
+}
+
+/// Tokens a provider used in a month, so its budget can be checked.
+model AiUsage {
+  id           String @id @default(uuid())
+  providerId   String
+  month        String
+  inputTokens  Int    @default(0)
+  outputTokens Int    @default(0)
+  calls        Int    @default(0)
+
+  @@unique([providerId, month])
+  @@map("ai_usage")
+}
+
+/// What the assistant, a rule or another system PROPOSES. Nothing executes until a person with `proposals.decide` approves it; the ERP's own service then does the work.
+model Proposal {
+  id           String    @id @default(uuid())
+  /// TRANSFER_DRAFT PURCHASE_DRAFT ADS_APPROVE EXPENSE_VOID COUNT_OPEN ALERT_LEVEL
+  kind         String
+  payload      Json
+  /// In words, why: shown on the card.
+  reason       String
+  /// [{label, value, formula}] — the numbers behind it and where each came from.
+  figures      Json
+  /// ASSISTANT CONNECTOR RULE
+  source       String
+  /// The same suggestion is never queued twice while it waits.
+  dedupeKey    String?   @unique
+  /// PENDING REJECTED EXECUTED FAILED UNDONE
+  status       String    @default("PENDING")
+  createdAt    DateTime  @default(now())
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?
+  /// What the execution made (ids for the undo).
+  result       Json?
+  error        String?
+  undoneAt     DateTime?
+  undoneById   String?
+
+  @@index([status, createdAt])
+  @@map("proposal")
+}
+
+/// «مسودة شراء»: what to buy, for which warehouse. Posts nothing; the goods are received later by the ordinary receiving.
+model PurchaseDraft {
+  id          String    @id @default(uuid())
+  number      String    @unique
+  itemId      String
+  warehouseId String
+  qty         Decimal   @db.Decimal(18, 3)
+  /// DRAFT CANCELLED
+  status      String    @default("DRAFT")
+  proposalId  String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  cancelledAt DateTime?
+
+  @@map("purchase_draft")
+}

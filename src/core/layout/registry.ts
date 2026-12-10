@@ -21,6 +21,7 @@ export const NAV_GROUPS: { key: string; label: string }[] = [
   { key: 'stock', label: 'المخزون' },
   { key: 'general', label: 'الإدارة العامة' },
   { key: 'money', label: 'المال' },
+  { key: 'ai', label: 'الذكاء' },
   { key: 'me', label: 'أنا' },
   { key: 'admin', label: 'الإعدادات' },
 ];
@@ -58,6 +59,9 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'partners', href: '/money/partners', label: 'الشركاء', icon: 'group', permission: 'partners.draw', group: 'money' },
   { id: 'rates', href: '/admin/rates', label: 'أسعار الصرف', short: 'الصرف', icon: 'refresh', permission: 'rates.view', group: 'money' },
   { id: 'ledger', href: '/money/ledger', label: 'دفتر القيود', short: 'القيود', icon: 'database', permission: 'ledger.view', group: 'money' },
+  { id: 'assistant', href: '/ai/assistant', label: 'المساعد', icon: 'search', permission: 'ai.use', group: 'ai' },
+  { id: 'inbox', href: '/ai/inbox', label: 'صندوق الموافقات', short: 'الموافقات', icon: 'inbox', permission: 'proposals.decide', group: 'ai' },
+  { id: 'providers', href: '/ai/providers', label: 'المزوّدون', icon: 'cloud', permission: 'ai.settings', group: 'ai' },
   { id: 'mine', href: '/me/layout', label: 'ترتيبي', icon: 'user', permission: null, group: 'me' },
   { id: 'users', href: '/admin/users', label: 'المستخدمين', icon: 'group', permission: 'users.manage', group: 'admin' },
   { id: 'roles', href: '/admin/roles', label: 'الأدوار والصلاحيات', short: 'الأدوار', icon: 'lock', permission: 'roles.manage', group: 'admin' },

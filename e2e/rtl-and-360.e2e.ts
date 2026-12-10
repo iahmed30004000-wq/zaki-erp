@@ -1307,6 +1307,91 @@ test('S18: keys of the systems are made once and revoked; the task link opens on
   expect(await page.getByText(/من طلب بتيم ذكي/).count()).toBeGreaterThan(0); // the note, behind «تفاصيل»
 });
 
+test('S19: with no provider the ready questions still answer and each number explains itself; a provider is linked, asked, its proposal waits in the inbox, is stopped by the red switch, approved once and taken back', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+
+  // no provider: the page says so, the ready questions answer from the ERP itself, every number opens its formula
+  await page.goto('/ai/assistant');
+  await expect(page.getByRole('heading', { name: 'المساعد', level: 1 })).toBeVisible();
+  await expect(page.getByText('ما في مزوّد ذكاء مربوط — الأرقام والشرح شغّالين عادي.')).toBeVisible();
+  await checkLook(page, 'assistant-empty', 's19');
+  await page.getByRole('button', { name: 'قديش رأس المال هلّق؟' }).click();
+  const ans = page.getByRole('region', { name: 'الجواب' });
+  await expect(ans.getByText(/رأس المال هلّق/)).toBeVisible();
+  await expect(ans.getByText('من وين الأرقام؟')).toBeVisible();
+  await ans.getByRole('button', { name: 'كيف انحسب؟' }).first().click();
+  await expect(page.getByRole('dialog').getByText(/رأس المال = المحافظ/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await checkLook(page, 'assistant-ready', 's19');
+  await page.getByLabel('سؤالك').fill('شو وضع المخزون؟');
+  await page.getByRole('button', { name: 'اسأل', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'اربط مزوّد' })).toBeVisible();
+
+  // the providers screen: empty, then one local stand-in is linked (the key is write-only)
+  await page.goto('/ai/providers');
+  await expect(page.getByRole('heading', { name: 'المزوّدون', level: 1 })).toBeVisible();
+  await expect(page.getByText('ما في مزوّد مربوط')).toBeVisible();
+  await expect(page.getByText(/تسجيل الدخول بحساب بدل المفتاح/)).toBeVisible();
+  await checkLook(page, 'providers-empty', 's19');
+  await page.getByRole('button', { name: 'مزوّد جديد' }).click();
+  await page.waitForTimeout(500);
+  const f = page.getByRole('dialog', { name: 'مزوّد جديد' });
+  await f.getByLabel('الاسم', { exact: true }).fill('مزوّد تجريبي');
+  await f.getByLabel('اسم الموديل').fill('test-model');
+  await f.getByLabel(/العنوان/).fill('http://127.0.0.1:4012');
+  await f.getByLabel('المفتاح', { exact: true }).fill('test-fake-ai-key');
+  await f.getByLabel('ميزانية الشهر', { exact: false }).fill('50');
+  await f.getByLabel(/محلّي/).check();
+  if (shots) await page.screenshot({ path: 'docs/screens/s19-provider-new.png' });
+  await f.getByRole('button', { name: 'احفظ' }).click();
+  const row = page.getByRole('listitem').filter({ hasText: 'مزوّد تجريبي' });
+  await expect(row.getByText('شغّال').first()).toBeVisible();
+  await checkLook(page, 'providers', 's19');
+  await row.getByRole('button', { name: 'التفاصيل' }).click();
+  await expect(row.getByText(/محفوظ/)).toBeVisible();
+  await expect(row.getByText('test-fake-ai-key')).toHaveCount(0);
+  await row.getByRole('button', { name: 'جرّب' }).click();
+  await expect(row.getByText('المزوّد ردّ — شغّال')).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/s19-provider-open.png' });
+
+  // a free question through the provider: it reads, proposes, and the proposal only waits
+  await page.goto('/ai/assistant');
+  await expect(page.getByText('ما في مزوّد ذكاء مربوط')).toHaveCount(0);
+  await page.getByLabel('سؤالك').fill('اقترح شراء منتج تجريبي ١');
+  await page.getByRole('button', { name: 'اسأل', exact: true }).click();
+  const a2 = page.getByRole('region', { name: 'الجواب' });
+  await expect(a2.getByText('اقترحت مسودة شراء 25 قطعة، وبتنتظر موافقتك.')).toBeVisible();
+  await expect(a2.getByText('اقتراح انضاف لصندوق الموافقات')).toBeVisible();
+  await checkLook(page, 'assistant-answer', 's19');
+
+  // the inbox: one card, the red switch stops «وافق», resuming lets it through once, «تراجع» takes it back
+  await a2.getByRole('link', { name: 'افتح صندوق الموافقات' }).click();
+  await expect(page.getByRole('heading', { name: 'صندوق الموافقات', level: 1 })).toBeVisible();
+  const card = page.getByRole('region', { name: 'اقتراح' });
+  await expect(card.getByText(/مسودة شراء: منتج تجريبي ١ 25/)).toBeVisible();
+  await expect(card.getByText(/المتاح قليل مقارنة بالطلب/)).toBeVisible();
+  await checkLook(page, 'inbox', 's19');
+  await card.getByRole('button', { name: 'كيف انحسب؟' }).click();
+  await expect(page.getByRole('dialog').getByText(/المتاح = الموجود بالمخازن/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'وقّف التنفيذ' }).click();
+  await expect(page.getByText(/التنفيذ موقوف/)).toBeVisible();
+  await expect(card.getByRole('button', { name: 'وافق' })).toBeDisabled();
+  if (shots) await page.screenshot({ path: 'docs/screens/s19-inbox-stopped.png' });
+  await page.getByRole('button', { name: 'شغّل التنفيذ' }).click();
+  await expect(page.getByText(/التنفيذ موقوف/)).toHaveCount(0);
+  await card.getByRole('button', { name: 'وافق' }).click();
+  await expect(page.getByText('ما في شي بانتظارك')).toBeVisible();
+  await page.getByRole('button', { name: 'شو انعمل قبل؟' }).click();
+  const done = page.getByRole('listitem').filter({ hasText: 'مسودة شراء' });
+  await expect(done.getByText('انعمل')).toBeVisible();
+  await checkLook(page, 'inbox-done', 's19');
+  await done.getByRole('button', { name: 'تراجع' }).click();
+  await expect(done.getByText('تراجعنا عنه')).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/s19-inbox-undone.png' });
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();
