@@ -32,3 +32,12 @@ Each line: what · where it was seen · why it was not done now.
 - **Sample data can never be imported.** «استيراد أولي» refuses when the last registry came from the stand-in; a real order system answers without the `X-Stand-In` header.
 - **The stand-in's reducer ignores per-country negative-stock rules** (it always allows RESERVE below zero, as the sample country does). The real counter (S23) enforces them.
 - **Poke** (`/api/hooks/oms`) triggers a pass in the same process only; with several replicas the other ones pull at their next minute.
+
+## From S04 (items, variants and product links)
+- **Product links are stored here and pushed to the order system by S13.** S04 does not enqueue `PUT /erp/product-links`; the stand-in's `erp_item_id` stays empty until S13 (the push needs the cost and stock figures that step adds).
+- **The warehouse filter of the items list is left out** until stock exists (phase 3); the «الكل / متاح» figures on a card show «—» for the same reason, not a made-up zero.
+- **Keyboard on a component:** Space puts it on the product at once (the pointer path is the only one with a drop position). A mistake is one «تراجع» or one drag out.
+- **Items made from the stand-in are tagged `isSample`** (from the store's flag) and shown «عيّنة تجريبية»; a store product marked test makes a «تجريبي» item hidden from the owner's day unless the chip is on.
+- **A product with a null `source_type` becomes «جاهز»** (READY); the owner changes it in «عدّل». The contract gained an optional `source_type` and `data.pairs` (both optional, v1 stays compatible); the order system's owner must confirm them.
+- **If the automatic linking fails** (it runs after a registry read and after each product event, outside their transaction on a read) the products simply stay in «منتجات بلا ربط» and the button there can be used; nothing is lost.
+- **Store↔warehouse links** (and the keeper's scope screen) are still pending, see S03.

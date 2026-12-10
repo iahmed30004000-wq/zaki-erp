@@ -284,6 +284,7 @@ model Unit {
   createdAt  DateTime @default(now())
   baseUnit   Unit?    @relation("UnitBase", fields: [baseUnitId], references: [id])
   derived    Unit[]   @relation("UnitBase")
+  items      Item[]
 
   @@map("unit")
 }
@@ -295,6 +296,7 @@ model Category {
   kind      String
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
+  items     Item[]
 
   @@unique([name, kind])
   @@map("category")
@@ -438,4 +440,145 @@ model RegistrySnapshot {
   fetchedAt DateTime @default(now())
 
   @@map("registry_snapshot")
+}
+
+/// One stock identity per article, however many stores list it (02 §2). Materials and accessories are items too (kind MATERIAL).
+model Item {
+  id          String         @id @default(uuid())
+  sku         String         @unique
+  name        String
+  /// MATERIAL PRODUCT
+  kind        String
+  /// IN_HOUSE FACTORY READY MIXED
+  sourcing    String
+  unitId      String
+  categoryId  String?
+  hasVariants Boolean        @default(false)
+  isTest      Boolean        @default(false)
+  /// Made from the stand-in's sample products: shown as a sample until the real order system replaces it.
+  isSample    Boolean        @default(false)
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  unit        Unit           @relation(fields: [unitId], references: [id])
+  category    Category?      @relation(fields: [categoryId], references: [id])
+  variants    ItemVariant[]
+  units       ItemUnit[]
+  links       ProductLink[]
+  recipes     Recipe[]
+  servedBy    ComponentUse[] @relation("UseProduct")
+  serves      ComponentUse[] @relation("UseMaterial")
+
+  @@index([kind, isActive])
+  @@map("item")
+}
+
+model ItemVariant {
+  id        String        @id @default(uuid())
+  itemId    String
+  label     String
+  /// The sorted option labels joined: the same colour+size in two stores is one variant.
+  optionKey String
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  item      Item          @relation(fields: [itemId], references: [id])
+  links     VariantLink[]
+
+  @@unique([itemId, optionKey])
+  @@map("item_variant")
+}
+
+/// «كرتونة = 24 علبة»: one of this label is num/den of the item's own unit, exactly (ported: Workspace MaterialUnit).
+model ItemUnit {
+  id         String    @id @default(uuid())
+  itemId     String
+  label      String
+  num        Int
+  den        Int       @default(1)
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  item       Item      @relation(fields: [itemId], references: [id])
+
+  @@unique([itemId, label])
+  @@map("item_unit")
+}
+
+/// A product of the order system tied to its item. AUTO_SKU AUTO_NAME AUTO_PAIR MANUAL.
+model ProductLink {
+  id           String   @id @default(uuid())
+  itemId       String
+  omsProductId String   @unique
+  omsStoreId   String
+  linkedBy     String
+  createdAt    DateTime @default(now())
+  item         Item     @relation(fields: [itemId], references: [id])
+
+  @@index([itemId])
+  @@map("product_link")
+}
+
+model VariantLink {
+  id            String      @id @default(uuid())
+  itemVariantId String
+  omsVariantId  String      @unique
+  itemVariant   ItemVariant @relation(fields: [itemVariantId], references: [id])
+
+  @@map("variant_link")
+}
+
+/// «بيستعمل لـ»: the products a component can serve, many-to-many. A suggestion that orders the assembly screen, never a lock (amendment 10/12).
+model ComponentUse {
+  id             String @id @default(uuid())
+  materialItemId String
+  productItemId  String
+  material       Item   @relation("UseMaterial", fields: [materialItemId], references: [id])
+  product        Item   @relation("UseProduct", fields: [productItemId], references: [id])
+
+  @@unique([materialItemId, productItemId])
+  @@map("component_use")
+}
+
+model Recipe {
+  id         String          @id @default(uuid())
+  itemId     String
+  name       String
+  isDefault  Boolean         @default(false)
+  archivedAt DateTime?
+  createdAt  DateTime        @default(now())
+  item       Item            @relation(fields: [itemId], references: [id])
+  versions   RecipeVersion[]
+
+  @@index([itemId])
+  @@map("recipe")
+}
+
+/// Written once: a change is a new version (a trigger refuses UPDATE and DELETE).
+model RecipeVersion {
+  id          String       @id @default(uuid())
+  recipeId    String
+  version     Int
+  note        String?
+  createdById String
+  createdAt   DateTime     @default(now())
+  recipe      Recipe       @relation(fields: [recipeId], references: [id])
+  lines       RecipeLine[]
+
+  @@unique([recipeId, version])
+  @@map("recipe_version")
+}
+
+model RecipeLine {
+  id               String        @id @default(uuid())
+  versionId        String
+  materialItemId   String
+  position         Int
+  /// What ONE piece takes, in the material's own unit, exactly (6 places).
+  qtyPerUnit       Decimal       @db.Decimal(18, 6)
+  /// As the person typed it, in the unit he chose.
+  enteredQty       Decimal       @db.Decimal(18, 6)
+  enteredText      String
+  enteredUnitLabel String
+  version          RecipeVersion @relation(fields: [versionId], references: [id])
+
+  @@unique([versionId, materialItemId])
+  @@map("recipe_line")
 }

@@ -4,6 +4,7 @@
  */
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { applyAutoLink } from '../items/auto-link';
 import { OMS } from './contract';
 import { registerHandler } from './inbox';
 
@@ -53,7 +54,10 @@ export function registerLinkHandlers(): void {
     await upsertStore(tx, ev.source, store.parse(ev.data), await isSample(tx, ev.source));
   });
   registerHandler('product.changed', async (tx, ev) => {
-    await patchSnapshot(tx, ev.source, 'products', 'id', product.parse(ev.data));
+    const p = product.parse(ev.data);
+    await patchSnapshot(tx, ev.source, 'products', 'id', p);
+    // a product the order system just made gets its item at once; a rename only changes the mirror
+    await applyAutoLink(tx, null, p.id);
   });
   registerHandler('courier.changed', async (tx, ev) => {
     await patchSnapshot(tx, ev.source, 'couriers', 'code', courier.parse(ev.data));

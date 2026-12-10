@@ -94,7 +94,8 @@
             ],
             "erp_variant_id": null
           }
-        ]
+        ],
+        "source_type": "MANUFACTURED"
       },
       {
         "id": "prod-2",
@@ -102,7 +103,8 @@
         "sku": "SKU-1",
         "name": "منتج تجريبي ١",
         "erp_item_id": null,
-        "variants": []
+        "variants": [],
+        "source_type": "MANUFACTURED"
       },
       {
         "id": "prod-3",
@@ -110,7 +112,8 @@
         "sku": null,
         "name": "منتج تجريبي ٢",
         "erp_item_id": null,
-        "variants": []
+        "variants": [],
+        "source_type": "PURCHASED"
       },
       {
         "id": "prod-bench",
@@ -118,7 +121,8 @@
         "sku": null,
         "name": "منتج للتجربة",
         "erp_item_id": null,
-        "variants": []
+        "variants": [],
+        "source_type": null
       }
     ],
     "campaigns": [
@@ -140,6 +144,12 @@
       {
         "code": "OTHER",
         "name": "أخرى"
+      }
+    ],
+    "pairs": [
+      {
+        "product_a_id": "prod-1",
+        "product_b_id": "prod-2"
       }
     ]
   }

@@ -42,6 +42,9 @@ export const SETTING_DEFAULTS = {
   'links.pullEverySeconds': 60,
   /** When the first import of countries and warehouses from the order system was done (empty = not yet). */
   'links.registryImportedAt': '',
+  /** Items (02 §2). A new item's code starts with this (a labelled sample the owner changes), and its unit is the one with this name until he picks another. */
+  'items.skuPrefix': 'ITM-',
+  'items.defaultUnitName': 'عدد',
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

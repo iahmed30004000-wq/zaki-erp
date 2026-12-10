@@ -230,3 +230,23 @@ a.card:active, button.card:active { transform: scale(.985); }
 .auth-box .card { width: 100%; }
 .brand-lg { justify-content: center; font-size: 22px; color: var(--sys-heading); padding: 0; }
 .brand-lg i { width: 44px; height: 44px; border-radius: 14px; font-size: 20px; }
+
+/* ── the recipe builder: drag a component onto the product ── */
+.rb-zone { border: 1.5px dashed var(--sys-border-strong); border-radius: 18px; padding: 14px; display: grid; gap: 10px; background: var(--sys-surface); }
+.rb-zone[data-over] { border-color: var(--sys-primary); background: var(--sys-primary-soft); }
+.rb-product { border-style: solid; background: var(--sys-card); }
+.rb-title { font-size: 15px; color: var(--sys-muted-foreground); font-weight: 600; }
+.rb-line, .rb-comp { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 12px; border-radius: 14px; border: 1px solid var(--sys-border); background: var(--sys-surface); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.rb-line:focus-visible, .rb-comp:focus-visible { outline: 2px solid var(--sys-focus); outline-offset: 2px; }
+.rb-line[data-lifted] { border-color: var(--sys-primary); box-shadow: var(--sys-shadow-raised); }
+.rb-line[data-armed] { border-color: var(--sys-destructive); background: var(--sys-destructive-soft); }
+.rb-comp[data-used] { opacity: .55; }
+.rb-name { flex: 1 1 auto; min-width: 0; }
+.rb-qty { width: 96px; flex: none; min-height: 44px; padding: 0 10px; text-align: center; }
+.rb-unit { width: 88px; flex: none; min-height: 44px; text-align: center; }
+.rb-remove { border-color: var(--sys-destructive); color: var(--sys-destructive); text-align: center; font-weight: 600; min-height: 56px; align-content: center; }
+.rb-remove[data-over] { background: var(--sys-destructive-soft); border-color: var(--sys-destructive); }
+.rb-ghost { position: fixed; z-index: 80; transform: translate(-50%, -50%) scale(1.04); pointer-events: none; padding: 12px 18px; border-radius: 14px; background: var(--sys-primary); color: var(--sys-primary-foreground); font-weight: 600; box-shadow: 0 18px 40px -12px rgb(0 0 0 / .5); }
+@media (prefers-reduced-motion: no-preference) {
+  .rb-line, .rb-comp, .rb-zone { transition: background .15s, border-color .15s, box-shadow .15s, opacity .15s; }
+}

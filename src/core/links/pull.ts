@@ -2,6 +2,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { getSetting } from '../settings/settings';
 import { OMS } from './contract';
+import { applyAutoLink } from '../items/auto-link';
 import { registerLinkHandlers, upsertStore } from './handlers';
 import { type InboxEvent, processInbox, receive, releaseHeld } from './inbox';
 import { type Conn, type Fetcher, LinkError, connOf, omsGet, readEnvelope, scrub } from './oms-client';
@@ -81,6 +82,8 @@ export async function pullRegistry(db: PrismaClient, opts: { fetcher?: Fetcher; 
       await tx.registrySnapshot.upsert({ where: { source: OMS }, create: { source: OMS, data: snap }, update: { data: snap, fetchedAt: now } });
     });
     await markSuccess(db, OMS, { standIn: ans.standIn, now });
+    // every product gets its item or its place in «منتجات بلا ربط»; a failure here leaves products unlinked, which that screen shows
+    await applyAutoLink(db, null).catch(() => undefined);
     return { status: 'OK', stores: stores.length };
   } catch (e) {
     await markFailure(db, OMS, failText(e, conn), now);

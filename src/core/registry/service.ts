@@ -6,6 +6,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
 import { type Dec, D, MoneyError, fixed, placesOf } from '../money/decimal';
 import { getSetting } from '../settings/settings';
+import { inTx } from '../tx';
 import { mirrorChanged } from '../links/mirror';
 import { warehouseHolds } from './holds';
 import { type ListDef, type ListKey, LISTS, type Opt, normName } from './lists';
@@ -238,11 +239,6 @@ async function assertUnique(client: Client, key: ListKey, data: Record<string, u
 
 const toDb = (data: Record<string, unknown>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Prisma.Decimal.isDecimal(v) ? String(v) : v]));
-
-/** Runs `fn` in one transaction (the change and the message to the other system are written together, 02 §10.5); inside one already, as it is. */
-function inTx<T>(client: Client, fn: (tx: Client) => Promise<T>): Promise<T> {
-  return '$transaction' in client ? (client as PrismaClient).$transaction((tx) => fn(tx)) : fn(client);
-}
 
 export function createRow(client: Client, key: ListKey, raw: Raw, userId: string | null): Promise<Opt> {
   return inTx(client, async (tx) => {
