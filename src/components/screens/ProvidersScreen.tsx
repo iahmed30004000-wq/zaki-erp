@@ -45,8 +45,8 @@ function Row({ r, first, last, move, test, onEdit }: { r: ProviderRow; first: bo
   return (
     <div className="rowitem" role="listitem" style={{ display: 'grid', gap: 6 }}>
       <div className="rowitem" style={{ borderBottom: 0, padding: 0 }}>
-        <button type="button" className="btn btn-ghost" aria-label="لفوق" disabled={busy || first} onClick={() => start(async () => { await move(r.id, -1); })}><Icon name="arrow-up" /></button>
-        <button type="button" className="btn btn-ghost" aria-label="لتحت" disabled={busy || last} onClick={() => start(async () => { await move(r.id, 1); })}><Icon name="arrow-down" /></button>
+        <button type="button" className="btn btn-ghost btn-icon" aria-label="لفوق" disabled={busy || first} onClick={() => start(async () => { await move(r.id, -1); })}><Icon name="arrow-up" /></button>
+        <button type="button" className="btn btn-ghost btn-icon" aria-label="لتحت" disabled={busy || last} onClick={() => start(async () => { await move(r.id, 1); })}><Icon name="arrow-down" /></button>
         <b className="grow"><bdi dir="ltr" className="nw">{r.name}</bdi></b>
         <span className={`chip ${s.cls}`}>{s.word}</span>
       </div>

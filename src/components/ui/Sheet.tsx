@@ -23,7 +23,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
         <div className="rowitem" style={{ borderBottom: 0, padding: 0 }}>
           <h2 className="grow" style={{ fontSize: 18, color: 'var(--sys-heading)' }}>{title}</h2>
-          <button type="button" className="btn btn-ghost" aria-label="سكّر" onClick={onClose}><Icon name="close" /></button>
+          <button type="button" className="btn btn-ghost btn-icon" aria-label="سكّر" onClick={onClose}><Icon name="close" /></button>
         </div>
         {children}
       </div>

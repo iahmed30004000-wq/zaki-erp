@@ -58,9 +58,9 @@ function EditLinks({ row, warehouses, save, onClose }: { row: StoreLinkRow; ware
               <div key={id} className="mv-main" role="listitem">
                 <input type="hidden" name="warehouseIds" value={id} />
                 <span className="grow">{i + 1}. {name(id)}</span>
-                <button type="button" className="btn btn-ghost" aria-label="لفوق" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="arrow-up" /></button>
-                <button type="button" className="btn btn-ghost" aria-label="لتحت" disabled={i === ids.length - 1} onClick={() => move(i, 1)}><Icon name="arrow-down" /></button>
-                <button type="button" className="btn btn-ghost" aria-label="شيله" onClick={() => setIds((a) => a.filter((x) => x !== id))}><Icon name="close" /></button>
+                <button type="button" className="btn btn-ghost btn-icon" aria-label="لفوق" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="arrow-up" /></button>
+                <button type="button" className="btn btn-ghost btn-icon" aria-label="لتحت" disabled={i === ids.length - 1} onClick={() => move(i, 1)}><Icon name="arrow-down" /></button>
+                <button type="button" className="btn btn-ghost btn-icon" aria-label="شيله" onClick={() => setIds((a) => a.filter((x) => x !== id))}><Icon name="close" /></button>
               </div>
             ))}
           </div>
