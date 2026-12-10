@@ -73,6 +73,8 @@ A live site that is not yet changed loses nothing by waiting: every one of its c
 | مشحون | units that left the shelf for a customer and are neither delivered nor received back | `shipped` |
 | دفعة | one purchase, one assembly output, one transfer arrival or one opening count, with its own count and unit cost | ERP `Batch` |
 | قيد التجميع | an assembly order that is open | ERP `AssemblyOrder.status = OPEN` |
+| مكوّن | a material or accessory used in assembly (عبوة، غطا، ستيكر، كرتونة…); one list | ERP `Item.kind = MATERIAL` |
+| بيستعمل لـ | the products a component can serve, many-to-many; a suggestion, never a lock | ERP `ComponentUse` |
 | إتلاف | goods written off, as خسارة or as معوَّض | ERP `DamageOrder` |
 | رأس المال | wallets + finished goods + materials + work in progress + goods between our warehouses + receivables | ERP §7 |
 | مستحق على شركة الشحن | a matched statement not yet approved | ERP `Receivable` |
@@ -263,15 +265,28 @@ Consumption (ship, pull into assembly, transfer out, damage of «part of stock»
 
 A batch of an item with variants has one `BatchVariantQty` row per variant. `Σ variant qty = batch qty` is checked at save and by a database trigger-free guard in the posting function; a mismatch blocks the save with «المجموع {x} والدفعة {y} — الفرق {d}» (the owner's example: أحمر 4 + أخضر 3 + أصفر 3 = 10).
 
-### 4.5 Assembly order
+### 4.5 Assembly order — amended by the owner, 10/12 («طلب التجميع أهم شي»)
 
-1. «أمر تجميع جديد»: product, warehouse, optional recipe, optional planned quantity → `AssemblyOrder` OPEN and its output `Batch` with status IN_ASSEMBLY.
-2. «اسحب مواد» at any time: FIFO lots of each material → `AssemblyPull`; journal `WIP ← STOCK_MATERIALS`. «رجّع للمخزون» reverses a pull.
-3. «أضف كلفة» at any time: a cost line paid from a wallet with optional commission; journal `WIP ← WALLET`.
-4. «جاهز»: units produced. Suggested = `min over recipe lines of floor(pulled ÷ qtyPerUnit)`; without a recipe, the smallest pulled quantity among materials counted in «عدد». Editable. For an item with variants the split must sum to it. Journal `STOCK_FINISHED ← WIP` for the whole WIP value; `unit cost = WIP value ÷ units produced`. The ERP sends RECEIPT to the OMS counter.
-5. Materials pulled but not used are either returned before «جاهز» or stay in the cost of the units made. Waste the owner wants to see is written as إتلاف on the WIP (target «مكوّن داخل دفعة»).
+The owner's ruling of 10/12 replaces the earlier text of this section. In short: components are **one list**, each with a many-to-many reference «بيستعمل لـ» to the products it can serve; the order starts from the **product**, shows its components with stock and FIFO price, he **ticks and types** what to pull; a **recipe is optional**; and the recipe itself is built by **drag & drop**.
+
+**Components.** Materials and accessories (عبوة، غطا، ستيكر، كرتونة…) are one list: `Item.kind = MATERIAL`; «مادة» or «إكسسوار» is only a `Category` of it. Each carries a reference `ComponentUse(materialItemId, productItemId)` — «بيستعمل لـ», many-to-many (example: عبوة 10 مل → كمأة ✓ طنين ✓; the same عبوة serves both). It is edited on the component's card (a checklist of products) and inline in the assembly screen (step 2 of the flow below), through `CreatableSelect`-style pickers; no code names a product or a component. A reference **only suggests**: it never blocks pulling an unreferenced component.
+
+**The flow.** One screen, one main button at a time (`04-ui.md` §5 «أمر تجميع جديد»):
+
+1. **Pick the product.** «أمر تجميع جديد» opens the product picker: the same عجلة · شبكة · قائمة switch and the same cards as the stock screen (`ProductPicker`, single choice). Then the warehouse (the person's last one, or the only one). Nothing is saved yet: the order is created at the first «اسحب» or the first «أضف كلفة»; leaving before that saves nothing.
+2. **The components of that product.** The screen lists every component referenced to the product (`ComponentUse`). Each line shows: the **available quantity in the chosen warehouse**; the **FIFO batch it will come from** (its date or number) and its **unit price** (price only with `costs.view`; the server omits it otherwise). A quantity larger than the first batch says «+ دفعة تانية» and the second batch's price in its tap sheet. A button **«كل المكوّنات»** shows the rest of the list, so he can pick anything not referenced; on such a line a plain action «اربطه بـ{المنتج}» adds the reference.
+3. **Tick and type.** He ticks the components he wants and types a quantity for each (fractions allowed, in the component's unit). A quantity above what is available is red and blocks «اسحب» with the sentence «المتاح {x} بس».
+4. **«اسحب».** FIFO lots of each ticked component → one `AssemblyPull` per lot, grouped by `pullNo`; journal `WIP ← STOCK_MATERIALS`. For a sellable item the ISSUE to the OMS counter goes first (§3.6). **He may pull again later** (the list opens again, with what is left) **and «رجّع»** a pull — the whole pull, or one of its lines — a reversing row that restores the same lots (`reversalOfId`).
+5. **«أضف كلفة»** at any time: a cost line from a wallet (type from the cost list, amount, currency, wallet) with an optional commission; journal `WIP ← WALLET`.
+6. **«جاهز».** He **types the pieces made** (for an item with variants the split must sum to it: «المجموع {x} والدفعة {y} — الفرق {d}»); a recipe, if there is one, offers its figure as a tap-to-fill hint, never as a default. The output batch leaves IN_ASSEMBLY: journal `STOCK_FINISHED ← WIP` for the whole WIP value, **unit cost = WIP value ÷ pieces made**; the ERP sends RECEIPT to the OMS counter. `finish(0)` is refused.
+7. **The recipe is optional.** If the product has a default recipe, step 2 shows a field «كم قطعة؟» and its quantities **pre-fill and pre-tick** step 3 (`qtyPerUnit × pieces`); the order keeps the recipe version it was opened with. **Without a recipe nothing is pre-filled or pre-ticked.** After «جاهز» on a product with no recipe the screen offers **«احفظها وصفة»** once: it writes recipe version 1 from what was pulled net of what was returned, per piece made (`pulled ÷ pieces`), and opens the recipe builder to adjust it; «مش هلّق» ends the offer for that order.
+8. Materials pulled but not used are either returned before «جاهز» or stay in the cost of the units made. Waste the owner wants to see is written as إتلاف on the WIP (target «مكوّن داخل دفعة»).
+
+**The recipe builder is drag & drop** (owner, 10/12). On the product's card the recipe is two areas: the product (the drop area, with its lines) and the list of components under it. He **drags a component onto the product**; a line appears with a quantity field already focused, and he types the quantity **per piece** (fractions like `1/50` allowed; unit shown). He **reorders by dragging a line** within the product and **removes by dragging it out** (to the list, or onto a «شيلها» zone that appears while dragging). It is real drag & drop that works **by touch on the phone** (a short press starts the drag; a swipe still scrolls) and by mouse; there are **no arrow buttons**. A keyboard path exists for accessibility without drawing buttons (focus a line, Space to lift, the arrow keys to move, Space to drop). Dropping a component that is not referenced to the product also adds the reference (shown as a quiet line «انربط بالمنتج»; he can undo). Saving writes a new recipe version (written once); the component list is the same one as the assembly screen's.
 
 Assembly never changes capital: every step moves value between `STOCK_MATERIALS`, `WALLET`, `WIP` and `STOCK_FINISHED`.
+
+Data added by this amendment (§8): `ComponentUse`; `AssemblyPull.pullNo`; `AssemblyOrder.recipeVersionId` stays optional; `Recipe.isDefault` stays optional per product. Permissions are unchanged (`assembly.open`, `assembly.pull`, `assembly.finish`, `costs.view`, `items.manage` for the references).
 
 Product sourcing (`Item.sourcing`): `IN_HOUSE` «تصنيع عنا» (recipe + assembly) · `FACTORY` «تصنيع كامل بالمصنع» (received ready from a factory as a purchase batch whose supplier is of kind FACTORY) · `READY` «جاهز» (bought ready) · `MIXED` (both doors open).
 
@@ -494,6 +509,7 @@ model Item           { sku String @unique; name String; kind String /* MATERIAL 
 model ItemVariant    { itemId String; label String; optionKey String; isActive Boolean; @@unique([itemId, optionKey]) }
 model ProductLink    { itemId String; omsProductId String @unique; omsStoreId String; linkedBy String /* AUTO_SKU AUTO_NAME MANUAL */ }
 model VariantLink    { itemVariantId String; omsVariantId String @unique }
+model ComponentUse   { materialItemId String; productItemId String; @@unique([materialItemId, productItemId]) } // «بيستعمل لـ», many-to-many; a suggestion that orders the assembly screen, never a lock (amendment 10/12)
 model Recipe         { itemId String; name String; isDefault Boolean; archivedAt DateTime? }
 model RecipeVersion  { recipeId String; version Int; note String?; createdById String; createdAt DateTime; @@unique([recipeId, version]) } // written once; a change is a new version (ported)
 model RecipeLine     { versionId String; materialItemId String; qtyPerUnit Decimal @db.Decimal(18,6); enteredQty Decimal @db.Decimal(18,6); enteredUnitLabel String; @@unique([versionId, materialItemId]) }
@@ -518,7 +534,7 @@ model ShipLot        { omsOrderId String; omsOrderItemId String; itemId String; 
 model CounterMirror  { warehouseId String; itemId String; itemVariantId String @default(""); reserved Int; shipped Int; lastSeq BigInt; @@unique([warehouseId, itemId, itemVariantId]) }
 model AssemblyOrder  { number String @unique; kind String /* BUILD REWORK */; productItemId String; warehouseId String; recipeVersionId String?; status String /* OPEN DONE CANCELLED */;
                        plannedQty Decimal?; producedQty Decimal?; wasteNote String?; outputBatchId String; openedById String; finishedAt DateTime? }
-model AssemblyPull   { assemblyOrderId String; materialItemId String; batchId String; qty Decimal @db.Decimal(18,3); valueBase Decimal @db.Decimal(18,6); reversalOfId String? @unique }
+model AssemblyPull   { assemblyOrderId String; pullNo Int /* one «اسحب» = one pull, returnable whole or by line */; materialItemId String; batchId String; qty Decimal @db.Decimal(18,3); valueBase Decimal @db.Decimal(18,6); reversalOfId String? @unique }
 model Transfer       { number String @unique; fromWarehouseId String; toWarehouseId String; status String; sentAt DateTime?; receivedAt DateTime?; sentById String; receivedById String? }
 model TransferLine   { transferId String; itemId String; itemVariantId String?; qtySent Decimal; qtyReceived Decimal?; valueOutBase Decimal; unitCostInBase Decimal? }
 model TransferCost   { transferId String; costTypeId String; amount Decimal; currencyCode String; rate Decimal; amountBase Decimal; walletId String; commissionAmount Decimal? }
