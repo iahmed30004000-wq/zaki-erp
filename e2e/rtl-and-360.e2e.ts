@@ -1073,10 +1073,15 @@ test('S13: «مطابقة المخزون» compares with the shop’s counter, l
   const rows = page.getByRole('listitem', { name: '' }).filter({ hasText: 'الموجود' });
   await expect(rows.first()).toBeVisible();
   await checkLook(page, 'diffs', 's13');
-  await rows.first().locator('summary').click();
-  await page.getByLabel('ليش الفرق مقبول؟').first().fill('عدّة تجريبية من المتجر');
-  if (shots) await page.screenshot({ path: 'docs/screens/s13-close.png' });
-  await page.getByRole('button', { name: 'سكّر الفرق' }).first().click();
+  // close every difference the stand-in shows, each with its written reason (usually one; the loop is for a slower start)
+  for (let i = 0; i < 5; i++) {
+    if (await page.getByRole('heading', { name: 'ما في فرق' }).isVisible()) break;
+    await rows.first().locator('summary').click();
+    await page.getByLabel('ليش الفرق مقبول؟').first().fill('عدّة تجريبية من المتجر');
+    if (shots && i === 0) await page.screenshot({ path: 'docs/screens/s13-close.png' });
+    await page.getByRole('button', { name: 'سكّر الفرق' }).first().click();
+    await page.waitForTimeout(800);
+  }
   await expect(page.getByRole('heading', { name: 'ما في فرق' })).toBeVisible();
   await checkLook(page, 'clean', 's13');
 });
@@ -1095,6 +1100,33 @@ test('S14: the receivables screen gains «مستحق على شركات الشح�
   await page.getByRole('link', { name: 'انسدّت' }).click();
   await expect(page.getByRole('list', { name: 'المستحقات' }).or(page.getByText('ما في شي انسدّ'))).toBeVisible();
   await checkLook(page, 'done', 's14');
+});
+
+test('S15: «الإعلانات» says plainly it waits for a day of spend, opens the hand-typed sheet and the top-up sheet, and lists top-ups', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/money/ads');
+  await expect(page.getByRole('heading', { name: 'الإعلانات' })).toBeVisible();
+  // the stand-in's day may or may not have been pulled yet (the job runs at its time of day): both states are plain
+  await expect(page.getByRole('button', { name: 'اعتمد الكل' }).or(page.getByText('ما في صرف بانتظارك'))).toBeVisible();
+  await checkLook(page, 'pending', 's15');
+  if (await page.getByRole('button', { name: 'اعتمد الكل' }).isVisible()) {
+    await expect(page.getByText('بدّها ربط بمنتج')).toBeVisible();
+    await page.getByRole('button', { name: 'ارفض' }).first().click();
+    const rej = page.getByRole('dialog', { name: 'ارفض هالصرف' });
+    await expect(rej).toBeVisible();
+    await expect(rej.getByLabel('ليش؟')).toBeVisible(); // a reason is asked for, never optional
+    await page.keyboard.press('Escape');
+  }
+  await page.getByRole('button', { name: 'صرف بإيدي' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'صرف بإيدي' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.goto('/money/ads?tab=topups');
+  await expect(page.getByText('ما في شحن لسا')).toBeVisible();
+  await checkLook(page, 'topups', 's15');
+  await page.goto('/money/ads?tab=approved');
+  await expect(page.getByText('ما في معتمد لسا')).toBeVisible();
+  await checkLook(page, 'approved', 's15');
 });
 
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {

@@ -33,8 +33,8 @@ export interface NewMovement {
 }
 
 /** The expense type a commission is booked under: found by the name the owner keeps in the settings. */
-export async function commissionTypeId(tx: Client): Promise<string> {
-  const name = await getSetting(tx, 'wallets.transferCommissionType');
+export async function commissionTypeId(tx: Client, named?: string): Promise<string> {
+  const name = named ?? (await getSetting(tx, 'wallets.transferCommissionType'));
   const t = await tx.expenseType.findFirst({ where: { name, isActive: true } });
   if (!t) throw new WalletError('BAD_INPUT', `ما في نوع مصروف اسمه «${name}» — أضفه من «أنواع المصاريف»`);
   return t.id;

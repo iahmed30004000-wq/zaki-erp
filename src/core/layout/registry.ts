@@ -51,6 +51,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'receivables', href: '/money/receivables', label: 'المستحقات', short: 'المستحقات', icon: 'inbox', permission: 'receivables.view', group: 'money' },
   { id: 'closing', href: '/money/closing', label: 'الإغلاق اليومي', short: 'الإغلاق', icon: 'check', permission: 'wallets.view', group: 'money' },
   { id: 'expenses', href: '/money/expenses', label: 'المصاريف', icon: 'arrow-up', permission: 'wallets.view', group: 'money' },
+  { id: 'ads', href: '/money/ads', label: 'الإعلانات', icon: 'bar-chart', permission: 'ads.approve', group: 'money' },
   { id: 'partners', href: '/money/partners', label: 'الشركاء', icon: 'group', permission: 'partners.draw', group: 'money' },
   { id: 'rates', href: '/admin/rates', label: 'أسعار الصرف', short: 'الصرف', icon: 'refresh', permission: 'rates.view', group: 'money' },
   { id: 'ledger', href: '/money/ledger', label: 'دفتر القيود', short: 'القيود', icon: 'database', permission: 'ledger.view', group: 'money' },

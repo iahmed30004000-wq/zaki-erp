@@ -91,6 +91,13 @@ export const SETTING_DEFAULTS = {
   'receivables.numberPrefix': 'R-',
   /** The expense type that takes a gap between a statement and its receipts. */
   'statement.gapExpenseType': 'فرق تحصيل',
+  /** Ads (02 §5.8): the expense types of approved spend, of a test product's spend and of a top-up's commission; when the daily pull runs and how far back it reads. */
+  'ads.expenseType': 'صرف إعلانات',
+  'ads.testExpenseType': 'إعلانات منتجات تجريبية',
+  'ads.commissionType': 'عمولة شحن الحسابات الإعلانية',
+  'ads.pullAt': '07:00',
+  'ads.pullDays': 7,
+  'ads.pageSize': 200,
   /** The expense types of the order system's payouts (a role, never a person). */
   'payout.type.commission': 'عمولات موظفين',
   'payout.type.payslip': 'رواتب',

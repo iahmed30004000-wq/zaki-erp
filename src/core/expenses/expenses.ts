@@ -76,7 +76,7 @@ async function check(client: Client, tree: Tree, input: NewExpense): Promise<Che
     countryId = w.countryId;
   } else if (level === 'STORE') {
     storeId = input.storeId?.trim() || null;
-    if (!storeId || !(await client.storeMirror.findFirst({ where: { id: storeId, isTest: false } }))) throw new ExpenseError('BAD_INPUT', 'اختار المتجر');
+    if (!storeId || !(await client.storeMirror.findFirst({ where: { id: storeId, ...(input.source === 'ADS' ? {} : { isTest: false }) } }))) throw new ExpenseError('BAD_INPUT', 'اختار المتجر');
     itemId = input.itemId?.trim() || null;
     if (itemId && !(await client.item.findUnique({ where: { id: itemId } }))) throw new ExpenseError('BAD_INPUT', 'المنتج مو موجود');
     // the country follows the store only when the ERP knows that country (the order system's are imported once, on request)

@@ -1453,3 +1453,91 @@ model StatementReceipt {
   @@index([postingId])
   @@map("statement_receipt")
 }
+
+/// One day of one campaign's spend, as the order system pulled it from the ad platform (02 §5.8), or typed by hand. PENDING counts nowhere: only the owner's approval turns it into an expense.
+model AdSpendDay {
+  id           String    @id @default(uuid())
+  day          DateTime  @db.Date
+  /// The order system's campaign id; a hand-typed entry is `manual:<id>`.
+  campaignRef  String
+  adAccountRef String?
+  storeId      String?
+  omsProductId String?
+  itemId       String?
+  currencyCode String
+  amount       Decimal   @db.Decimal(18, 3)
+  /// OMS (pulled) MANUAL (typed in the ERP) OMS_MANUAL (typed on the order system's bench)
+  source       String
+  /// PENDING APPROVED REJECTED
+  status       String    @default("PENDING")
+  rejectReason String?
+  /// The ad-account wallet that paid it (set when it is approved).
+  walletId     String?
+  expenseId    String?
+  note         String?
+  decidedById  String?
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([source, campaignRef, day])
+  @@index([status, day])
+  @@index([walletId, day])
+  @@map("ad_spend_day")
+}
+
+/// Money moved from a real wallet into an ad account's wallet, with the commission the platform or the exchanger took. The money itself is the wallet transfer it points at.
+model AdTopUp {
+  id           String   @id @default(uuid())
+  number       String   @unique
+  transferId   String   @unique
+  fromWalletId String
+  adWalletId   String
+  amount       Decimal  @db.Decimal(18, 3)
+  currencyCode String
+  commission   Decimal  @default(0) @db.Decimal(18, 3)
+  occurredOn   DateTime @db.Date
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  @@index([adWalletId, occurredOn])
+  @@map("ad_top_up")
+}
+
+/// «بدّها ربط بمنتج» answered once: which item a campaign sells (remembered for the next day).
+model AdCampaignMap {
+  id          String   @id @default(uuid())
+  campaignRef String   @unique
+  itemId      String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@map("ad_campaign_map")
+}
+
+/// Which wallet of kind AD_ACCOUNT is the order system's ad account (remembered once).
+model AdAccountLink {
+  id           String   @id @default(uuid())
+  adAccountRef String   @unique
+  walletId     String
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  @@map("ad_account_link")
+}
+
+/// Derived: the commissions of an ad account's top-ups in a month, spread over that account's approved spend of the month by amount (02 §5.8). Rebuilt, never typed.
+model AdCommissionShare {
+  id          String   @id @default(uuid())
+  month       String
+  adWalletId  String
+  spendDayId  String
+  itemId      String?
+  storeId     String?
+  countryId   String?
+  amountBase  Decimal  @db.Decimal(18, 6)
+  createdAt   DateTime @default(now())
+
+  @@index([month, adWalletId])
+  @@map("ad_commission_share")
+}

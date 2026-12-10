@@ -5,6 +5,7 @@
  */
 import { db } from '@/core/db';
 import { getSetting } from '@/core/settings/settings';
+import { pullAdsOncePerDay } from './pull-ad-spend';
 import { runLinkPass } from './pass';
 import { rebuildOncePerDay } from './rebuild-allocations';
 import { reconcileOncePerDay } from './reconcile-stock';
@@ -35,6 +36,11 @@ export function startRunner(): void {
       await reconcileOncePerDay(db);
     } catch (e) {
       console.error('stock reconciliation failed:', e instanceof Error ? e.message : 'unknown');
+    }
+    try {
+      await pullAdsOncePerDay(db);
+    } catch (e) {
+      console.error('ad spend pass failed:', e instanceof Error ? e.message : 'unknown');
     }
     setTimeout(loop, wait * 1000).unref();
   };

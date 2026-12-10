@@ -140,3 +140,9 @@ Each line: what · where it was seen · why it was not done now.
 - **`order.facts`** is still held: the delivered-pieces basis comes from the statements' shares, which is what BY_SALES and BY_ORDERS need. Its handler (order states for the alerts) belongs with S17.
 - **The expense allocations of the current month are rebuilt nightly** (and when an expense is typed), not at every statement; BY_SALES / BY_ORDERS therefore see a new statement at the next rebuild.
 - The stand-in's `playStatement` uses its own ids (`item-1`, `item-2`, `wal-1`, `wal-2`, `store-a1`); on `erp-test` those must exist for the scripted statement to be booked, otherwise the line stops and says which id is unknown.
+
+## From S15 (ads)
+- The pull sums the order system's ad-spend door per (day, campaign, currency); a campaign that changes currency mid-day becomes two rows. Fine for now; revisit if a real feed does it.
+- «اعتمد المحدد» approves rows one by one in one request; a very long list (hundreds of days) could be batched with progress.
+- Commission spread is rebuilt per month and ad wallet each time a day is approved; a month with no approved spend keeps its commission as a plain expense without product tags.
+- No chart of spend per product yet (S17 analytics).
