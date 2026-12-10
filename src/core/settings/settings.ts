@@ -45,6 +45,16 @@ export const SETTING_DEFAULTS = {
   /** Items (02 §2). A new item's code starts with this (a labelled sample the owner changes), and its unit is the one with this name until he picks another. */
   'items.skuPrefix': 'ITM-',
   'items.defaultUnitName': 'عدد',
+  /** Wallets (02 §5.3). A transfer's number is this prefix and six digits; its commission and an opening count's day follow the owner's words. */
+  'wallets.transferPrefix': 'T-',
+  /** The expense type a transfer's commission is booked under (picked by name from «أنواع المصاريف»). */
+  'wallets.transferCommissionType': 'عمولات تحويل',
+  /** The earliest day a movement may be dated: before it is a typing slip, not a late registration. */
+  'wallets.earliestDay': '2020-01-01',
+  /** A word of explanation for a closing difference is at least this many characters. */
+  'closing.minExplanationChars': 3,
+  /** How many movements a wallet page draws before «أقدم». */
+  'wallets.pageSize': 40,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

@@ -250,3 +250,15 @@ a.card:active, button.card:active { transform: scale(.985); }
 @media (prefers-reduced-motion: no-preference) {
   .rb-line, .rb-comp, .rb-zone { transition: background .15s, border-color .15s, box-shadow .15s, opacity .15s; }
 }
+
+/* wallets (S05): a figure that is the point of its card */
+.bigfig { font-size: 24px; font-weight: 600; color: var(--sys-heading); line-height: 1.25; font-variant-numeric: tabular-nums; }
+.bigfig small { font-size: 14px; font-weight: 500; color: var(--sys-muted-foreground); }
+section.card[aria-label='المجموع'] .bigfig { font-size: 34px; }
+.mv-row { display: grid; gap: 4px; padding: 12px 4px; border-bottom: 1px solid var(--sys-border); }
+.mv-row:last-child { border-bottom: 0; }
+.mv-row > .mv-main { display: flex; align-items: baseline; gap: 10px; }
+.mv-row .mv-main .grow { flex: 1; min-width: 0; }
+.mv-pos { color: var(--sys-success); }
+.mv-neg { color: var(--sys-destructive); }
+.mv-row[data-reversed='true'] .mv-main { text-decoration: line-through; opacity: .6; }
