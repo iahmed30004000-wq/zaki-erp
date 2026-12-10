@@ -9,6 +9,7 @@ import { OMS } from './contract';
 import { onManualSpend } from '../ads/on-manual-spend';
 import { onExpenseRecorded, onExpenseVoided } from '../expenses/on-oms-expense';
 import { onPayout } from '../expenses/on-payout';
+import { onOrderFacts } from '../statements/on-order-facts';
 import { registerStatementHandlers } from '../statements/register';
 import { registerStockHandlers } from '../stock/mirror/register';
 import { registerHandler } from './inbox';
@@ -57,6 +58,7 @@ export function registerLinkHandlers(): void {
   registered = true;
   registerStockHandlers();
   registerStatementHandlers();
+  registerHandler('order.facts', onOrderFacts);
   registerHandler('expense.recorded', onExpenseRecorded);
   registerHandler('expense.voided', onExpenseVoided);
   registerHandler('payout.requested', onPayout);

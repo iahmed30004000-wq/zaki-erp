@@ -98,6 +98,10 @@ export const SETTING_DEFAULTS = {
   'ads.pullAt': '07:00',
   'ads.pullDays': 7,
   'ads.pageSize': 200,
+  /** Capital and profit (02 §7): when the nightly snapshot and proof run, and how many rows a drill-down opens before «أكتر». */
+  'capital.snapshotAt': '23:30',
+  'capital.drillTake': 60,
+  'profit.listTake': 30,
   /** The expense types of the order system's payouts (a role, never a person). */
   'payout.type.commission': 'عمولات موظفين',
   'payout.type.payslip': 'رواتب',

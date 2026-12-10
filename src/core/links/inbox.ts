@@ -35,6 +35,10 @@ const KNOWN = new Set<string>(OMS_EVENT_TYPES);
 export function registerHandler(type: string, fn: Handler): void {
   handlers.set(type, fn);
 }
+/** For tests only: take a handler away again, so a type is «known but not built yet». */
+export function forgetHandler(type: string): void {
+  handlers.delete(type);
+}
 export const hasHandler = (type: string) => handlers.has(type);
 export const handledTypes = () => [...handlers.keys()];
 

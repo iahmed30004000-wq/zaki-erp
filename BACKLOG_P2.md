@@ -146,3 +146,10 @@ Each line: what · where it was seen · why it was not done now.
 - «اعتمد المحدد» approves rows one by one in one request; a very long list (hundreds of days) could be batched with progress.
 - Commission spread is rebuilt per month and ad wallet each time a day is approved; a month with no approved spend keeps its commission as a plain expense without product tags.
 - No chart of spend per product yet (S17 analytics).
+
+## From S16 (capital and profit)
+- «مسلَّم ولسا ما إجا كشفه» expects the order's `total` (what the customer pays) before the courier's fee: the contract's `delivery_fee` is not clearly the courier's. Ask the order system's owner which field is the expected net, then subtract it.
+- The nightly proof compares each night's kept capital with the ledger as it stood when it was written (posted-at stamp) and checks the identity from lines. It does not yet compare the stock accounts with the batches' remaining value (batches in assembly and unpriced receipts make a clean rule non-trivial); the figure is a good candidate for P2.
+- The profit screen's by-store / by-product / by-country rows are the day-to-day profit (income at the statement, cost at delivery); the real profit above differs from them by goods shipped and not yet paid for. A bridge row «بضاعة مشحونة» between the two would make that visible.
+- Profit has no country/store filter on the three-term real profit yet (the period is the only filter); the by-node rows cover those.
+- A warehouse filter on capital attributes goods on the road to the warehouse they left from.
