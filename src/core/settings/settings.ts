@@ -63,6 +63,16 @@ export const SETTING_DEFAULTS = {
   'partners.places': 2,
   /** How many partner moves the list draws before «أقدم». */
   'partners.pageSize': 40,
+  /** Stock (02 §4). A batch's number is this prefix and six digits. */
+  'stock.batchPrefix': 'B-',
+  /** A receipt's written reason for having no photo is at least this many characters. */
+  'stock.minProofNoteChars': 3,
+  /** The biggest receipt photo, in kilobytes. */
+  'stock.proofMaxKb': 4096,
+  /** The expense type a price difference on goods that already left is booked under (picked by name from «أنواع المصاريف»). */
+  'stock.priceDifferenceType': 'فرق أسعار الدفعات',
+  /** How many batches or moves a list draws before «أقدم». */
+  'stock.pageSize': 40,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

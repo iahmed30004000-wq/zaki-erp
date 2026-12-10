@@ -1,10 +1,15 @@
 import { notFound } from 'next/navigation';
+import { Decimal } from '@/core/money/decimal';
+import { BatchesPanel } from '@/components/screens/BatchesPanel';
 import { EditItem, UnitsPanel, UsesChecklist, VariantsPanel } from '@/components/screens/ItemPanels';
 import { RecipeBuilder, type BuilderComponent } from '@/components/screens/RecipeBuilder';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
 import { KIND_LABEL, LINK_LABEL, SOURCING_LABEL, type Kind, type Sourcing } from '@/core/items/labels';
 import { recipesOf } from '@/core/items/recipes';
+import { baseCurrency, todayOf } from '@/core/rates/rates';
+import { batchesOfItem, stockFigures } from '@/core/stock/figures';
+import { addCostAction, correctPriceAction, priceBatchAction } from '../../receive/actions';
 import { addUnitAction, addUseAction, addVariantAction, archiveUnitAction, removeUseAction, saveRecipeAction, setItemActiveAction, setVariantActiveAction, toggleUseAction, updateItemAction } from '../actions';
 
 // Clarity check. Seen first: the item's name, its kind and a line of chips, then — for a product — its recipe builder (the one filled button), for a material — the products it serves · Behind a tap: «عدّل», and the folded sections (the store products tied to it, colours and sizes, pack units).
@@ -23,6 +28,16 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     db.registrySnapshot.findUnique({ where: { source: 'OMS' } }),
     db.storeMirror.findMany({ select: { id: true, name: true } }),
   ]);
+  const withCost = me.permissions.has('costs.view');
+  const canAddCost = me.permissions.has('batches.add_cost');
+  const [batches, figures, wallets, today, base] = await Promise.all([
+    batchesOfItem(db, id, { withCost }),
+    stockFigures(db, { itemId: id, withCost }),
+    canAddCost ? db.wallet.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, currencyCode: true } }) : Promise.resolve([]),
+    todayOf(db),
+    baseCurrency(db),
+  ]);
+  const onHand = figures.reduce((a, f) => a.plus(f.onHand), new Decimal(0));
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const omsProducts = new Map(((snap?.data as { products?: { id: string; name: string }[] } | null)?.products ?? []).map((p) => [p.id, p.name]));
 
@@ -82,11 +97,16 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         {item.isSample && <span className="chip chip-warn">عيّنة تجريبية</span>}
         {item.isTest && <span className="chip">تجريبي</span>}
         {!item.isActive && <span className="chip chip-bad">موقوف</span>}
-        <span className="chip">الكل — · متاح —</span>
+        <span className="chip">الكل <bdi dir="ltr">{onHand.toString()}</bdi> · متاح <bdi dir="ltr">{onHand.toString()}</bdi></span>
         {canEdit && <EditItem item={{ id, name: item.name, kind, sourcing: item.sourcing as Sourcing, categoryId: item.categoryId, isTest: item.isTest, isActive: item.isActive }} categories={categories.map((c) => ({ id: c.id, label: c.name }))} update={updateItemAction.bind(null, id)} setActive={setItemActiveAction.bind(null, id)} />}
       </div>
       {builder}
       {uses}
+      <section className="card" aria-label="الدفعات" style={{ display: 'grid', gap: 10 }}>
+        <h2>الدفعات</h2>
+        <p className="note">كل دفعة بعددها وسعرها. اللي أقدم بيطلع أول.</p>
+        <BatchesPanel rows={batches} baseCurrency={base} wallets={wallets.map((w) => ({ id: w.id, label: w.name, currencyCode: w.currencyCode }))} today={today} canAddCost={canAddCost} addCost={addCostAction} priceIt={priceBatchAction} correct={correctPriceAction} />
+      </section>
       {kind === 'PRODUCT' && (
         <details className="card">
           <summary>منتجات المتاجر المربوطة ({item.links.length})</summary>
