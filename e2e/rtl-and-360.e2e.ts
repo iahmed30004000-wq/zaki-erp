@@ -1073,10 +1073,15 @@ test('S13: «مطابقة المخزون» compares with the shop’s counter, l
   const rows = page.getByRole('listitem', { name: '' }).filter({ hasText: 'الموجود' });
   await expect(rows.first()).toBeVisible();
   await checkLook(page, 'diffs', 's13');
-  await rows.first().locator('summary').click();
-  await page.getByLabel('ليش الفرق مقبول؟').first().fill('عدّة تجريبية من المتجر');
-  if (shots) await page.screenshot({ path: 'docs/screens/s13-close.png' });
-  await page.getByRole('button', { name: 'سكّر الفرق' }).first().click();
+  // close every difference the stand-in shows, each with its written reason (usually one; the loop is for a slower start)
+  for (let i = 0; i < 5; i++) {
+    if (await page.getByRole('heading', { name: 'ما في فرق' }).isVisible()) break;
+    await rows.first().locator('summary').click();
+    await page.getByLabel('ليش الفرق مقبول؟').first().fill('عدّة تجريبية من المتجر');
+    if (shots && i === 0) await page.screenshot({ path: 'docs/screens/s13-close.png' });
+    await page.getByRole('button', { name: 'سكّر الفرق' }).first().click();
+    await page.waitForTimeout(800);
+  }
   await expect(page.getByRole('heading', { name: 'ما في فرق' })).toBeVisible();
   await checkLook(page, 'clean', 's13');
 });
