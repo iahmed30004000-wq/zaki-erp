@@ -1,0 +1,187 @@
+/**
+ * Wallets (02 §5.3): money that really exists somewhere, created once in the ERP, linked to a home country and to one or several stores.
+ * The balance is never stored: it is the sum of the wallet's WALLET ledger lines in its own currency (`walletBalance`).
+ * Nothing is deleted: a wallet is stopped (only at zero) and keeps its history.
+ */
+import type { Prisma, PrismaClient } from '@prisma/client';
+import { audit } from '../audit/log';
+import { walletBalance } from '../ledger/balance';
+import { type Dec, D, ZERO, fixed } from '../money/decimal';
+import { isCode, normCode } from '../rates/rates';
+import { inTx } from '../tx';
+import { WalletError } from './errors';
+import { WALLET_KINDS, type WalletKind } from './labels';
+
+type Client = PrismaClient | Prisma.TransactionClient;
+const clean = (t: string | undefined | null) => (t ?? '').trim().replace(/\s+/g, ' ');
+
+export interface NewWallet {
+  name: string;
+  currencyCode: string;
+  kind: WalletKind;
+  countryId: string;
+  storeIds?: string[];
+}
+
+async function checkStores(tx: Prisma.TransactionClient, storeIds: string[]): Promise<string[]> {
+  const ids = [...new Set(storeIds.map((s) => s.trim()).filter(Boolean))];
+  if (ids.length) {
+    const found = await tx.storeMirror.count({ where: { id: { in: ids } } });
+    if (found !== ids.length) throw new WalletError('BAD_INPUT', 'في متجر مو موجود بقائمة المتاجر');
+  }
+  return ids;
+}
+
+export function createWallet(client: Client, input: NewWallet, userId: string | null) {
+  return inTx(client, async (tx) => {
+    const name = clean(input.name);
+    if (!name) throw new WalletError('BAD_INPUT', 'اكتب اسم المحفظة');
+    const currencyCode = normCode(input.currencyCode);
+    if (!isCode(currencyCode)) throw new WalletError('BAD_INPUT', 'اكتب رمز العملة (3 أحرف مثل USD)');
+    if (!WALLET_KINDS.includes(input.kind)) throw new WalletError('BAD_INPUT', 'نوع المحفظة مش معروف');
+    const country = await tx.country.findUnique({ where: { id: input.countryId } });
+    if (!country?.isActive) throw new WalletError('BAD_INPUT', 'البلد مو موجود أو موقوف');
+    if (await tx.wallet.findUnique({ where: { name } })) throw new WalletError('BAD_INPUT', 'فيه محفظة بهالاسم');
+    const stores = await checkStores(tx, input.storeIds ?? []);
+    const w = await tx.wallet.create({
+      data: { name, currencyCode, kind: input.kind, countryId: country.id, createdById: userId, stores: { create: stores.map((storeId) => ({ storeId })) } },
+    });
+    await audit(tx, { userId, action: 'wallet.create', entity: 'Wallet', entityId: w.id, after: { name, currencyCode, kind: input.kind, countryId: country.id, stores } });
+    return w;
+  });
+}
+
+/** The currency never changes (the balance is in it); the name, kind and home country may. */
+export function updateWallet(client: Client, id: string, patch: { name?: string; kind?: WalletKind; countryId?: string }, userId: string | null) {
+  return inTx(client, async (tx) => {
+    const before = await tx.wallet.findUnique({ where: { id } });
+    if (!before) throw new WalletError('NOT_FOUND', 'المحفظة مو موجودة');
+    const data: Prisma.WalletUncheckedUpdateInput = {};
+    if (patch.name !== undefined) {
+      const name = clean(patch.name);
+      if (!name) throw new WalletError('BAD_INPUT', 'اكتب اسم المحفظة');
+      const same = await tx.wallet.findUnique({ where: { name } });
+      if (same && same.id !== id) throw new WalletError('BAD_INPUT', 'فيه محفظة بهالاسم');
+      data.name = name;
+    }
+    if (patch.kind !== undefined) {
+      if (!WALLET_KINDS.includes(patch.kind)) throw new WalletError('BAD_INPUT', 'نوع المحفظة مش معروف');
+      data.kind = patch.kind;
+    }
+    if (patch.countryId !== undefined) {
+      const c = await tx.country.findUnique({ where: { id: patch.countryId } });
+      if (!c?.isActive) throw new WalletError('BAD_INPUT', 'البلد مو موجود أو موقوف');
+      data.countryId = c.id;
+    }
+    await tx.wallet.update({ where: { id }, data });
+    await audit(tx, { userId, action: 'wallet.update', entity: 'Wallet', entityId: id, before: { name: before.name, kind: before.kind, countryId: before.countryId }, after: data });
+  });
+}
+
+/** Replaces the stores the wallet serves. A movement already tagged with a store keeps its tag. */
+export function setWalletStores(client: Client, id: string, storeIds: string[], userId: string | null) {
+  return inTx(client, async (tx) => {
+    const w = await tx.wallet.findUnique({ where: { id }, include: { stores: true } });
+    if (!w) throw new WalletError('NOT_FOUND', 'المحفظة مو موجودة');
+    const wanted = await checkStores(tx, storeIds);
+    const have = w.stores.map((s) => s.storeId);
+    const add = wanted.filter((s) => !have.includes(s));
+    const drop = have.filter((s) => !wanted.includes(s));
+    if (drop.length) await tx.walletStoreLink.deleteMany({ where: { walletId: id, storeId: { in: drop } } });
+    if (add.length) await tx.walletStoreLink.createMany({ data: add.map((storeId) => ({ walletId: id, storeId })) });
+    if (add.length || drop.length) await audit(tx, { userId, action: 'wallet.stores', entity: 'Wallet', entityId: id, before: { stores: have }, after: { stores: wanted } });
+  });
+}
+
+export function setWalletActive(client: Client, id: string, active: boolean, userId: string | null) {
+  return inTx(client, async (tx) => {
+    const w = await tx.wallet.findUnique({ where: { id } });
+    if (!w) throw new WalletError('NOT_FOUND', 'المحفظة مو موجودة');
+    if (w.isActive === active) return;
+    if (!active) {
+      const bal = D((await walletBalance(tx, id))[w.currencyCode] ?? '0');
+      if (!bal.isZero()) throw new WalletError('HAS_BALANCE', `ما بتنوقف المحفظة وفيها رصيد ${fixed(bal, 3)} ${w.currencyCode} — حوّله أو صفّره أول`);
+    }
+    await tx.wallet.update({ where: { id }, data: { isActive: active } });
+    await audit(tx, { userId, action: active ? 'wallet.restore' : 'wallet.stop', entity: 'Wallet', entityId: id, before: { isActive: w.isActive }, after: { isActive: active } });
+  });
+}
+
+/** The balance of a wallet in its own currency, as a string with three places. */
+export async function balanceOf(client: Client, w: { id: string; currencyCode: string }, upTo?: string): Promise<string> {
+  return (await walletBalance(client, w.id, upTo))[w.currencyCode] ?? '0.000';
+}
+
+export interface WalletFilter {
+  countryId?: string;
+  storeId?: string;
+  currencyCode?: string;
+  kind?: string;
+  includeStopped?: boolean;
+}
+
+export interface WalletRow {
+  id: string;
+  name: string;
+  currencyCode: string;
+  kind: WalletKind;
+  countryId: string;
+  isActive: boolean;
+  stores: { id: string; name: string }[];
+  /// The real balance: everything on the wallet, whatever the filter.
+  balance: string;
+  /// Only under a country or store filter: the sum of the lines tagged with it («حركة المتجر على هالمحفظة»).
+  filtered: string | null;
+}
+
+/** The wallets a filter shows, each with its real balance and — under a filter — the movement that filter holds. */
+export async function listWallets(client: Client, f: WalletFilter): Promise<WalletRow[]> {
+  const where: Prisma.WalletWhereInput = {};
+  if (!f.includeStopped) where.isActive = true;
+  if (f.currencyCode) where.currencyCode = normCode(f.currencyCode);
+  if (f.kind) where.kind = f.kind;
+  const rows = await client.wallet.findMany({ where, orderBy: { name: 'asc' }, include: { stores: true } });
+  const storeNames = new Map((await client.storeMirror.findMany({ select: { id: true, name: true } })).map((s) => [s.id, s.name]));
+  const out: WalletRow[] = [];
+  for (const w of rows) {
+    const balance = await balanceOf(client, w);
+    let filtered: string | null = null;
+    if (f.storeId || f.countryId) {
+      const r = await client.journalLine.aggregate({
+        where: { account: 'WALLET', walletId: w.id, ...(f.storeId ? { storeId: f.storeId } : {}), ...(f.countryId ? { countryId: f.countryId } : {}) },
+        _sum: { amount: true },
+        _count: true,
+      });
+      filtered = fixed(r._sum.amount ? D(r._sum.amount) : ZERO, 3);
+      const related = (f.storeId ? w.stores.some((s) => s.storeId === f.storeId) : false) || (f.countryId ? w.countryId === f.countryId : false) || r._count > 0;
+      if (!related) continue;
+    }
+    out.push({
+      id: w.id, name: w.name, currencyCode: w.currencyCode, kind: w.kind as WalletKind, countryId: w.countryId, isActive: w.isActive,
+      stores: w.stores.map((s) => ({ id: s.storeId, name: storeNames.get(s.storeId) ?? '—' })), balance, filtered,
+    });
+  }
+  return out;
+}
+
+export interface Totals {
+  /** In the base currency, at each line's own frozen rate. */
+  base: string;
+  /** Per currency, in that currency. */
+  perCurrency: { currencyCode: string; amount: string }[];
+}
+
+/** The sum of the shown wallets' balances; under a store or country filter, of the movement that filter holds. */
+export async function totalsOf(client: Client, walletIds: string[], dims: { storeId?: string; countryId?: string } = {}): Promise<Totals> {
+  if (walletIds.length === 0) return { base: '0.000000', perCurrency: [] };
+  const where = { account: 'WALLET', walletId: { in: walletIds }, ...(dims.storeId ? { storeId: dims.storeId } : {}), ...(dims.countryId ? { countryId: dims.countryId } : {}) };
+  const [all, per] = await Promise.all([
+    client.journalLine.aggregate({ where, _sum: { amountBase: true } }),
+    client.journalLine.groupBy({ by: ['currencyCode'], where, _sum: { amount: true }, orderBy: { currencyCode: 'asc' } }),
+  ]);
+  const zero: Dec = ZERO;
+  return {
+    base: fixed(all._sum.amountBase ? D(all._sum.amountBase) : zero, 6),
+    perCurrency: per.map((r) => ({ currencyCode: r.currencyCode, amount: fixed(r._sum.amount ? D(r._sum.amount) : zero, 3) })),
+  };
+}

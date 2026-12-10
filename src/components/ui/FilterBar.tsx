@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { LIMITS } from './limits';
 import { Sheet } from './Sheet';
 
 export interface FilterChip {
   id: string;
-  label: string;
+  /** A word, or a node when part of it must stay left-to-right (a currency code). */
+  label: ReactNode;
   active: boolean;
 }
 

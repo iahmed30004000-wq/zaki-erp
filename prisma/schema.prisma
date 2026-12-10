@@ -254,6 +254,7 @@ model Country {
   createdAt    DateTime    @default(now())
   warehouses   Warehouse[]
   suppliers    Supplier[]
+  wallets      Wallet[]
 
   @@map("country")
 }
@@ -581,4 +582,95 @@ model RecipeLine {
 
   @@unique([versionId, materialItemId])
   @@map("recipe_line")
+}
+
+/// Money that really exists somewhere (02 §5.3), created once. CASH BANK EWALLET CRYPTO AD_ACCOUNT. Its balance is the sum of its WALLET ledger lines: there is no second number.
+model Wallet {
+  id           String            @id @default(uuid())
+  name         String            @unique
+  currencyCode String
+  kind         String
+  /// The home country.
+  countryId    String
+  isActive     Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  createdById  String?
+  country      Country           @relation(fields: [countryId], references: [id])
+  stores       WalletStoreLink[]
+  opening      WalletOpening?
+  closings     DailyClosing[]
+
+  @@map("wallet")
+}
+
+/// A wallet is linked to one or several stores of the order system (StoreMirror.id). A store may use several wallets.
+model WalletStoreLink {
+  id        String   @id @default(uuid())
+  walletId  String
+  storeId   String
+  createdAt DateTime @default(now())
+  wallet    Wallet   @relation(fields: [walletId], references: [id])
+
+  @@unique([walletId, storeId])
+  @@index([storeId])
+  @@map("wallet_store_link")
+}
+
+/// «رصيد افتتاحي»: once per wallet, with who counted and when. Written once (a trigger refuses any change); it posts WALLET ← EQUITY_OPENING.
+model WalletOpening {
+  id            String   @id @default(uuid())
+  walletId      String   @unique
+  countedAmount Decimal  @db.Decimal(18, 3)
+  currencyCode  String
+  countedByName String
+  countedAt     DateTime
+  note          String?
+  recordedById  String
+  /// The ledger entry; null when the counted amount was zero (a ledger line of zero means nothing).
+  entryId       String?
+  createdAt     DateTime @default(now())
+  wallet        Wallet   @relation(fields: [walletId], references: [id])
+
+  @@map("wallet_opening")
+}
+
+/// A transfer between two wallets (02 §5.3): number `T-000123`, amount out, amount in, the rate that ties them, optional commission. Written once; undoing it is a reversing ledger entry.
+model WalletTransfer {
+  id           String   @id @default(uuid())
+  number       String   @unique
+  fromWalletId String
+  toWalletId   String
+  amountOut    Decimal  @db.Decimal(18, 3)
+  amountIn     Decimal  @db.Decimal(18, 3)
+  /// Units of the receiving currency for one unit of the sending one (derived from the typed amount in, or typed and used to derive it).
+  rate         Decimal  @db.Decimal(24, 12)
+  commission   Decimal  @default(0) @db.Decimal(18, 3)
+  occurredOn   DateTime @db.Date
+  note         String?
+  entryId      String   @unique
+  createdById  String
+  createdAt    DateTime @default(now())
+
+  @@index([fromWalletId])
+  @@index([toWalletId])
+  @@map("wallet_transfer")
+}
+
+/// The daily closing of one real wallet: the book balance against the counted one, a written explanation for any difference, approved by someone other than who recorded it.
+model DailyClosing {
+  id             String    @id @default(uuid())
+  walletId       String
+  day            DateTime  @db.Date
+  bookBalance    Decimal   @db.Decimal(18, 3)
+  countedBalance Decimal   @db.Decimal(18, 3)
+  difference     Decimal   @db.Decimal(18, 3)
+  explanation    String?
+  recordedById   String
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  wallet         Wallet    @relation(fields: [walletId], references: [id])
+
+  @@unique([walletId, day])
+  @@map("daily_closing")
 }

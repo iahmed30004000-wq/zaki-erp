@@ -392,6 +392,112 @@ test('S04: the stand-in’s products become items, a material is added, and a re
   await checkLook(page, 'unlinked', 's04');
 });
 
+test('S05: the owner makes two wallets, counts the opening, moves money, reverses a mistake, transfers between them and closes the day', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/money/wallets');
+  await expect(page.getByText('ما في محافظ')).toBeVisible();
+  await checkLook(page, 'wallets-empty', 's05');
+
+  // a wallet, with its country and the store it serves
+  await page.getByRole('button', { name: /جديد/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'محفظة جديدة' }).click();
+  await page.waitForTimeout(500);
+  const nw = page.getByRole('dialog', { name: 'محفظة جديدة' });
+  await nw.getByLabel('اسم المحفظة').fill('بنك تجريبي أ');
+  await nw.getByLabel('العملة').fill('jod');
+  await nw.getByLabel('البلد').selectOption({ label: 'الأردن' });
+  await nw.getByRole('checkbox', { name: 'متجر تجريبي أ' }).check();
+  if (shots) await page.screenshot({ path: 'docs/screens/s05-wallet-new.png' });
+  await nw.getByRole('button', { name: 'أضف' }).click();
+  await expect(page.getByRole('heading', { name: 'بنك تجريبي أ' })).toBeVisible();
+
+  // the signed opening count, once
+  await page.getByRole('button', { name: 'رصيد افتتاحي' }).click();
+  await page.waitForTimeout(500);
+  const oc = page.getByRole('dialog', { name: 'رصيد افتتاحي' });
+  await oc.getByLabel(/المبلغ المعدود/).fill('1000');
+  await oc.getByLabel('مين عدّه؟').fill('أبو أحمد');
+  await oc.getByRole('button', { name: 'سجّل الرصيد الافتتاحي' }).click();
+  await expect(page.getByLabel('الرصيد').getByText('1,000.00')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'رصيد افتتاحي' })).toHaveCount(0);
+
+  // a movement in: the wallet has one store, so it is tagged by itself
+  await page.getByRole('button', { name: 'حركة جديدة' }).click();
+  await page.waitForTimeout(500);
+  const mv = page.getByRole('dialog', { name: 'حركة جديدة' });
+  await mv.getByLabel(/^المبلغ/).fill('250.5');
+  await mv.getByRole('button', { name: 'سجّل' }).click();
+  await expect(page.getByLabel('الرصيد').getByText('1,250.50')).toBeVisible();
+  const first = page.getByRole('listitem').filter({ hasText: 'داخل آخر' }).first();
+  await first.getByText('تفاصيل').click();
+  await expect(first.getByText('المتجر: متجر تجريبي أ')).toBeVisible();
+  await checkLook(page, 'wallet', 's05');
+
+  // a mistake is not deleted: it is reversed, with a reason
+  await first.getByRole('button', { name: 'عكس' }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('dialog', { name: 'عكس الحركة' }).getByLabel('ليش؟').fill('كتبت مبلغ غلط');
+  await page.getByRole('dialog', { name: 'عكس الحركة' }).getByRole('button', { name: 'اعكسها' }).click();
+  await expect(page.getByLabel('الرصيد').getByText('1,000.00')).toBeVisible();
+  await expect(page.getByText('معكوسة')).toBeVisible();
+  await page.getByText('كيف انحسب؟').click();
+  await expect(page.getByRole('dialog').getByText(/الرصيد الافتتاحي: 1,000.000/)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // a second wallet, in the base currency
+  await page.goto('/money/wallets');
+  await page.getByRole('button', { name: /جديد/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'محفظة جديدة' }).click();
+  await page.waitForTimeout(500);
+  const nw2 = page.getByRole('dialog', { name: 'محفظة جديدة' });
+  await nw2.getByLabel('اسم المحفظة').fill('دولار تجريبي');
+  await nw2.getByLabel('العملة').fill('usd');
+  await nw2.getByLabel('البلد').selectOption({ label: 'الأردن' });
+  await nw2.getByRole('button', { name: 'أضف' }).click();
+  await expect(page.getByRole('heading', { name: 'دولار تجريبي' })).toBeVisible();
+
+  // the transfer: out, then the rate OR the amount in — the other is worked out and shown
+  await page.goto('/money/transfers');
+  await expect(page.getByText('ما في تحويلات')).toBeVisible();
+  await checkLook(page, 'transfers-empty', 's05');
+  await page.getByRole('button', { name: 'تحويل جديد' }).click();
+  await page.waitForTimeout(500);
+  const nt = page.getByRole('dialog', { name: 'تحويل جديد' });
+  await nt.getByLabel('من', { exact: true }).selectOption({ label: 'بنك تجريبي أ (JOD)' });
+  await nt.getByLabel('إلى', { exact: true }).selectOption({ label: 'دولار تجريبي (USD)' });
+  await nt.getByLabel(/المبلغ الطالع/).fill('100');
+  await nt.getByLabel('السعر', { exact: true }).fill('1.41');
+  await expect(nt.getByLabel(/المبلغ الواصل/)).toHaveValue('141.000');
+  await expect(nt.getByLabel(/المبلغ الواصل/)).toBeDisabled();
+  if (shots) await page.screenshot({ path: 'docs/screens/s05-transfer-new.png' });
+  await nt.getByRole('button', { name: 'حوّل' }).click();
+  await expect(page.getByText('T-000001')).toBeVisible();
+  await checkLook(page, 'transfers', 's05');
+
+  // the wallets under a store filter: the movement of that store, and the real balance beside it
+  await page.goto('/money/wallets');
+  await expect(page.getByText('بنك تجريبي أ').first()).toBeVisible();
+  await page.getByRole('button', { name: 'متجر', exact: true }).click();
+  await page.getByLabel('أي متجر؟').selectOption({ label: 'متجر تجريبي أ' });
+  await expect(page.getByText(/حركة المتجر على هالمحفظة/).first()).toBeVisible();
+  await expect(page.getByText(/الرصيد الحقيقي/).first()).toBeVisible();
+  await checkLook(page, 'wallets-store', 's05');
+
+  // the daily closing: today's counted money; a matching count needs no words, and the recorder cannot approve
+  await page.goto('/money/closing');
+  const row = page.locator('form', { hasText: 'بنك تجريبي أ' });
+  await row.getByLabel('المعدود').fill('899');
+  await expect(row.getByText(/الفرق/)).toBeVisible();
+  await expect(row.getByLabel('ليش في فرق؟')).toBeVisible();
+  await row.getByLabel('المعدود').fill('900');
+  await expect(row.getByLabel('ليش في فرق؟')).toHaveCount(0);
+  await checkLook(page, 'closing', 's05');
+  await row.getByRole('button', { name: 'سجّل الإقفال' }).click();
+  await expect(page.getByText('بانتظار شخص تاني يوافق.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'وافق' })).toHaveCount(0);
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();

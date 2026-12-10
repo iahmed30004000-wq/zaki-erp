@@ -41,3 +41,13 @@ Each line: what · where it was seen · why it was not done now.
 - **A product with a null `source_type` becomes «جاهز»** (READY); the owner changes it in «عدّل». The contract gained an optional `source_type` and `data.pairs` (both optional, v1 stays compatible); the order system's owner must confirm them.
 - **If the automatic linking fails** (it runs after a registry read and after each product event, outside their transaction on a read) the products simply stay in «منتجات بلا ربط» and the button there can be used; nothing is lost.
 - **Store↔warehouse links** (and the keeper's scope screen) are still pending, see S03.
+
+## From S05 (wallets, movements, transfers, daily closing)
+- **«حركة جديدة» opens only «داخل آخر» (money in).** The expense and the partner's draw are written by their own screens (S06, S07) through their own documents; they land on the same WALLET lines and show on the wallet page. A hand money-out has no type until then.
+- **The 11 wallets of `05-migration-golive.md` §3 are typed by the owner** (their names are not in this public repo): on erp-test through «محفظة جديدة» (name, currency, kind, country, stores), on launch day through the wizard of S34. S05 ships no seed of wallet names.
+- **No `src/app/api/money/**` door yet.** The screens use server actions and server pages; the read door the order system uses (`GET /api/v1/store-movements`) and the wallets mirror (`PUT /erp/mirror` with wallets) are S14's job, over the same ledger lines.
+- **A wallet may go below zero.** The OMS did not forbid it and neither does S05 (a cash box counted wrong is exactly what the daily closing explains). Say if you want a block.
+- **A movement's running balance is computed from the whole wallet history on each page view** (one query, sorted in memory). Fine for thousands of lines; a stored running column is a P2 if a wallet reaches hundreds of thousands.
+- **FX_DIFF line of a transfer** is written as ±0.001 at the rate that gives the exact six-place base difference, because a line's amount keeps three places and its base six; reports read `amountBase`, which is exact.
+- **Closing: no «blocking» of the next day.** The OMS blocked a day when yesterday's difference was unexplained; here the explanation is required when the closing is recorded, so no unexplained row can exist. An unapproved closing does not block either (it only waits).
+- **Totals of the wallets screen are in the base currency at each line's frozen rate**, labelled so; a revaluation at today's rate is the capital screen's job (S16).
