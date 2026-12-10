@@ -219,8 +219,10 @@ test('S02: the owner builds the registry — a warehouse with its keeper and pla
   await checkLook(page, 'warehouses', 's02');
 
   // the same list as a grid, and the choice is remembered
+  const saved = page.waitForResponse((r) => r.url().includes('/api/me/view') && r.request().method() === 'PUT');
   await page.getByRole('button', { name: 'شبكة' }).click();
   await expect(page.locator('.grid')).toBeVisible();
+  expect((await saved).ok()).toBe(true);
   await page.reload();
   await expect(page.locator('.grid')).toBeVisible();
   await checkLook(page, 'warehouses-grid', 's02');
