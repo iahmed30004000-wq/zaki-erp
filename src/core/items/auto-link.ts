@@ -8,6 +8,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
 import { OMS } from '../links/contract';
+import { pushProductLinks } from '../links/push/product-links';
 import { inTx } from '../tx';
 import { ItemError, createItem, defaultUnitId, optionKeyOf } from './items';
 import type { Sourcing } from './labels';
@@ -57,6 +58,7 @@ async function mapVariants(tx: Prisma.TransactionClient, itemId: string, variant
 async function tie(tx: Prisma.TransactionClient, p: OmsProduct, itemId: string, by: string, userId: string | null): Promise<void> {
   await tx.productLink.create({ data: { itemId, omsProductId: p.id, omsStoreId: p.store_id, linkedBy: by } });
   await mapVariants(tx, itemId, p.variants);
+  await pushProductLinks(tx, [p.id]);
   await audit(tx, { userId, action: 'item.link', entity: 'Item', entityId: itemId, after: { omsProductId: p.id, by } });
 }
 

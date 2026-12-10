@@ -122,3 +122,12 @@ Each line: what · where it was seen · why it was not done now.
 - The opening mode proposes no cost: the approver types it. The reference list of 05 §4 (the owner's known costs, the OMS batch costs) is not loaded yet; it belongs with the migration step (S34+).
 - The count door for the order system («CORRECT» to the OMS counter for sellable items) and the reconciliation that fills `ReconRun`/`ReconDiff` come with S13; the tables exist now.
 - A sheet cannot have a line removed, only counted as zero; an item added by mistake stays as a line.
+
+## From S13 (stock link, orders, reconcile)
+- **Units priced late** (`costPending` returns / lots) are not re-valued into `ShipLot` rows once the batch gets its price; the correction goes through the usual price-correction row of the batch only.
+- **Alerts for reconcile differences** (dashboard badge, a task in the Workspace, a Telegram notice) are not built; the differences live on `/stock/reconcile` and the nightly run only writes them.
+- **First counter fill for an item newly linked with existing stock**: linking pushes the product/warehouse links, and later receipts push RECEIPT; the opening quantity of already-held units is not pushed by itself (a count `CORRECT` or the first reconcile shows it).
+- The two-step ISSUE call is made at the end of the document's database transaction (all ERP rules already passed); if the process dies between the OMS 200 and the commit, the replay uses the same key so the OMS does not issue twice, but the document waits (`CounterWait`) until the job retries it.
+- No separate `jobs/deliver-outbox.ts`: S03's runner already delivers; `retryCounterWaits` runs just before it.
+- The setting `links.oms.pushCounters` ('auto' / 'on' / 'off') has no screen yet; it is read by the code and edited as data.
+- The S03 test of held event types now uses `statement.matched` (stock events have handlers since S13); S14 gives statements handlers, so that test must pick another held type then.

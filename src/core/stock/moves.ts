@@ -26,6 +26,7 @@ export const MOVE_LABELS: Record<string, string> = {
   OPENING: 'جرد افتتاحي',
   SHIP: 'شحن',
   RETURN: 'مرتجع',
+  UNSHIP: 'تراجع شحن',
 };
 export const moveLabel = (type: string) => MOVE_LABELS[type] ?? 'حركة';
 

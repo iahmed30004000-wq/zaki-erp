@@ -22,6 +22,7 @@ import { baseCurrency, todayOf } from '../rates/rates';
 import { getSetting } from '../settings/settings';
 import { takeValue } from '../stock/fifo';
 import { StockError } from '../stock/errors';
+import { gateIssue, withCounter } from '../links/push/stock-ops';
 import { stockAccount } from '../stock/cost-lines';
 import { writeMove } from '../stock/moves';
 import { inTx } from '../tx';
@@ -44,10 +45,14 @@ export interface Decision {
   note?: string;
 }
 
-type Account = 'STOCK_MATERIALS' | 'STOCK_FINISHED' | 'TRANSIT';
+type Account = 'STOCK_MATERIALS' | 'STOCK_FINISHED' | 'TRANSIT' | 'SHIPPED_OUT';
 interface Source { account: Account; value: Dec; itemId: string; batchId?: string; warehouseId?: string; transferId?: string }
 
 export function approveDamage(client: Client, d: Decision, userId: string) {
+  return withCounter(client, { call: 'damage.approve', args: { d, userId }, docType: 'DAMAGE', docId: d.orderId }, () => approveIn(client, d, userId));
+}
+
+function approveIn(client: Client, d: Decision, userId: string) {
   return inTx(client, async (tx) => {
     await tx.$executeRaw`SELECT id FROM damage_order WHERE id = ${d.orderId} FOR UPDATE`;
     const o = await tx.damageOrder.findUnique({ where: { id: d.orderId }, include: { lots: { orderBy: { id: 'asc' } } } });
@@ -91,6 +96,7 @@ export function approveDamage(client: Client, d: Decision, userId: string) {
 
     // the units come out, each at its own price
     const sources: Source[] = [];
+    const issued: { warehouseId: string; itemId: string; variantId: string | null; qty: Dec }[] = [];
     let rework: { lotId: string; batchId: string; variantId: string | null; qty: Dec; value: Dec }[] = [];
     let lossValue: Dec = ZERO;
     const takeLot = async (lot: { id: string; batchId: string; itemVariantId: string | null; qty: Prisma.Decimal }, type: string) => {
@@ -106,6 +112,7 @@ export function approveDamage(client: Client, d: Decision, userId: string) {
         const v = b.variants.find((x) => x.itemVariantId === lot.itemVariantId)!;
         await tx.batchVariantQty.update({ where: { id: v.id }, data: { qtyOnHand: fixed(D(v.qtyOnHand).minus(D(lot.qty)), 3) } });
       }
+      issued.push({ warehouseId: b.warehouseId, itemId: b.itemId, variantId: lot.itemVariantId, qty: D(lot.qty) });
       await writeMove(tx, { at, warehouseId: b.warehouseId, itemId: b.itemId, itemVariantId: lot.itemVariantId, batchId: b.id, type, qty: D(lot.qty).negated(), valueBase: value.negated(), docType: 'DAMAGE', docId: o!.id, key: `damage-out:${o!.id}:${lot.id}`, userId });
       return { value, warehouseId: b.warehouseId };
     };
@@ -129,6 +136,13 @@ export function approveDamage(client: Client, d: Decision, userId: string) {
         const r = await takeLot(lot, 'REWORK_OUT');
         rework.push({ lotId: lot.id, batchId: lot.batchId, variantId: lot.itemVariantId, qty: D(lot.qty), value: r.value });
       }
+    } else if (o!.targetKind === 'RETURNED_LOTS') {
+      // goods that came back damaged or missing were already outside the shelf, in «مشحون»: that is what leaves
+      const lots = await tx.shipLot.findMany({ where: { damageOrderId: o!.id, state: 'DAMAGED' } });
+      const value = sum(lots.map((l) => D(l.valueBase)));
+      sources.push({ account: 'SHIPPED_OUT', value, itemId: o!.itemId, warehouseId: o!.warehouseId });
+      lossValue = value;
+      await tx.shipLot.updateMany({ where: { damageOrderId: o!.id, state: 'DAMAGED' }, data: { state: 'LOST' } });
     } else {
       for (const lot of o!.lots) {
         const r = await takeLot(lot, 'DAMAGE');
@@ -198,6 +212,7 @@ export function approveDamage(client: Client, d: Decision, userId: string) {
       rework = [];
     }
 
+    await gateIssue(tx, { ops: issued, doc: { type: 'DAMAGE', id: o!.id, number: o!.number } });
     await tx.damageOrder.update({
       where: { id: o!.id },
       data: {

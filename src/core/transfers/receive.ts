@@ -20,6 +20,7 @@ import { baseCurrency, todayOf } from '../rates/rates';
 import { getSetting } from '../settings/settings';
 import { type CostLineInput } from '../stock/cost-lines';
 import { StockError } from '../stock/errors';
+import { afterReceipt } from '../stock/mirror/after';
 import { writeMove } from '../stock/moves';
 import { inTx } from '../tx';
 import { assertAmount } from '../wallets/dates';
@@ -123,6 +124,7 @@ export function receiveTransfer(client: Client, input: ReceiveCounts, userId: st
         batchOfLot.set(r.lot.id, b.id);
       }
       if (value.greaterThan(ZERO)) ledger.push({ account: accountOf(item.kind), itemId: g.itemId, batchId: b.id, value: valueLine(value) });
+      await afterReceipt(tx, { op: 'RECEIPT', ops: rows.map((r) => ({ warehouseId: t.toWarehouseId, itemId: g.itemId, variantId: r.variantId, qty: r.qty })), doc: { type: 'TRANSFER', id: b.id, number: t.number }, idKey: b.id });
     }
     if (ledger.length > 0) {
       await post(tx, {

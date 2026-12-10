@@ -5,6 +5,7 @@ export const TARGET_LABEL: Record<string, string> = {
   BATCH_PART: 'جزء من دفعة',
   BATCH_COMPONENT: 'مكوّن داخل دفعة',
   TRANSFER_SHORTFALL: 'ناقص بالنقل',
+  RETURNED_LOTS: 'مرتجع تالف أو ناقص',
 };
 export const OUTCOME_LABEL: Record<string, string> = {
   LOSS: 'خسارة علينا',

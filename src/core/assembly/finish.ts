@@ -16,6 +16,7 @@ import { split } from '../money/split';
 import { baseCurrency, todayOf } from '../rates/rates';
 import { getSetting } from '../settings/settings';
 import { StockError } from '../stock/errors';
+import { afterReceipt } from '../stock/mirror/after';
 import { writeMove } from '../stock/moves';
 import { momentOf, variantsProblem } from '../stock/receive';
 import { inTx } from '../tx';
@@ -83,6 +84,7 @@ export function finishOrder(client: Client, input: FinishInput, userId: string) 
         ],
       });
     }
+    await afterReceipt(tx, { op: 'RECEIPT', ops: rows.map((r) => ({ warehouseId: order.warehouseId, itemId: product.id, variantId: r.variantId, qty: D(r.qty) })), doc: { type: 'ASSEMBLY', id: batch.id, number }, idKey: batch.id });
     await tx.assemblyOrder.update({ where: { id: order.id }, data: { status: 'DONE', producedQty: pieces, outputBatchId: batch.id, wasteNote: input.wasteNote?.trim() || null, finishedAt: new Date() } });
     await audit(tx, { userId, action: 'assembly.finish', entity: 'AssemblyOrder', entityId: order.id, after: { pieces, batchId: batch.id, wip: fixed(wip, 6), costPending: f.unpricedLots > 0 } });
     return { orderId: order.id, batchId: batch.id, batchNumber: number, pieces, valueBase: fixed(wip, 6), unitCost: fixed(round6(wip.dividedBy(D(pieces))), 6), costPending: f.unpricedLots > 0 };

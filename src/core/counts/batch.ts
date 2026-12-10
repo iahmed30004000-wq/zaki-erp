@@ -2,6 +2,7 @@
 import type { Prisma } from '@prisma/client';
 import { type Dec, fixed } from '../money/decimal';
 import { getSetting } from '../settings/settings';
+import { afterReceipt } from '../stock/mirror/after';
 import { writeMove } from '../stock/moves';
 
 export interface NewCountBatch {
@@ -31,5 +32,6 @@ export async function createCountBatch(tx: Prisma.TransactionClient, b: NewCount
   });
   if (b.itemVariantId) await tx.batchVariantQty.create({ data: { batchId: batch.id, itemVariantId: b.itemVariantId, qtyIn: fixed(b.qty, 3), qtyOnHand: fixed(b.qty, 3) } });
   await writeMove(tx, { at: b.at, warehouseId: b.warehouseId, itemId: b.itemId, itemVariantId: b.itemVariantId, batchId: batch.id, type: b.moveType, qty: b.qty, valueBase: b.value, docType: 'COUNT', docId: b.docId, key: `count-in:${b.docId}:${batch.id}`, userId: b.userId });
+  await afterReceipt(tx, { op: b.kind === 'OPENING' ? 'RECEIPT' : 'CORRECT', ops: [{ warehouseId: b.warehouseId, itemId: b.itemId, variantId: b.itemVariantId, qty: b.qty }], doc: { type: 'COUNT', id: b.docId, number }, idKey: batch.id });
   return batch;
 }

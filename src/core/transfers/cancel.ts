@@ -8,6 +8,7 @@ import { audit } from '../audit/log';
 import { reverse } from '../ledger/reverse';
 import { D, fixed } from '../money/decimal';
 import { StockError } from '../stock/errors';
+import { afterReceipt } from '../stock/mirror/after';
 import { writeMove } from '../stock/moves';
 import { inTx } from '../tx';
 import { lockTransfer } from './common';
@@ -36,6 +37,7 @@ export function cancelTransfer(client: Client, transferId: string, userId: strin
       }
       await writeMove(tx, { at: new Date(), warehouseId: t.fromWarehouseId, itemId: line.itemId, itemVariantId: line.itemVariantId, batchId: b.id, type: 'TRANSFER_BACK', qty: D(l.qty), valueBase: D(l.valueBase), docType: 'TRANSFER', docId: t.id, key: `transfer-back:${l.id}`, userId });
     }
+    await afterReceipt(tx, { op: 'RECEIPT', ops: lots.map((l) => ({ warehouseId: t.fromWarehouseId, itemId: lines.get(l.lineId)!.itemId, variantId: lines.get(l.lineId)!.itemVariantId, qty: D(l.qty) })), doc: { type: 'TRANSFER', id: t.id, number: t.number }, idKey: `back:${t.id}` });
     const sent = await tx.journalEntry.findUnique({ where: { key: `transfer-send:${t.id}` } });
     if (sent) await reverse(tx, sent.id, `${t.number} — انلغى قبل الوصول`, { userId });
     for (const c of t.costs) if (c.journalEntryId) await reverse(tx, c.journalEntryId, `${t.number} — انلغى قبل الوصول`, { userId });

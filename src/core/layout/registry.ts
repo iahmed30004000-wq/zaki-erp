@@ -32,6 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'stock-transfers', href: '/stock/transfers', label: 'النقل بين المخازن', short: 'النقل', icon: 'refresh', permission: 'transfers.send', group: 'stock' },
   { id: 'counts', href: '/stock/counts', label: 'الجرد', icon: 'check', permission: 'counts.count', alsoFor: ['counts.approve'], group: 'stock' },
   { id: 'damage', href: '/stock/damage', label: 'الإتلاف', icon: 'close', permission: 'damage.request', alsoFor: ['damage.approve'], group: 'stock' },
+  { id: 'reconcile', href: '/stock/reconcile', label: 'مطابقة المخزون', short: 'المطابقة', icon: 'check', permission: 'links.manage', group: 'stock' },
   { id: 'moves', href: '/stock/moves', label: 'حركات المخزون', short: 'الحركات', icon: 'history', permission: 'items.view', group: 'stock' },
   { id: 'items', href: '/stock/items', label: 'الأصناف', icon: 'database', permission: 'items.view', group: 'stock' },
   { id: 'unlinked', href: '/stock/unlinked', label: 'منتجات بلا ربط', short: 'بلا ربط', icon: 'refresh', permission: 'items.manage', group: 'stock' },

@@ -20,6 +20,7 @@ import { inTx } from '../tx';
 import { assertAmount, assertRealDay, momentInZone } from '../wallets/dates';
 import { type CostLineInput, postCostLine } from './cost-lines';
 import { StockError } from './errors';
+import { afterReceipt } from './mirror/after';
 import { writeMove } from './moves';
 
 type Client = PrismaClient | Prisma.TransactionClient;
@@ -124,6 +125,7 @@ export function receiveBatch(client: Client, input: ReceiveInput, userId: string
     for (const r of rows) {
       await writeMove(tx, { at, warehouseId: c.wh.id, itemId: c.item.id, itemVariantId: r.variantId, batchId: id, type: 'RECEIPT', qty: r.qty, valueBase: r.value, docType: 'BATCH', docId: id, key: `receipt:${id}:${r.variantId ?? ''}`, userId });
     }
+    await afterReceipt(tx, { op: 'RECEIPT', ops: rows.map((r) => ({ warehouseId: c.wh.id, itemId: c.item.id, variantId: r.variantId, qty: D(r.qty) })), doc: { type: 'BATCH', id, number }, idKey: id });
     await audit(tx, { userId, action: 'batch.receive', entity: 'Batch', entityId: id, after: { number, itemId: c.item.id, warehouseId: c.wh.id, qty: c.qty, day: c.day, costPending: c.lines.length === 0, lines: c.lines.length } });
     return (await tx.batch.findUnique({ where: { id } }))!;
   });

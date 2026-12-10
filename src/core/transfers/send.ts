@@ -15,6 +15,7 @@ import { baseCurrency, todayOf } from '../rates/rates';
 import { valueLine } from '../assembly/common';
 import { onHandOf } from './figures';
 import { StockError } from '../stock/errors';
+import { gateIssue, withCounter } from '../links/push/stock-ops';
 import { issueFifo } from '../stock/issue';
 import { inTx } from '../tx';
 import { accountOf, lockTransfer, postTransferCost } from './common';
@@ -56,6 +57,7 @@ export async function sendInTx(tx: Prisma.TransactionClient, transferId: string,
       ]),
     });
   }
+  await gateIssue(tx, { ops: t.lines.map((l) => ({ warehouseId: t.fromWarehouseId, itemId: l.itemId, variantId: l.itemVariantId, qty: D(l.qtySent) })), doc: { type: 'TRANSFER', id: t.id, number: t.number } });
   const draft = (Array.isArray(t.draftCosts) ? t.draftCosts : []) as unknown as CostLineInput[];
   for (const c of [...draft, ...extraCosts]) await postTransferCost(tx, { transferId: t.id, number: t.number, fromWarehouseId: t.fromWarehouseId, phase: 'SEND', line: c, day, userId });
   await tx.transfer.update({ where: { id: t.id }, data: { status: 'SENT', sentAt: at, sentById: userId, draftCosts: Prisma.DbNull } });
@@ -64,5 +66,5 @@ export async function sendInTx(tx: Prisma.TransactionClient, transferId: string,
 }
 
 export function sendTransfer(client: Client, transferId: string, userId: string, extraCosts: CostLineInput[] = []) {
-  return inTx(client, (tx) => sendInTx(tx, transferId, userId, extraCosts));
+  return withCounter(client, { call: 'transfers.send', args: { transferId, userId, extraCosts }, docType: 'TRANSFER', docId: transferId }, () => inTx(client, (tx) => sendInTx(tx, transferId, userId, extraCosts)));
 }

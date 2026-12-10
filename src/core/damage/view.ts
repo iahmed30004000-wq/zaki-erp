@@ -89,6 +89,7 @@ export interface DamageRow {
 /** What a waiting request is worth now at the lots' own prices (the approver's number). */
 async function pendingValue(client: Client, o: { id: string; targetKind: string; transferLineId: string | null; batchId: string | null; componentItemId: string | null; qty: Prisma.Decimal; lots: { batchId: string; qty: Prisma.Decimal }[] }) {
   if (o.targetKind === 'TRANSFER_SHORTFALL') return shortfallValue(client, o.transferLineId!);
+  if (o.targetKind === 'RETURNED_LOTS') return sum((await client.shipLot.findMany({ where: { damageOrderId: o.id, state: 'DAMAGED' }, select: { valueBase: true } })).map((l) => D(l.valueBase)));
   const batches = await client.batch.findMany({ where: { id: { in: o.lots.map((l) => l.batchId) } } });
   const bm = new Map(batches.map((b) => [b.id, b]));
   if (o.targetKind === 'BATCH_COMPONENT' && o.batchId) {

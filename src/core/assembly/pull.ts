@@ -4,10 +4,13 @@
  * «رجّع» takes a whole pull, or one material of it, back into the SAME lots at the value they left with.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { audit } from '../audit/log';
 import { post } from '../ledger/post';
 import { baseCurrency, todayOf } from '../rates/rates';
 import { D, ZERO, fixed, sum } from '../money/decimal';
+import { gateIssue, withCounter } from '../links/push/stock-ops';
+import { afterReceipt } from '../stock/mirror/after';
 import { StockError } from '../stock/errors';
 import { issueFifo } from '../stock/issue';
 import { writeMove } from '../stock/moves';
@@ -29,6 +32,10 @@ const fig = (v: string) => v.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 
 /** One press of «اسحب». With `open`, the order is created by this press (nothing is saved before it). */
 export function pullMaterials(client: Client, input: { orderId?: string | null; open?: OpenInput; lines: PullLine[] }, userId: string) {
+  return withCounter(client, { call: 'assembly.pull', args: { input, userId }, docType: 'ASSEMBLY', docId: input.orderId ?? `new:${randomUUID()}` }, () => pullIn(client, input, userId));
+}
+
+function pullIn(client: Client, input: { orderId?: string | null; open?: OpenInput; lines: PullLine[] }, userId: string) {
   return inTx(client, async (tx) => {
     const order = input.orderId ? await lockOrder(tx, input.orderId) : input.open ? await openOrder(tx, input.open, userId) : null;
     if (!order) throw new StockError('BAD_INPUT', 'ما في أمر تجميع');
@@ -66,6 +73,7 @@ export function pullMaterials(client: Client, input: { orderId?: string | null; 
         lines: ledger.map((x) => ({ account: x.account, amount: x.amount, baseAmount: x.baseAmount, currencyCode: cur, warehouseId: order.warehouseId, itemId: x.itemId, batchId: x.batchId, assemblyOrderId: x.account === 'WIP' ? order.id : undefined })),
       });
     }
+    await gateIssue(tx, { ops: lines.map((l) => ({ warehouseId: order.warehouseId, itemId: l.materialItemId, variantId: null, qty: D(l.qty) })), doc: { type: 'ASSEMBLY', id: order.id, number: order.number } });
     await audit(tx, { userId, action: 'assembly.pull', entity: 'AssemblyOrder', entityId: order.id, after: { pullNo, lines: lines.length } });
     return { orderId: order.id, number: order.number, pullNo };
   });
@@ -102,6 +110,7 @@ export function returnPull(client: Client, input: { orderId: string; pullNo: num
         lines: ledger.map((x) => ({ account: x.account, amount: x.amount, baseAmount: x.baseAmount, currencyCode: cur, warehouseId: order.warehouseId, itemId: x.itemId, batchId: x.batchId, assemblyOrderId: x.account === 'WIP' ? order.id : undefined })),
       });
     }
+    await afterReceipt(tx, { op: 'RECEIPT', ops: live.map((r) => ({ warehouseId: order.warehouseId, itemId: r.materialItemId, variantId: null, qty: D(r.qty) })), doc: { type: 'ASSEMBLY', id: order.id, number: order.number }, idKey: `return:${live[0]!.id}` });
     await audit(tx, { userId, action: 'assembly.return', entity: 'AssemblyOrder', entityId: order.id, after: { pullNo: input.pullNo, material: input.materialItemId ?? null, rows: live.length } });
     return { returned: live.length };
   });

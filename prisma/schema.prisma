@@ -1298,3 +1298,79 @@ model ReconDiff {
   @@index([runId])
   @@map("recon_diff")
 }
+
+/// An order of the order system, as the ERP sees it: ids, a number, the store. Never a customer field (02 §8).
+model OrderRef {
+  id          String         @id
+  orderNumber String?
+  storeId     String
+  state       String         @default("CONFIRMED")
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  lines       OrderLineRef[]
+  lots        ShipLot[]
+
+  @@index([storeId])
+  @@map("order_ref")
+}
+
+model OrderLineRef {
+  id            String   @id
+  orderId       String
+  itemId        String
+  itemVariantId String?
+  warehouseId   String
+  pieces        Int
+  deliveredPieces Int?
+  order         OrderRef @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@map("order_line_ref")
+}
+
+/// The units of one shipped order line that came out of ONE batch at that batch's own price (02 §3.5). A lot with no batch is «بانتظار دفعة»:
+/// shipped when the ERP had fewer units than the counter said, filled by the next receipt.
+model ShipLot {
+  id            String   @id @default(uuid())
+  orderId       String
+  orderItemId   String
+  itemId        String
+  itemVariantId String?
+  warehouseId   String
+  batchId       String?
+  qty           Decimal  @db.Decimal(18, 3)
+  unitCostBase  Decimal? @db.Decimal(18, 6)
+  valueBase     Decimal  @default(0) @db.Decimal(18, 6)
+  /// SHIPPED DELIVERED RETURNED UNSHIPPED DAMAGED LOST
+  state         String   @default("SHIPPED")
+  eventKey      String
+  damageOrderId String?
+  createdAt     DateTime @default(now())
+  order         OrderRef @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([orderItemId, state])
+  @@index([warehouseId, itemId, state])
+  @@index([batchId])
+  @@map("ship_lot")
+}
+
+/// A document that must first be told to the counter (02 §3.6): while the counter has not answered it waits («بانتظار العدّاد») and is tried again with the same key.
+model CounterWait {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  docType   String
+  docId     String
+  number    String?
+  call      String
+  args      Json
+  /// WAITING REFUSED DONE
+  status    String   @default("WAITING")
+  message   String?
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@map("counter_wait")
+}
