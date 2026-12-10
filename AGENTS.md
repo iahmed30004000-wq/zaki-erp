@@ -72,3 +72,9 @@ This Next.js differs from what you remember. **Read `node_modules/next/dist/docs
 - After each merged step, one short message in Arabic (Jordanian) to the supervisor: **الخطوة · شو صار · PR · الجاية**.
 - A question for the supervisor is one message starting **«سؤال لـClaude:»** with your recommended answer; continue with that answer unless told otherwise.
 - Stop and report, rather than guess, when: a destructive migration is needed, CI cannot be made green, a plan section contradicts another, or a live system would have to be touched.
+
+## 9. The UI kit (`packages/zaki-ui`)
+
+Vendored from the order system's kit (`iahmed30004000-wq/zaki-ai-OSM › packages/zaki-ui`, version in `packages/zaki-ui/VERSION`, copied at commit `7cc5527`). Its two licence texts travel with it: `fonts/OFL.txt` beside the fonts, and `REMIX-ICON-LICENSE.txt` beside `icons.svg` (the supervisor provides that text; `licences-travel.test.ts` waits for it). The browser is served a copy under `/zaki-ui/` made by `scripts/sync-kit.mjs` (generated, git-ignored).
+
+**To refresh it:** copy the OMS folder over `packages/zaki-ui/` (keep `fonts/OFL.txt` and the Remix text), note the new `VERSION` and the OMS commit here and in the PR, run `npm run sync:kit && npm test`. Never edit the kit in place: a change the kit needs is made in the OMS repository by its own owner, then refreshed here. The themes in `src/styles/themes.ts` are ported the same way (attribution header at the top of the file).

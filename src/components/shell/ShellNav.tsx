@@ -1,0 +1,102 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useState } from 'react';
+import { Icon } from '@/components/ui/Icon';
+import { Sheet } from '@/components/ui/Sheet';
+import { logout } from '@/app/(auth)/login/actions';
+
+export interface NavEntry {
+  id: string;
+  href: string;
+  label: string;
+  short?: string;
+  icon: string;
+  group: string;
+}
+
+function isHere(path: string, href: string): boolean {
+  return href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
+}
+
+function LogoutForm() {
+  return (
+    <form action={logout}>
+      <button className="btn btn-ghost" type="submit"><Icon name="lock" /> اخرج</button>
+    </form>
+  );
+}
+
+/** Desktop: the side menu, grouped. */
+export function SideMenu({ items, groups, who }: { items: NavEntry[]; groups: { key: string; label: string }[]; who: { name: string; role: string } }) {
+  const path = usePathname();
+  return (
+    <aside className="side" aria-label="القائمة">
+      <div className="brand"><i>إ</i> الإدارة العامة</div>
+      <nav>
+        {groups.map((g) => {
+          const mine = items.filter((i) => i.group === g.key);
+          if (!mine.length) return null;
+          return (
+            <div key={g.key}>
+              <div className="navgroup">{g.label}</div>
+              {mine.map((i) => (
+                <Link key={i.id} href={i.href} className="navitem" aria-current={isHere(path, i.href) ? 'page' : undefined}>
+                  <Icon name={i.icon} /> {i.label}
+                </Link>
+              ))}
+            </div>
+          );
+        })}
+      </nav>
+      <div className="who">
+        <b>{who.name}</b>
+        <small>{who.role}</small>
+        <LogoutForm />
+      </div>
+    </aside>
+  );
+}
+
+/** Phone: a top bar with the screen's name, and the bottom bar — four screens the owner chose, and «المزيد». */
+export function PhoneBars({ bottom, all, who }: { bottom: NavEntry[]; all: NavEntry[]; who: { name: string; role: string } }) {
+  const path = usePathname();
+  const [more, setMore] = useState(false);
+  const here = all.find((i) => isHere(path, i.href));
+  return (
+    <>
+      <header className="topbar">
+        <b>{here?.label ?? 'الإدارة العامة'}</b>
+        <span className="note">{who.name}</span>
+      </header>
+      <nav className="bottombar" aria-label="الشاشات الأساسية">
+        {bottom.slice(0, 4).map((i) => (
+          <Link key={i.id} href={i.href} aria-current={isHere(path, i.href) ? 'page' : undefined}>
+            <Icon name={i.icon} />
+            <span>{i.short ?? i.label}</span>
+          </Link>
+        ))}
+        <button type="button" onClick={() => setMore(true)} aria-haspopup="dialog">
+          <Icon name="menu" />
+          <span>المزيد</span>
+        </button>
+      </nav>
+      {more && (
+        <Sheet title="المزيد" onClose={() => setMore(false)}>
+          <div>
+            {all.map((i) => (
+              <Link key={i.id} href={i.href} className="rowitem" onClick={() => setMore(false)}>
+                <Icon name={i.icon} /> <span className="grow">{i.label}</span>
+              </Link>
+            ))}
+          </div>
+          <div className="rowitem">
+            <span className="grow"><b>{who.name}</b><br /><small className="muted">{who.role}</small></span>
+            <LogoutForm />
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
