@@ -59,7 +59,10 @@ export function createFakeOms(opts: FakeOptions) {
 
   const registry = () => {
     const r = example<{ system: string; version: string; generated_at: string; data: Record<string, unknown> }>('registry.response');
-    return { ...r, generated_at: now().toISOString() };
+    // a second campaign with no product: the ERP must ask the owner what it sells («بدّها ربط بمنتج»)
+    const data = r.data as { campaigns: Record<string, unknown>[] };
+    const camp2 = { id: 'camp-2', code: 'CMP-2', external_id: 'ext-2', store_id: 'store-a1', product_id: null, platform: 'META', ad_account_id: 'acct-1' };
+    return { ...r, generated_at: now().toISOString(), data: { ...r.data, campaigns: [...data.campaigns, camp2] } };
   };
 
   function reset() {
@@ -76,7 +79,7 @@ export function createFakeOms(opts: FakeOptions) {
     // The opening: ten pieces of the sample item in the first warehouse, and the sample stores announced.
     const first = rowOf('wh-a1', 'item-1', 'var-1a');
     first.available = 10;
-    const reg = registry().data as { stores: Record<string, unknown>[] };
+    const reg = registry().data as unknown as { stores: Record<string, unknown>[] };
     for (const s of reg.stores) emit('store.changed', s);
   }
 
@@ -242,7 +245,12 @@ export function createFakeOms(opts: FakeOptions) {
       const page = all.slice(0, limit);
       return json(200, { items: page.map(([, r]) => r), next_after_key: all.length > limit ? page[page.length - 1]![0] : null });
     }
-    if (req.method === 'GET' && door === 'ad-spend') return json(200, example('ad-spend.response'));
+    if (req.method === 'GET' && door === 'ad-spend') {
+      // yesterday's spend of two campaigns (the first over two ads, as the platform reports it), in the days the caller asked for
+      const y = new Date(now().getTime() - 86_400_000).toISOString().slice(0, 10);
+      const row = (ad: string, campaign: string, spend: string) => ({ date: y, ad_id: ad, adset_id: `adset-${campaign}`, campaign_id: campaign, spend, currency: 'XAA', impressions: 1000, link_clicks: 20 });
+      return json(200, { items: [row('ad-1', 'camp-1', '4.500'), row('ad-2', 'camp-1', '1.500'), row('ad-3', 'camp-2', '2.000')], next_cursor: null, as_of: now().toISOString() });
+    }
 
     if (req.method === 'POST' || req.method === 'PUT') {
       const k = req.headers.get('idempotency-key');

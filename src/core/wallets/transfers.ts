@@ -30,6 +30,8 @@ export interface NewTransfer {
   rate?: string;
   amountIn?: string;
   commission?: string;
+  /** The name of the expense type the commission is booked under, when it is not the transfers' own (an ad top-up's). */
+  commissionType?: string;
   day: string;
   note?: string;
 }
@@ -97,7 +99,7 @@ export function createTransfer(client: Client, input: NewTransfer, userId: strin
       lines.push({ account: 'FX_DIFF', amount: fx.isNegative() ? '-0.001' : '0.001', currencyCode: code, rate: fx.abs().times(1000).toString(), walletId });
     }
     if (!D(commission).isZero()) {
-      const expenseTypeId = await commissionTypeId(tx);
+      const expenseTypeId = await commissionTypeId(tx, input.commissionType);
       lines.push(
         { account: 'EXPENSE', amount: commission, currencyCode: from.currencyCode, expenseTypeId, isCommission: true, walletId: from.id, countryId: from.countryId },
         { account: 'WALLET', amount: `-${commission}`, currencyCode: from.currencyCode, isCommission: true, walletId: from.id, countryId: from.countryId }

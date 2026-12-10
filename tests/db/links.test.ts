@@ -99,13 +99,13 @@ describe.runIf(hasDb)('the link to the order system (real Postgres, stand-in ord
   });
 
   it('an unknown type is stored and skipped; a type whose step is not built yet is held, then replayed in order when its handler arrives', async () => {
-    await receive(c(), 'D', [ev(1, 'never.heard.of', { x: 1 }), ev(2, 'ads.manual_spend', { n: 1 }), ev(3, 'store.changed', store('e-3')), ev(4, 'ads.manual_spend', { n: 2 })]);
+    await receive(c(), 'D', [ev(1, 'never.heard.of', { x: 1 }), ev(2, 'order.facts', { n: 1 }), ev(3, 'store.changed', store('e-3')), ev(4, 'order.facts', { n: 2 })]);
     const r = await processInbox(c(), 'D');
     expect(r.stopped).toBe('NOTHING');
     const rows = await c().inbox.findMany({ where: { source: 'D' }, orderBy: { seq: 'asc' } });
     expect(rows.map((x) => x.status)).toEqual(['SKIPPED', 'HELD', 'DONE', 'HELD']);
     const seen: number[] = [];
-    registerHandler('ads.manual_spend', async (_tx, e) => void seen.push((e.data as { n: number }).n));
+    registerHandler('order.facts', async (_tx, e) => void seen.push((e.data as { n: number }).n));
     expect(await releaseHeld(c(), 'D')).toBe(2);
     expect((await processInbox(c(), 'D')).processed).toBe(2);
     expect(seen).toEqual([1, 2]);

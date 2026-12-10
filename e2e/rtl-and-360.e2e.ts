@@ -1097,6 +1097,33 @@ test('S14: the receivables screen gains «مستحق على شركات الشح�
   await checkLook(page, 'done', 's14');
 });
 
+test('S15: «الإعلانات» says plainly it waits for a day of spend, opens the hand-typed sheet and the top-up sheet, and lists top-ups', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/money/ads');
+  await expect(page.getByRole('heading', { name: 'الإعلانات' })).toBeVisible();
+  // the stand-in's day may or may not have been pulled yet (the job runs at its time of day): both states are plain
+  await expect(page.getByRole('button', { name: 'اعتمد الكل' }).or(page.getByText('ما في صرف بانتظارك'))).toBeVisible();
+  await checkLook(page, 'pending', 's15');
+  if (await page.getByRole('button', { name: 'اعتمد الكل' }).isVisible()) {
+    await expect(page.getByText('بدّها ربط بمنتج')).toBeVisible();
+    await page.getByRole('button', { name: 'ارفض' }).first().click();
+    const rej = page.getByRole('dialog', { name: 'ارفض هالصرف' });
+    await expect(rej).toBeVisible();
+    await expect(rej.getByLabel('ليش؟')).toBeVisible(); // a reason is asked for, never optional
+    await page.keyboard.press('Escape');
+  }
+  await page.getByRole('button', { name: 'صرف بإيدي' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'صرف بإيدي' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.goto('/money/ads?tab=topups');
+  await expect(page.getByText('ما في شحن لسا')).toBeVisible();
+  await checkLook(page, 'topups', 's15');
+  await page.goto('/money/ads?tab=approved');
+  await expect(page.getByText('ما في معتمد لسا')).toBeVisible();
+  await checkLook(page, 'approved', 's15');
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();
