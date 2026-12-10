@@ -16,6 +16,7 @@ export interface NavItem {
 
 export const NAV_GROUPS: { key: string; label: string }[] = [
   { key: 'home', label: 'الرئيسية' },
+  { key: 'stock', label: 'المخزون' },
   { key: 'general', label: 'الإدارة العامة' },
   { key: 'money', label: 'المال' },
   { key: 'me', label: 'أنا' },
@@ -24,6 +25,8 @@ export const NAV_GROUPS: { key: string; label: string }[] = [
 
 export const NAV_ITEMS: NavItem[] = [
   { id: 'home', href: '/', label: 'الرئيسية', icon: 'bar-chart', permission: 'dashboard.view', group: 'home' },
+  { id: 'items', href: '/stock/items', label: 'الأصناف', icon: 'database', permission: 'items.view', group: 'stock' },
+  { id: 'unlinked', href: '/stock/unlinked', label: 'منتجات بلا ربط', short: 'بلا ربط', icon: 'refresh', permission: 'items.manage', group: 'stock' },
   { id: 'g-countries', href: '/general/countries', label: 'البلدان', icon: 'cloud', permission: 'admin.countries', group: 'general' },
   { id: 'g-warehouses', href: '/general/warehouses', label: 'المخازن', icon: 'inbox', permission: 'admin.warehouses', group: 'general' },
   { id: 'g-units', href: '/general/units', label: 'الوحدات', icon: 'filter', permission: 'admin.units', group: 'general' },

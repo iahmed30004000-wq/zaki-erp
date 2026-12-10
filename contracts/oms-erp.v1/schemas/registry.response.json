@@ -212,6 +212,19 @@
                         "erp_variant_id"
                       ]
                     }
+                  },
+                  "source_type": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "MANUFACTURED",
+                          "PURCHASED"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -303,6 +316,25 @@
                   "code",
                   "name"
                 ]
+              }
+            },
+            "pairs": {
+              "type": "array",
+              "description": "Twins: one article listed in two stores. Optional so a reader of an older answer still works.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "product_a_id",
+                  "product_b_id"
+                ],
+                "properties": {
+                  "product_a_id": {
+                    "$ref": "common.json#/definitions/id"
+                  },
+                  "product_b_id": {
+                    "$ref": "common.json#/definitions/id"
+                  }
+                }
               }
             }
           },

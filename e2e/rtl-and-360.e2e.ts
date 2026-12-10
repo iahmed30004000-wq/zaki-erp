@@ -332,6 +332,66 @@ test('S03: the owner links the order system (the stand-in), sees its sample stor
   await expect(card.getByText('شغّال', { exact: true })).toBeVisible();
 });
 
+test('S04: the stand-in’s products become items, a material is added, and a recipe is built by dragging a component onto the product', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/stock/items');
+  // the same SKU in two stores is one item; the bench product is hidden from the owner's day
+  await expect(page.getByRole('heading', { name: 'الأصناف' })).toBeVisible();
+  await page.getByRole('button', { name: 'قائمة' }).click();
+  await expect(page.locator('.rowitem', { hasText: 'منتج تجريبي ١' })).toHaveCount(1);
+  await expect(page.getByText('منتج للتجربة')).toHaveCount(0);
+  await expect(page.locator('.rowitem', { hasText: 'منتج تجريبي ١' }).getByText('عيّنة تجريبية')).toBeVisible();
+  await checkLook(page, 'items', 's04');
+
+  // the filters: two chips, the rest behind «فلاتر (n)»
+  await page.getByRole('button', { name: /فلاتر/ }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'تصنيع عنا' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // a material
+  await page.getByRole('button', { name: 'مواد وإكسسوارات' }).click();
+  await expect(page).toHaveURL(/tab=materials/);
+  await page.getByRole('button', { name: 'صنف جديد' }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('dialog').getByLabel('الاسم').fill('علبة تجريبية');
+  if (shots) await page.screenshot({ path: 'docs/screens/s04-item-new.png' });
+  await page.getByRole('dialog').getByRole('button', { name: 'أضف' }).click();
+  await expect(page.getByRole('heading', { name: 'علبة تجريبية' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'بيستعمل لـ' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'منتج تجريبي ١' }).check();
+  await checkLook(page, 'material', 's04');
+
+  // the recipe: drag the component onto the product, type its quantity per piece, save
+  await page.goto('/stock/items');
+  await page.getByRole('button', { name: 'قائمة' }).click();
+  await page.locator('.rowitem', { hasText: 'منتج تجريبي ١' }).getByRole('link').click();
+  await expect(page.getByRole('heading', { name: 'منتج تجريبي ١' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'الوصفة' })).toBeVisible();
+  const comp = page.locator('[data-component]').first();
+  const target = page.locator('.rb-product, [data-zone="product"]').first();
+  await expect(comp).toBeVisible();
+  const from = await comp.boundingBox();
+  const to = await target.boundingBox();
+  await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, { steps: 12 });
+  await page.mouse.up();
+  const qty = page.getByLabel('كم علبة تجريبية لكل قطعة');
+  await expect(qty).toBeVisible();
+  await qty.fill('1/2');
+  await checkLook(page, 'recipe', 's04');
+  await page.getByRole('button', { name: 'احفظ الوصفة' }).click();
+  await expect(page.getByText('انحفظت الوصفة (النسخة 1)')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('كم علبة تجريبية لكل قطعة')).toHaveValue('1/2');
+
+  // products with no item: all tied, so the screen says so
+  await page.goto('/stock/unlinked');
+  await expect(page.getByText('كل المنتجات مربوطة')).toBeVisible();
+  await checkLook(page, 'unlinked', 's04');
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();

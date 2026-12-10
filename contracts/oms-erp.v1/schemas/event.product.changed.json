@@ -67,6 +67,19 @@
           "erp_variant_id"
         ]
       }
+    },
+    "source_type": {
+      "anyOf": [
+        {
+          "enum": [
+            "MANUFACTURED",
+            "PURCHASED"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
