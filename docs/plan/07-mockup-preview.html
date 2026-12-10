@@ -9,6 +9,10 @@
   One self-contained file. It makes no request to any other address: the styles, the script
   and the face (IBM Plex Sans Arabic) are inside it.
 
+  AMENDED 10/12 (the owner: «طلب التجميع أهم شي»): adds the screen «أمر تجميع جديد» with his example
+  (pick the product, its components with stock / FIFO batch / price, tick and type, «اسحب»; then «جاهز» and
+  «احفظها وصفة»), and the recipe builder by drag & drop. See 02-architecture.md §4.5 and 04-ui.md §5.
+
   It becomes the visual reference only after the owner approves it; it is then saved beside
   this file as 07-mockup.html. See 04-ui.md, section 9, and 03-build-plan.md, rule 18.
 -->
@@ -69,7 +73,7 @@ h1,h2,h3,p{margin:0}
 .tabbar svg,.side svg{width:22px;height:22px}
 .tabbar button[aria-current="page"]{color:var(--brand);font-weight:600}
 .app[data-view="login"] .top,.app[data-view="login"] .tabbar{display:none}
-.app[data-view="counter"] .top .lvl,.app[data-view="assembly"] .top .lvl{display:none}
+.app[data-view="counter"] .top .lvl,.app[data-view="assembly"] .top .lvl,.app[data-view="newasm"] .top .lvl,.app[data-view="recipe"] .top .lvl{display:none}
 svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 .cur{color:var(--mut);font-weight:500;font-size:max(.6em,.8125rem)}
@@ -156,6 +160,7 @@ details.ex p+p{margin-top:6px}
     <button type="button" data-go="home"><svg viewBox="0 0 24 24"><use href="#i-home"/></svg>الرئيسية</button>
     <button type="button" data-go="stock"><svg viewBox="0 0 24 24"><use href="#i-box"/></svg>المخزون</button>
     <button type="button" data-go="assembly"><svg viewBox="0 0 24 24"><use href="#i-tools"/></svg>أوامر التجميع</button>
+    <button type="button" data-go="newasm"><svg viewBox="0 0 24 24"><use href="#i-plus"/></svg>أمر تجميع جديد</button>
     <button type="button" data-go="wallets"><svg viewBox="0 0 24 24"><use href="#i-wallet"/></svg>المحافظ</button>
     <button type="button" data-go="profit"><svg viewBox="0 0 24 24"><use href="#i-chart"/></svg>الأرباح</button>
     <hr>
@@ -297,17 +302,109 @@ details.ex p+p{margin-top:6px}
 .again{display:block;margin:16px auto 0}
 </style>
       <section class="screen" id="v-assembly" aria-label="أمر تجميع">
-        <div class="doc-head"><p>قطرة الطنين · 5 قطع<span class="small mut" style="display:block;font-weight:400">مخزن عين ترما</span></p><span class="chip" id="a-state"></span></div>
+        <div id="a-empty" hidden>
+          <p class="note" style="margin-top:0">ما في أمر تجميع مفتوح هلّق. الأمر بيبلّش بأول «اسحب»، ولو طلعت قبلها ما بينحفظ شي.</p>
+          <button type="button" class="btn btn-main" style="margin-top:16px" data-go="newasm">أمر تجميع جديد</button>
+        </div>
+        <div id="a-doc">
+        <div class="doc-head"><p id="a-head"></p><span class="chip" id="a-state"></span></div>
         <div class="key"><small id="a-lab">كلفة القطعة لو خلصت هلّق</small><b id="a-cost"></b></div>
         <button type="button" class="how" data-act="asm-how" id="a-how">كيف انحسب؟</button>
         <button type="button" class="btn btn-main" data-act="asm-next" id="a-next"></button>
         <ul class="rows">
           <li><button type="button" class="row" data-act="asm-pulled"><span class="n">المواد المسحوبة<small id="a-pl"></small></span><span class="v" id="a-pv"></span></button></li>
-          <li><button type="button" class="row" data-act="asm-costs"><span class="n">التكاليف<small>نقل، أجرة تعبئة، أي شي تاني</small></span><span class="v">ما في</span></button></li>
+          <li><button type="button" class="row" data-act="asm-costs"><span class="n">التكاليف<small>نقل، أجرة تعبئة، أي شي تاني</small></span><span class="v" id="a-cv">ما في</span></button></li>
           <li><div class="row"><span class="n">الناتج<small id="a-ol"></small></span><span class="v" id="a-ov"></span></div></li>
         </ul>
         <button type="button" class="capline" data-act="asm-cap"><span><b>رأس المال ما بيتحرّك</b><span class="small mut">القيمة بتنتقل من خانة لخانة</span></span><span id="a-cap"></span></button>
         <button type="button" class="how again" data-act="asm-reset" id="a-reset" hidden>رجّع المثال من الأول</button>
+        </div>
+      </section>
+
+<style>
+/* ── أمر تجميع جديد: the product first, then its components; one main button at a time ── */
+.na-who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.na-prod{display:flex;align-items:center;gap:10px;flex:1;min-width:210px;min-height:56px;padding:6px 14px 6px 6px;border:1px solid var(--line);border-radius:16px;background:var(--card);cursor:pointer;text-align:start}
+.na-prod .tile{flex:none;width:44px;height:44px;border-radius:12px}
+.na-prod .tile svg{width:24px;height:24px}
+.na-prod b{display:block;line-height:1.3}
+.na-prod small{display:block;color:var(--mut);font-size:.8125rem;line-height:1.3}
+.na-pieces{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding:10px 14px;border-radius:14px;background:var(--brand-soft)}
+.na-pieces span small{display:block;color:var(--mut);font-size:.8125rem}
+.na-pieces input{width:88px;min-height:48px;border:1px solid var(--line2);border-radius:10px;background:var(--card);font-size:1.125rem;font-weight:700;text-align:center}
+.na-h{margin:20px 0 8px;color:var(--mut);font-size:.875rem;font-weight:600}
+.na-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cl{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;min-height:68px;padding:8px 12px 8px 8px;border:1px solid var(--line);border-radius:16px;background:var(--card);transition:border-color .18s,background .18s,transform .18s}
+.cl.on{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 8%,var(--card))}
+.cl.bad{border-color:var(--bad)}
+.cl.out{opacity:.55}
+.cl .tick{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer}
+.cl .tick i{display:grid;place-items:center;width:26px;height:26px;border:2px solid var(--line2);border-radius:8px;color:transparent;transition:background .15s,border-color .15s,color .15s}
+.cl.on .tick i{border-color:var(--brand);background:var(--brand);color:var(--brand-on)}
+.cl .tick svg{width:16px;height:16px;stroke-width:3.2}
+.cl .nm{display:block;min-width:0;padding:0;border:0;background:none;text-align:start;cursor:pointer}
+.cl .nm b{display:block;line-height:1.35}
+.cl .nm small{display:block;color:var(--mut);font-size:.8125rem;line-height:1.4}
+.cl.bad .nm small{color:var(--bad);font-weight:600}
+.cl input{width:80px;min-height:48px;border:1px solid var(--line2);border-radius:10px;background:var(--page);font-size:1.0625rem;font-weight:700;text-align:center}
+.cl input:disabled{opacity:.4}
+.cl .mid{min-width:0}
+.cl .link{display:inline-flex;align-items:center;min-height:44px;margin-block:-14px -6px;padding:0;border:0;background:none;color:var(--brand);font-size:.8125rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.na-all{display:flex;width:100%;margin-top:16px}
+.na-foot{position:sticky;bottom:0;z-index:4;margin:20px -16px -40px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:auto 1fr;align-items:center;gap:16px;background:linear-gradient(to top,var(--page) 70%,transparent);border-top:1px solid var(--line)}
+.na-foot .tot small{display:block;color:var(--mut);font-size:.8125rem}
+.na-foot .tot b{font-size:1.25rem}
+.na-foot .btn-main:disabled{opacity:.4;cursor:default}
+.na-foot .btn-main{margin:0}
+.na-pickbar{margin-top:16px}
+.na-pickbar .btn{margin-top:16px}
+.hint{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1px dashed var(--line2);border-radius:999px;background:none;color:var(--brand);font-size:.8125rem;font-weight:600;cursor:pointer}
+.fld{display:grid;gap:6px;margin-top:16px}
+.fld label{font-size:.875rem;font-weight:600}
+.fld input{width:100%;min-height:52px;padding:0 14px;border:1px solid var(--line2);border-radius:12px;background:var(--card);font-size:1.25rem;font-weight:700}
+.sheet .btn-main{margin-top:20px}
+.sheet .btn-plain.wide{width:100%;margin-top:10px}
+.mini{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;background:none;font-size:.8125rem;font-weight:600;cursor:pointer}
+</style>
+      <section class="screen" id="v-newasm" aria-label="أمر تجميع جديد">
+        <div id="na-body"></div>
+      </section>
+
+<style>
+/* ── الوصفة: drag & drop. Drag a component onto the product; reorder and remove by dragging ── */
+.rb-prod{position:relative;display:grid;gap:12px;padding:14px;border:2px dashed var(--line2);border-radius:20px;background:var(--card);transition:border-color .15s,background .15s,box-shadow .15s}
+.rb-prod.over{border-color:var(--brand);border-style:solid;background:color-mix(in srgb,var(--brand) 10%,var(--card));box-shadow:0 0 0 6px color-mix(in srgb,var(--brand) 14%,transparent)}
+.rb-head{display:flex;align-items:center;gap:12px}
+.rb-head .tile{flex:none;width:52px;height:52px;border-radius:14px}
+.rb-head .tile svg{width:28px;height:28px}
+.rb-head b{display:block;font-size:1.125rem;line-height:1.3}
+.rb-head small{color:var(--mut);font-size:.875rem}
+.rb-lines{list-style:none;margin:0;padding:0;display:grid;gap:8px;min-height:64px}
+.rb-empty{display:grid;place-items:center;min-height:72px;border-radius:14px;background:var(--sunk);color:var(--mut);font-size:.9375rem;text-align:center;padding:12px}
+.rb-line{display:grid;grid-template-columns:32px 1fr auto;align-items:center;gap:8px;min-height:60px;padding:6px 8px 6px 12px;border:1px solid var(--line);border-radius:14px;background:var(--raise);touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .15s,opacity .15s,box-shadow .15s}
+.rb-line .grip{display:grid;place-items:center;width:32px;height:44px;color:var(--mut);cursor:grab}
+.rb-line .grip svg{width:20px;height:20px}
+.rb-line b{display:block;line-height:1.3}
+.rb-line .u{color:var(--mut);font-size:.8125rem}
+.rb-line .q{display:flex;align-items:center;gap:6px}
+.rb-line input{width:76px;min-height:44px;border:1px solid var(--line2);border-radius:10px;background:var(--page);font-size:1.0625rem;font-weight:700;text-align:center}
+.rb-line.lift{opacity:.35}
+.rb-line.pop{animation:pop .28s cubic-bezier(.2,1.2,.3,1)}
+@keyframes pop{from{transform:scale(.92);opacity:0}}
+.rb-pool{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.rb-chip{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 14px 0 12px;border:1px solid var(--line2);border-radius:999px;background:var(--card);font-weight:600;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.rb-chip svg{width:18px;height:18px;color:var(--mut)}
+.rb-chip.used{opacity:.4}
+.rb-chip.lift{opacity:.35}
+.rb-ghost{position:fixed;z-index:80;pointer-events:none;margin:0;box-shadow:0 18px 40px rgb(0 0 0/.5);transform:scale(1.06) rotate(-1.5deg);opacity:.96}
+.rb-rm{position:sticky;bottom:12px;z-index:5;display:none;place-items:center;min-height:56px;margin-top:12px;border:2px dashed var(--bad);border-radius:16px;background:color-mix(in srgb,var(--bad) 10%,var(--page));color:var(--bad);font-weight:700}
+.rb-rm.show{display:grid}
+.rb-rm.over{background:var(--bad);color:#fff}
+body.dragging,body.dragging *{cursor:grabbing!important}
+.rb-note{margin-top:20px}
+</style>
+      <section class="screen" id="v-recipe" aria-label="الوصفة">
+        <div id="rb-body"></div>
       </section>
 
 <style>
@@ -394,6 +491,9 @@ details.ex p+p{margin-top:6px}
   <symbol id="i-count" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 8h6M9 12h6M9 16h3"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M6 6l1.5 1.5M16.5 16.5L18 18M6 18l1.5-1.5M16.5 7.5L18 6M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></symbol>
   <symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h9"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
@@ -435,11 +535,11 @@ details.ex p+p{margin-top:6px}
     { id: 'p4', name: 'ALBETCHU', g: 'bottle', tone: 'var(--c6)', st: { w3: [40, 20, 15] } }
   ];
   var MATERIALS = [
-    { id: 'm2', name: 'عبوة 30 مل', g: 'bottle', tone: 'var(--c5)', wh: 'w1', recipe: true, batches: [{ d: '1/12', q: 10, c: 0.10 }] },
+    { id: 'm2', name: 'عبوة 10 مل', g: 'bottle', tone: 'var(--c5)', wh: 'w1', batches: [{ d: '1/12', q: 10, c: 0.10 }] },
     { id: 'm1', name: 'قطّارة 30 مل', g: 'dropper', tone: 'var(--c2)', wh: 'w1', batches: [{ d: '10/11', q: 1200, c: 0.14 }, { d: '2/12', q: 1200, c: 0.12 }] },
-    { id: 'm3', name: 'غطا أمان', g: 'cap', tone: 'var(--c5)', wh: 'w1', recipe: true, batches: [{ d: '1/12', q: 10, c: 0.10 }] },
-    { id: 'm4', name: 'كرتونة', g: 'carton', tone: 'var(--c4)', wh: 'w1', recipe: true, batches: [{ d: '1/12', q: 10, c: 0.10 }] },
-    { id: 'm5', name: 'ستيكر', g: 'label', tone: 'var(--c3)', wh: 'w1', recipe: true, batches: [{ d: '1/12', q: 10, c: 0.10 }] }
+    { id: 'm3', name: 'غطا أمان', g: 'cap', tone: 'var(--c5)', wh: 'w1', batches: [{ d: '1/12', q: 10, c: 0.10 }] },
+    { id: 'm4', name: 'كرتونة', g: 'carton', tone: 'var(--c4)', wh: 'w1', batches: [{ d: '1/12', q: 10, c: 0.10 }] },
+    { id: 'm5', name: 'ستيكر', g: 'label', tone: 'var(--c3)', wh: 'w1', batches: [{ d: '1/12', q: 10, c: 0.10 }] }
   ];
   /* mv: this month's [in, out] of each store on the wallet, in the wallet's currency */
   var WALLETS = [
@@ -452,9 +552,18 @@ details.ex p+p{margin-top:6px}
   var FIN = { SY: 700, JO: 452 };            /* finished goods at cost */
   var RECV = { SY: 600, JO: 335.3 };         /* owed by couriers */
   var PROFIT = { SY: { inn: 6120, out: 4890, st: 220, rc: 80, draws: 1000 }, JO: { inn: 3340, out: 2730, st: 90, rc: 40, draws: 500 } };
-  var TITLES = { home: 'الرئيسية', stock: 'المخزون', assembly: 'أمر تجميع 12', wallets: 'المحافظ', profit: 'الأرباح', counter: 'عدّاد مخزون المتجر' };
+  var TITLES = { home: 'الرئيسية', stock: 'المخزون', assembly: 'أوامر التجميع', newasm: 'أمر تجميع جديد', recipe: 'الوصفة', wallets: 'المحافظ', profit: 'الأرباح', counter: 'عدّاد مخزون المتجر' };
 
-  var S = { view: 'login', scope: 'ALL', wmode: 'all', wst: null, wh: null, tab: 'p', mode: 'wheel', sel: 1, asm: 0, wait: 3 };
+  var S = { view: 'login', scope: 'ALL', wmode: 'all', wst: null, wh: null, tab: 'p', mode: 'wheel', sel: 1, wait: 3, noCost: false };
+
+  /* «بيستعمل لـ»: each component → the products it can serve (many-to-many). It suggests, it never locks.
+     The owner's example: عبوة 10 مل serves كمأة and طنين. A recipe is OPTIONAL: only قطرة الطنين has one here. */
+  var USES = { m2: ['p1', 'p3'], m3: ['p1', 'p2', 'p3'], m4: ['p1'], m5: ['p1', 'p3'], m1: ['p2'] };
+  var RECIPES = { p1: [{ m: 'm2', q: '1' }, { m: 'm3', q: '1' }, { m: 'm4', q: '1' }, { m: 'm5', q: '1' }] };   /* per piece */
+  var USES0 = JSON.stringify(USES), RECIPES0 = JSON.stringify(RECIPES), WAL0 = WALLETS[2].bal;
+  var ORDERS = [], ORDER = null;           /* nothing exists before the first «اسحب»; the mockup keeps one open order at a time */
+  var NA = { step: 'pick', p: null, wh: 'w1', mode: 'wheel', sel: 1, pieces: 5, all: false, lines: {} };
+  var RB = { p: 'p1', lines: [], back: 'stock', ver: 1 };
 
   /* ── helpers ── */
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -476,15 +585,28 @@ details.ex p+p{margin-top:6px}
   /* a product's counters in one warehouse; the assembly example adds its 5 finished pieces to عين ترما */
   function cell(p, w) {
     var c = p.st[w]; if (!c) return null;
-    c = c.slice(); if (p.id === 'p1' && w === 'w1' && S.asm === 2) c[0] += 5; return c;
+    return c.slice();
   }
   function stockOf(p, whs) {
     var t = [0, 0, 0];
     (whs || whList()).forEach(function (w) { var c = cell(p, w); if (c) { t[0] += c[0]; t[1] += c[1]; t[2] += c[2]; } });
     return { a: t[0], h: t[1], s: t[2], all: t[0] + t[1] + t[2] };
   }
-  function matQty(m) { return sum(m.batches, function (b) { return b.q; }) - (m.recipe && S.asm >= 1 ? 5 : 0); }
-  function matValue(m) { return sum(m.batches, function (b) { return b.q * b.c; }) - (m.recipe && S.asm >= 1 ? 0.5 : 0); }
+  /* what is left of a component, batch by batch, after every pull of every order (FIFO: each pull took the oldest first) */
+  function left(m) {
+    var bs = m.batches.map(function (b) { return { d: b.d, q: b.q, c: b.c }; });
+    ORDERS.forEach(function (o) { o.pulls.forEach(function (pl) { pl.lines.forEach(function (l) { if (l.m !== m.id) return; l.lots.forEach(function (t) { bs.forEach(function (b) { if (b.d === t.d) b.q -= t.q; }); }); }); }); });
+    return bs;
+  }
+  function matQty(m) { return sum(left(m), function (b) { return b.q; }); }
+  function matValue(m) { return sum(left(m), function (b) { return b.q * b.c; }); }
+  function availIn(m, wh) { return m.wh === wh ? matQty(m) : 0; }
+  function firstLot(m) { return left(m).filter(function (b) { return b.q > 0; })[0] || null; }
+  function plan(m, q) { var lots = [], need = q; left(m).forEach(function (b) { if (need > 0 && b.q > 0) { var t = Math.min(b.q, need); lots.push({ d: b.d, q: t, c: b.c }); need -= t; } }); return { lots: lots, short: need > 0 ? need : 0 }; }
+  function pulledValue(o) { return sum(o.pulls, function (pl) { return sum(pl.lines, function (l) { return sum(l.lots, function (t) { return t.q * t.c; }); }); }); }
+  function wipValue(o) { return pulledValue(o) + o.cost; }
+  function frac(v) { var t = String(v).trim().replace(',', '.'), m = t.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/); return m ? Number(m[1]) / Number(m[2]) : parseFloat(t); }
+  function qnum(v) { var n = frac(v); return isFinite(n) && n > 0 ? n : 0; }
   function inWh(m) { return whList().indexOf(m.wh) >= 0; }
 
   function walletsIn(cs) { return WALLETS.filter(function (w) { return cs.indexOf(w.c) >= 0; }); }
@@ -492,9 +614,9 @@ details.ex p+p{margin-top:6px}
     var cs = countries(), sy = cs.indexOf('SY') >= 0;
     var c = {
       wal: sum(walletsIn(cs), function (w) { return base(w.bal, w.cur); }),
-      fin: sum(cs, function (k) { return FIN[k]; }) + (sy && S.asm === 2 ? 2 : 0),
+      fin: sum(cs, function (k) { return FIN[k]; }) + sum(ORDERS, function (o) { return o.done && cs.indexOf(byId(WH, o.wh).c) >= 0 ? wipValue(o) : 0; }),
       mat: sy ? sum(MATERIALS, matValue) : 0,
-      wip: sy && S.asm === 1 ? 2 : 0,
+      wip: sum(ORDERS, function (o) { return !o.done && cs.indexOf(byId(WH, o.wh).c) >= 0 ? wipValue(o) : 0; }),
       road: 0,
       recv: sum(cs, function (k) { return RECV[k]; })
     };
@@ -573,11 +695,11 @@ details.ex p+p{margin-top:6px}
   var wheel = null;
   function items() { return S.tab === 'p' ? PRODUCTS.filter(function (p) { return stockOf(p).all > 0 || whList().some(function (w) { return p.st[w]; }); }) : MATERIALS.filter(inWh); }
   function figure(it) {
-    if (S.tab === 'p') { var s = stockOf(it); return { label: 'الكل', n: s.all, s: s }; }
+    if (it.st) { var s = stockOf(it); return { label: 'الكل', n: s.all, s: s }; }
     return { label: 'الكمية', n: matQty(it), s: null };
   }
   function stateChip(it) {
-    if (S.tab === 'm') return it.batches.length > 1 ? '<span class="chip">' + count(it.batches.length, 'دفعة وحدة', 'دفعتين', 'دفعات', 'دفعة') + '</span>' : '<span class="chip">دفعة وحدة</span>';
+    if (!it.st) return it.batches.length > 1 ? '<span class="chip">' + count(it.batches.length, 'دفعة وحدة', 'دفعتين', 'دفعات', 'دفعة') + '</span>' : '<span class="chip">دفعة وحدة</span>';
     var s = stockOf(it); return s.a <= 2 ? '<span class="chip warn">قرّب يخلص</span>' : '<span class="chip ok">متوفر</span>';
   }
   function renderStock() {
@@ -614,7 +736,8 @@ details.ex p+p{margin-top:6px}
     if (d && d.moved && d.sc.isConnected) { d.sc.dataset.dragged = '1'; d.sc.classList.remove('drag'); d.done(); setTimeout(function () { delete d.sc.dataset.dragged; }, 0); }
   });
   /* the wheel of «مدير صفحات الهبوط» (Coverflow in PagesView.tsx): the same numbers, driven by a native scroller */
-  function mountWheel(host, list) {
+  function mountWheel(host, list, opts) {
+    opts = opts || {}; var st = opts.state || S;
     var ROTATE = REDUCED ? 0 : 42, DEPTH = REDUCED ? 0.1 : 0.6, FALLOFF = 0.56, FADE = 0.12, DIR = -1;
     host.innerHTML = '<div class="cf" role="region" aria-roledescription="carousel" aria-label="الأصناف"><div class="cf-stage"><div class="cf-frame"><div class="cf-track">' +
       list.map(function (it) { var f = figure(it); return '<div class="cf-card">' + tile(it) + '<div class="cf-shade"></div><div class="cf-name"><b>' + esc(it.name) + '</b><small>' + f.label + ' <span class="num">' + fmt(f.n, 0) + '</span></small></div></div>'; }).join('') +
@@ -639,13 +762,13 @@ details.ex p+p{margin-top:6px}
         el.classList.toggle('on', dist < 0.5);
       });
       var i = Math.max(0, Math.min(list.length - 1, Math.round(pos)));
-      if (i !== shown) { shown = i; S.sel = i; caption(i); dots.forEach(function (d, k) { d.setAttribute('aria-current', String(k === i)); }); }
+      if (i !== shown) { shown = i; st.sel = i; caption(i); dots.forEach(function (d, k) { d.setAttribute('aria-current', String(k === i)); }); }
     }
     function caption(i) {
       var it = list[i], f = figure(it);
       $('#cf-cap', host).innerHTML = '<div class="head"><h2>' + esc(it.name) + '</h2><span class="all">' + f.label + '<b class="num">' + fmt(f.n, 0) + '</b></span></div>' +
         (f.s ? splitBar(f.s) + legend(f.s) : '<p class="small mut" style="margin-top:6px">' + (it.batches.length > 1 ? count(it.batches.length, 'دفعة وحدة', 'دفعتين', 'دفعات', 'دفعة') + '، كل وحدة بسعرها. الأقدم بتطلع أول.' : 'دفعة وحدة.') + '</p>') +
-        '<button type="button" class="btn btn-plain" style="width:100%" data-act="item" data-id="' + it.id + '">افتح ' + esc(it.name) + '</button>';
+        (opts.btn ? opts.btn(it) : '<button type="button" class="btn btn-plain" style="width:100%" data-act="item" data-id="' + it.id + '">افتح ' + esc(it.name) + '</button>');
     }
     function goTo(i, instant) {
       i = Math.max(0, Math.min(list.length - 1, i));
@@ -659,18 +782,18 @@ details.ex p+p{margin-top:6px}
       if (sc.dataset.dragged) { delete sc.dataset.dragged; return; }
       var b = e.target.closest('button[data-i]'); if (!b) return;
       var i = Number(b.dataset.i);
-      if (i === shown) openItem(list[i].id); else goTo(i);
+      if (i === shown) (opts.open || openItem)(list[i].id); else goTo(i);
     });
     sc.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(shown + 1); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); goTo(shown - 1); }
-      else if (e.key === 'Enter') { e.preventDefault(); openItem(list[shown].id); }
+      else if (e.key === 'Enter') { e.preventDefault(); (opts.open || openItem)(list[shown].id); }
     });
     $('.cf-nav.prev', host).addEventListener('click', function () { goTo(shown - 1); });
     $('.cf-nav.next', host).addEventListener('click', function () { goTo(shown + 1); });
     dots.forEach(function (d) { d.addEventListener('click', function () { goTo(Number(d.dataset.i)); }); });
     if (window.ResizeObserver) new ResizeObserver(function () { if (!raf) raf = requestAnimationFrame(paint); }).observe(sc);
-    wheel = { repaint: function () { goTo(S.sel, true); paint(); } };
+    wheel = { repaint: function () { goTo(st.sel, true); paint(); } };
     wheel.repaint();
   }
 
@@ -686,19 +809,22 @@ details.ex p+p{margin-top:6px}
         '<div class="key"><small>الكل</small><b class="num">' + fmt(s.all, 0) + '</b></div>' + splitBar(s) + legend(s) +
         explain('الكل = متاح + محجوز + مشحون.', fmt(s.a, 0) + ' + ' + fmt(s.h, 0) + ' + ' + fmt(s.s, 0) + ' = ' + fmt(s.all, 0)) +
         '<h3>حسب المخزن</h3><ul class="rows" style="margin-top:0">' + rows + '</ul>' +
-        (p.id === 'p1' && S.asm < 2 ? '<button type="button" class="btn btn-plain" style="width:100%;margin-top:20px" data-go="assembly">أمر تجميع مفتوح: رقم 12</button>' : ''));
+        (ORDER && !ORDER.done && ORDER.p === p.id ? '<button type="button" class="btn btn-plain" style="width:100%;margin-top:20px" data-go="assembly">أمر تجميع مفتوح: رقم ' + ORDER.id + '</button>' : '') +
+        '<button type="button" class="btn btn-plain" style="width:100%;margin-top:12px" data-act="na-for" data-id="' + p.id + '">أمر تجميع جديد</button>' +
+        '<button type="button" class="btn btn-plain" style="width:100%;margin-top:12px" data-act="recipe-for" data-id="' + p.id + '">' + (RECIPES[p.id] ? 'الوصفة' : 'الوصفة · ما في وصفة، اختياري') + '</button>');
       return;
     }
     var m = byId(MATERIALS, id), q = matQty(m);
-    var bs = m.batches.map(function (b, i) {
-      var left = b.q - (m.recipe && S.asm >= 1 ? 5 : 0);
-      return '<li><div class="row"><span class="n">دفعة ' + b.d + '<small><span class="num">' + fmt(left, 0) + ' × ' + fmt(b.c, 2) + ' = ' + fmt(left * b.c, 2) + ' $</span></small></span>' + (i === 0 && m.batches.length > 1 ? '<span class="chip ok">بتطلع أول</span>' : '') + '</div></li>';
+    var bs = left(m).map(function (b, i, all) {
+      var lf = b.q;
+      return '<li><div class="row"><span class="n">دفعة ' + b.d + '<small><span class="num">' + fmt(lf, 0) + ' × ' + fmt(b.c, 2) + ' = ' + fmt(lf * b.c, 2) + ' $</span></small></span>' + (i === 0 && all.length > 1 ? '<span class="chip ok">بتطلع أول</span>' : '') + '</div></li>';
     }).join('');
     openSheet(m.name,
       '<div class="key"><small>الكمية · ' + byId(WH, m.wh).name + '</small><b class="num">' + fmt(q, 0) + '</b></div>' +
       '<h3>الدفعات، الأقدم أول</h3><ul class="rows" style="margin-top:0">' + bs + '</ul>' +
       '<div class="sum"><span>القيمة</span><span>' + money(matValue(m)) + '</span></div>' +
-      (m.recipe && S.asm === 1 ? '<p class="note">5 قطع منها مسحوبة لأمر تجميع 12 وقيمتها هلّق «قيد التجميع».</p>' : '') +
+      (ORDER && !ORDER.done && sum(ORDER.pulls, function (pl) { return sum(pl.lines, function (l) { return l.m === m.id ? l.q : 0; }); }) ? '<p class="note">' + fmt(sum(ORDER.pulls, function (pl) { return sum(pl.lines, function (l) { return l.m === m.id ? l.q : 0; }); }), 0) + ' قطع منها مسحوبة لأمر تجميع ' + ORDER.id + ' وقيمتها هلّق «قيد التجميع».</p>' : '') +
+      '<h3>بيستعمل لـ</h3><div class="pick" style="flex-wrap:wrap;overflow:visible;margin-top:0">' + PRODUCTS.map(function (pr) { return '<button type="button" data-act="use" data-m="' + m.id + '" data-p="' + pr.id + '" aria-pressed="' + ((USES[m.id] || []).indexOf(pr.id) >= 0) + '">' + esc(pr.name) + '</button>'; }).join('') + '</div><p class="small mut" style="margin-top:8px">المنتجات اللي بيخدمها. بتظهر أول بشاشة «أمر تجميع جديد». ما بتمنعك تسحبه لغيرها.</p>' +
       (m.batches.length > 1 ? '<p class="note">كل شراء دفعة لحالها بسعرها. السعرين ما بينخلطوا، والأقدم بيطلع أول.</p>' : ''));
   }
   function sheetWh() {
@@ -708,37 +834,328 @@ details.ex p+p{margin-top:6px}
     }).join('') + '</ul>');
   }
 
-  /* ── أمر تجميع: the owner's example, 4 مواد × 10 × 0.10 و5 قطع جاهزة ── */
+  /* ── أمر تجميع جديد (amendment 10/12, «طلب التجميع أهم شي»): the PRODUCT first, then ITS components with
+        stock, the FIFO batch and the price; tick, type, «اسحب». A recipe is optional. Nothing is saved before
+        the first «اسحب» (or «أضف كلفة»). One main button at a time. ── */
+  function costKey() { return !S.noCost; }
+  function priceTxt(c) { return costKey() ? ' · <span style="white-space:nowrap"><span class="num">' + fmt(c, 2) + '</span> <span class="cur">$</span></span>' : ''; }
+  function naRecipe() { return NA.p && RECIPES[NA.p] ? RECIPES[NA.p] : null; }
+  function naRefs() { return MATERIALS.filter(function (m) { return (USES[m.id] || []).indexOf(NA.p) >= 0; }); }
+  function naRest() { return MATERIALS.filter(function (m) { return (USES[m.id] || []).indexOf(NA.p) < 0; }); }
+  function naLine(m) { return NA.lines[m.id] || (NA.lines[m.id] = { on: false, q: '' }); }
+  function naPrefill() {            /* a recipe fills and ticks; without one nothing is pre-filled */
+    NA.lines = {};
+    var r = naRecipe();
+    if (r) r.forEach(function (l) { NA.lines[l.m] = { on: true, q: String(+(qnum(l.q) * NA.pieces).toFixed(3)) }; });
+  }
+  function naReset() { NA.step = 'pick'; NA.p = null; NA.lines = {}; NA.all = false; NA.sel = 1; }
+  function naEnter() {
+    var open = ORDER && !ORDER.done ? ORDER : null;
+    if (open && (NA.p !== open.p || NA.step !== 'list')) { NA.p = open.p; NA.wh = open.wh; NA.step = 'list'; NA.all = false; NA.lines = {}; }
+  }
+  function naChoose(id) {
+    NA.p = id; NA.step = 'list'; NA.pieces = 5; NA.all = naRefs().length === 0;
+    if (ORDER && !ORDER.done) NA.lines = {}; else naPrefill();
+    renderNewAsm();
+  }
+  function lineState(m) {
+    var L = naLine(m), av = availIn(m, NA.wh), q = qnum(L.q), fl = av > 0 ? firstLot(m) : null;
+    var out = av <= 0, bad = !out && L.on && q > av, info;
+    if (out) info = 'خالص بهالمخزن';
+    else if (bad) info = 'المتاح <b class="num">' + fmt(av, 0) + '</b> بس';
+    else info = '<span style="white-space:nowrap">متاح <span class="num">' + fmt(av, 0) + '</span></span> · <span style="white-space:nowrap">دفعة <span class="num">' + fl.d + '</span>' + (costKey() ? ' · <span class="num">' + fmt(fl.c, 2) + '</span> <span class="cur">$</span>' : '') + '</span>' + (L.on && q > fl.q && av > fl.q ? ' · <span style="white-space:nowrap">+ دفعة تانية</span>' : '');
+    return { on: L.on && !out, out: out, bad: bad, info: info };
+  }
+  function lineHtml(m, ref) {
+    var L = naLine(m), st = lineState(m);
+    return '<li class="cl' + (st.on ? ' on' : '') + (st.bad ? ' bad' : '') + (st.out ? ' out' : '') + '" data-m="' + m.id + '">' +
+      '<button type="button" class="tick" data-act="na-tick" data-m="' + m.id + '" aria-pressed="' + st.on + '" aria-label="اختار ' + esc(m.name) + '"' + (st.out ? ' disabled' : '') + '><i><svg viewBox="0 0 24 24"><use href="#i-check"/></svg></i></button>' +
+      '<div class="mid"><button type="button" class="nm" data-act="cl-open" data-m="' + m.id + '"><b>' + esc(m.name) + '</b><small>' + st.info + '</small></button>' +
+      (ref ? '' : '<button type="button" class="link" data-act="na-link" data-m="' + m.id + '">اربطه بهالمنتج</button>') + '</div>' +
+      '<input class="num" inputmode="decimal" dir="ltr" data-m="' + m.id + '" value="' + esc(L.q) + '" placeholder="0" aria-label="كمية ' + esc(m.name) + '"' + (st.out ? ' disabled' : '') + '>' +
+      '</li>';
+  }
+  function naTotals() {
+    var t = 0, n = 0, bad = false;
+    MATERIALS.forEach(function (m) {
+      var L = NA.lines[m.id]; if (!L || !L.on) return;
+      var q = qnum(L.q); if (!q) return;
+      if (q > availIn(m, NA.wh)) { bad = true; return; }
+      n++; t += sum(plan(m, q).lots, function (x) { return x.q * x.c; });
+    });
+    return { n: n, t: t, bad: bad };
+  }
+  function naFoot() {
+    var t = naTotals(), tot = $('#na-tot'), btn = $('#na-pull');
+    if (!tot || !btn) return;
+    tot.innerHTML = t.n ? (costKey() ? money(t.t) : count(t.n, 'مكوّن واحد', 'مكوّنين', 'مكوّنات', 'مكوّن')) : '<span class="mut">—</span>';
+    btn.disabled = !t.n || t.bad;
+  }
+  function naPaint(id) {
+    var li = $('#na-body .cl[data-m="' + id + '"]'); if (!li) return;
+    var m = byId(MATERIALS, id), st = lineState(m);
+    li.classList.toggle('on', st.on); li.classList.toggle('bad', st.bad);
+    $('small', li).innerHTML = st.info;
+    $('.tick', li).setAttribute('aria-pressed', String(st.on));
+  }
+  function renderPicker() {
+    var body = $('#na-pick'); if (!body) return;
+    var list = PRODUCTS.slice(); wheel = null;
+    $$('#na-body [data-act="na-mode"]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === NA.mode)); });
+    if (NA.sel >= list.length) NA.sel = list.length - 1;
+    if (NA.mode === 'grid') {
+      body.innerHTML = '<div class="grid">' + list.map(function (it) {
+        var f = figure(it);
+        return '<button type="button" class="gcard" data-act="na-pick" data-id="' + it.id + '">' + tile(it) + '<div><b>' + esc(it.name) + '</b><span class="small mut">' + f.label + ' <span class="num">' + fmt(f.n, 0) + '</span></span></div></button>';
+      }).join('') + '</div>';
+    } else if (NA.mode === 'list') {
+      body.innerHTML = '<ul class="rows" style="margin-top:16px">' + list.map(function (it) {
+        var f = figure(it);
+        return '<li><button type="button" class="row" data-act="na-pick" data-id="' + it.id + '"><span class="n">' + esc(it.name) + '<small>' + f.label + ' <span class="num">' + fmt(f.n, 0) + '</span></small></span><svg class="go" viewBox="0 0 24 24"><use href="#i-left"/></svg></button></li>';
+      }).join('') + '</ul>';
+    } else {
+      mountWheel(body, list, { state: NA, open: naChoose, btn: function (it) { return '<button type="button" class="btn btn-main" data-act="na-pick" data-id="' + it.id + '">اختار ' + esc(it.name) + '</button>'; } });
+    }
+  }
+  function renderNewAsm() {
+    var host = $('#na-body'); if (!host) return;
+    if (NA.step === 'pick') {
+      host.innerHTML = '<div class="tools"><span class="small mut">أي منتج بدك تجمّع؟</span><div class="seg" role="group" aria-label="طريقة العرض">' +
+        '<button type="button" data-act="na-mode" data-v="wheel" aria-pressed="true" aria-label="عجلة"><svg viewBox="0 0 24 24"><use href="#i-wheel"/></svg></button>' +
+        '<button type="button" data-act="na-mode" data-v="grid" aria-pressed="false" aria-label="شبكة"><svg viewBox="0 0 24 24"><use href="#i-grid"/></svg></button>' +
+        '<button type="button" data-act="na-mode" data-v="list" aria-pressed="false" aria-label="قائمة"><svg viewBox="0 0 24 24"><use href="#i-list"/></svg></button></div></div><div id="na-pick"></div>';
+      renderPicker(); return;
+    }
+    var p = byId(PRODUCTS, NA.p), r = naRecipe(), refs = naRefs(), rest = naRest(), open = ORDER && !ORDER.done;
+    host.innerHTML =
+      '<div class="na-who"><button type="button" class="na-prod" data-act="' + (open ? 'noop' : 'na-change') + '">' + tile(p) + '<span><b>' + esc(p.name) + '</b><small>' + (open ? 'سحبة كمان على أمر ' + ORDER.id : 'غيّر المنتج') + '</small></span></button>' +
+      '<button type="button" class="lvl" data-act="na-wh"' + (open ? ' disabled' : '') + '><span>مخزن ' + esc(byId(WH, NA.wh).name) + '</span><svg viewBox="0 0 24 24"><use href="#i-down"/></svg></button></div>' +
+      (r && !open ? '<div class="na-pieces"><span><b>كم قطعة؟</b><small>الوصفة بتعبّي الكميات، وبتقدر تغيّرها</small></span><input id="na-pieces" class="num" inputmode="numeric" dir="ltr" value="' + NA.pieces + '" aria-label="كم قطعة؟"></div>' : '') +
+      '<h2 class="na-h">مكوّنات ' + esc(p.name) + '</h2>' +
+      (refs.length ? '<ul class="na-list">' + refs.map(function (m) { return lineHtml(m, true); }).join('') + '</ul>' : '<p class="note" style="margin-top:0">ما في مكوّن مربوط بهالمنتج لسا. هاي كل المكوّنات: اختار منها، وبتقدر تربطها بالمنتج.</p>') +
+      (NA.all ? '<h2 class="na-h">' + (refs.length ? 'باقي المكوّنات' : 'كل المكوّنات') + '</h2><ul class="na-list">' + rest.map(function (m) { return lineHtml(m, false); }).join('') + '</ul>' : '') +
+      (refs.length ? '<button type="button" class="btn btn-plain na-all" data-act="na-all">' + (NA.all ? 'بس مكوّنات هالمنتج' : 'كل المكوّنات') + '</button>' : '') +
+      '<p class="note" style="margin-top:20px">السعر بيظهر بس لمين معه صلاحية الكلفة. <button type="button" class="how" style="min-height:44px" data-act="nocost">' + (S.noCost ? 'رجّع صلاحية الكلفة' : 'جرّب بلا صلاحية الكلفة') + '</button></p>' +
+      '<div class="na-foot"><div class="tot"><small>' + (costKey() ? 'قيمة اللي بتسحبه' : 'اللي بتسحبه') + '</small><b id="na-tot"></b></div><button type="button" class="btn btn-main" id="na-pull" data-act="na-pull" disabled>اسحب</button></div>';
+    naFoot();
+  }
+
+  /* ── the order page (after the first «اسحب»): the cost of one piece, one button ── */
   function renderAsm() {
-    var st = $('#a-state');
-    st.textContent = S.asm === 2 ? 'خلص' : 'قيد التجميع'; st.className = 'chip ' + (S.asm === 2 ? 'ok' : 'warn');
-    $('#a-lab').textContent = S.asm === 2 ? 'كلفة القطعة' : 'كلفة القطعة لو خلصت هلّق';
-    $('#a-cost').innerHTML = S.asm === 0 ? '<span class="mut">—</span>' : money(0.4);
-    $('#a-how').hidden = S.asm === 0;
-    var next = $('#a-next'); next.hidden = S.asm === 2;
-    next.textContent = S.asm === 0 ? 'اسحب المواد حسب الوصفة' : 'جاهز';
-    $('#a-pl').textContent = S.asm === 0 ? 'لسا ما انسحب شي' : '4 مواد، 5 من كل وحدة';
-    $('#a-pv').innerHTML = S.asm === 0 ? '<span class="mut">—</span>' : money(2);
-    $('#a-ol').textContent = S.asm === 2 ? 'كان عندك 5، صاروا 10' : 'عندك 5 جاهزين، وبيصيروا 10';
-    $('#a-ov').innerHTML = '<span class="num">' + (S.asm === 2 ? 10 : 5) + '</span> قطع';
+    $('#a-empty').hidden = !!ORDER; $('#a-doc').hidden = !ORDER;
+    if (!ORDER) return;
+    var o = ORDER, p = byId(PRODUCTS, o.p), wip = wipValue(o), pcs = o.done ? o.made : o.pieces, any = o.pulls.length > 0;
+    $('#a-head').innerHTML = esc(p.name) + (pcs ? ' · ' + pcs + ' قطع' : '') + '<span class="small mut" style="display:block;font-weight:400">مخزن ' + esc(byId(WH, o.wh).name) + '</span>';
+    var st = $('#a-state'); st.textContent = o.done ? 'خلص' : 'قيد التجميع'; st.className = 'chip ' + (o.done ? 'ok' : 'warn');
+    $('#a-lab').textContent = o.done ? 'كلفة القطعة' : pcs ? 'كلفة القطعة لو خلصت هلّق' : 'قيمة اللي انسحب لهلّق';
+    $('#a-cost').innerHTML = costKey() && (any || o.cost) ? money(pcs ? wip / pcs : wip) : '<span class="mut">—</span>';
+    $('#a-how').hidden = !any;
+    var next = $('#a-next'); next.hidden = o.done; next.textContent = 'جاهز'; next.disabled = !any;
+    var nl = sum(o.pulls, function (pl) { return pl.lines.length; });
+    $('#a-pl').textContent = !any ? 'لسا ما انسحب شي' : count(nl, 'مكوّن واحد', 'مكوّنين', 'مكوّنات', 'مكوّن') + ' · ' + count(o.pulls.length, 'سحبة وحدة', 'سحبتين', 'سحبات', 'سحبة');
+    $('#a-pv').innerHTML = any && costKey() ? money(pulledValue(o)) : '<span class="mut">—</span>';
+    $('#a-cv').innerHTML = o.cost ? (costKey() ? money(o.cost) : '<span class="mut">—</span>') : 'ما في';
+    var now = stockOf(p, [o.wh]).all - (o.done ? o.made : 0);
+    $('#a-ol').textContent = o.done ? 'كان عندك ' + now + '، صاروا ' + (now + o.made) : pcs ? 'عندك ' + now + ' جاهزين، وبيصيروا ' + (now + pcs) : 'بتكتبه وقت «جاهز»';
+    $('#a-ov').innerHTML = pcs ? '<span class="num">' + pcs + '</span> قطع' : '<span class="mut">—</span>';
     $('#a-cap').innerHTML = money(capitalAll());
-    $('#a-reset').hidden = S.asm === 0;
+    $('#a-reset').hidden = false;
   }
   function capitalAll() { var k = S.scope; S.scope = 'ALL'; var t = capital().total; S.scope = k; return t; }
   function sheetAsmCap() {
-    var mat = [316, 314, 314][S.asm], wip = [0, 2, 0][S.asm], fin = [1152, 1152, 1154][S.asm];
+    var k = S.scope; S.scope = 'ALL'; var c = capital(); S.scope = k;
+    var o = ORDER, pv = o ? pulledValue(o) : 0, done = o && o.done;
     var line = function (n, v, sub) { return '<li><div class="row"><span class="n">' + n + '<small>' + sub + '</small></span><span class="v">' + money(v) + '</span></div></li>'; };
     openSheet('وين راحت القيمة؟',
-      '<ul class="rows" style="margin-top:8px">' + line('المواد', mat, S.asm === 0 ? 'قبل السحب' : 'نقصت 2.00') + line('قيد التجميع', wip, S.asm === 1 ? 'زادت 2.00' : S.asm === 2 ? 'رجعت صفر' : 'فاضي') + line('البضاعة الجاهزة', fin, S.asm === 2 ? 'زادت 2.00' : 'متل ما هي') + '</ul>' +
+      '<ul class="rows" style="margin-top:8px">' + line('المواد', c.mat, pv ? 'نقصت ' + fmt(pv, 2) : 'ما انسحب شي') +
+      line('قيد التجميع', c.wip, done ? 'رجعت صفر' : c.wip ? 'زادت ' + fmt(c.wip, 2) : 'فاضي') +
+      line('البضاعة الجاهزة', c.fin, done ? 'زادت ' + fmt(wipValue(o), 2) : 'متل ما هي') +
+      line('المحافظ', c.wal, o && o.cost ? 'نقصت ' + fmt(o.cost, 2) + ' للكلفة' : 'متل ما هي') + '</ul>' +
       '<div class="sum"><span>رأس المال</span><span>' + money(capitalAll()) + '</span></div>' +
-      '<p class="note">اللي بروح من هون برجع هون: السحب والتجميع بينقلوا القيمة من خانة لخانة، والمجموع ما بيتغيّر.</p>');
+      '<p class="note">اللي بروح من هون برجع هون: السحب والكلفة والتجميع بينقلوا القيمة من خانة لخانة، والمجموع ما بيتغيّر.</p>');
   }
   function sheetPulled() {
-    if (S.asm === 0) { openSheet('المواد المسحوبة', '<p class="note">لسا ما انسحب شي. الوصفة بدها لكل قطعة: عبوة، غطا أمان، كرتونة وستيكر. اكبس «اسحب المواد حسب الوصفة».</p>'); return; }
-    openSheet('المواد المسحوبة', '<ul class="rows" style="margin-top:8px">' + MATERIALS.filter(function (m) { return m.recipe; }).map(function (m) {
-      return '<li><div class="row"><span class="n">' + m.name + '<small>من دفعة ' + m.batches[0].d + ' · <span class="num">5 × 0.10 $</span></small></span><span class="v">' + money(0.5) + '</span></div></li>';
-    }).join('') + '</ul><div class="sum"><span>المجموع</span><span>' + money(2) + '</span></div>');
+    var o = ORDER;
+    if (!o.pulls.length) { openSheet('المواد المسحوبة', '<p class="note">لسا ما انسحب شي.</p>' + (o.done ? '' : '<button type="button" class="btn btn-plain wide" data-act="na-more">اسحب</button>')); return; }
+    openSheet('المواد المسحوبة', o.pulls.map(function (pl) {
+      return '<h3>سحبة ' + pl.no + (o.done ? '' : ' · <button type="button" class="mini" data-act="unpull" data-no="' + pl.no + '">رجّع السحبة كلها</button>') + '</h3><ul class="rows" style="margin-top:0">' + pl.lines.map(function (l) {
+        var m = byId(MATERIALS, l.m), v = sum(l.lots, function (t) { return t.q * t.c; });
+        return '<li><div class="row"><span class="n">' + esc(m.name) + '<small>' + l.lots.map(function (t) { return 'من دفعة ' + t.d + ' · <span class="num">' + fmt(t.q, 0) + (costKey() ? ' × ' + fmt(t.c, 2) : '') + '</span>'; }).join('، ') + '</small></span>' +
+          (costKey() ? '<span class="v">' + money(v) + '</span>' : '') +
+          (o.done ? '' : '<button type="button" class="mini" style="margin-inline-start:8px" data-act="unpull" data-no="' + pl.no + '" data-m="' + l.m + '">رجّع</button>') + '</div></li>';
+      }).join('') + '</ul>';
+    }).join('') + (costKey() ? '<div class="sum"><span>المجموع</span><span>' + money(pulledValue(o)) + '</span></div>' : '') +
+      (o.done ? '' : '<button type="button" class="btn btn-plain wide" data-act="na-more">اسحب كمان</button>'));
   }
+  function sheetCosts() {
+    var o = ORDER;
+    var list = o.costs.length ? '<ul class="rows" style="margin-top:8px">' + o.costs.map(function (c) { return '<li><div class="row"><span class="n">' + esc(c.t) + '<small>من حساب دولار</small></span><span class="v">' + (costKey() ? money(c.a) : '') + '</span></div></li>'; }).join('') + '</ul>' : '<p class="note" style="margin-top:8px">ما في تكاليف على هالأمر.</p>';
+    if (o.done) { openSheet('التكاليف', list); return; }
+    openSheet('التكاليف', list + '<h3>أضف كلفة</h3><div class="pick" id="cost-types" style="flex-wrap:wrap;overflow:visible;margin-top:0">' +
+      ['نقل', 'أجرة تعبئة', 'تغليف'].map(function (t, i) { return '<button type="button" data-act="cost-type" data-t="' + t + '" aria-pressed="' + (i === 0) + '">' + t + '</button>'; }).join('') + '</div>' +
+      '<div class="fld"><label for="cost-amt">المبلغ بالدولار</label><input id="cost-amt" class="num" inputmode="decimal" dir="ltr" value="1"></div>' +
+      '<p class="small mut" style="margin-top:8px">بتنزل من «حساب دولار». العمولة اختيارية، وبتنضاف عالكلفة.</p>' +
+      '<button type="button" class="btn btn-plain wide" data-act="cost-add">سجّل الكلفة</button>');
+  }
+  function sheetReady() {
+    var o = ORDER;
+    openSheet('كم قطعة طلعت؟',
+      '<div class="fld"><label for="rd-n">عدد القطع الجاهزة</label><input id="rd-n" class="num" inputmode="numeric" dir="ltr" placeholder="اكتبه بإيدك"></div>' +
+      (o.pieces ? '<p style="margin-top:12px"><button type="button" class="hint" data-act="rd-hint" data-n="' + o.pieces + '">حسب الوصفة: ' + o.pieces + '</button></p>' : '') +
+      '<div class="key" style="margin-top:16px"><small>كلفة القطعة</small><b id="rd-cost"><span class="mut">—</span></b></div>' +
+      '<button type="button" class="btn btn-main" id="rd-go" data-act="rd-go" disabled>خلّص</button>' +
+      '<p class="small mut" style="margin-top:12px">كلفة القطعة = قيمة اللي انسحب مع التكاليف ÷ عدد القطع.</p>');
+  }
+  function rdPaint() {
+    var inp = $('#rd-n'); if (!inp) return;
+    var n = qnum(inp.value);
+    $('#rd-cost').innerHTML = n && costKey() ? money(wipValue(ORDER) / n) : '<span class="mut">—</span>';
+    $('#rd-go').disabled = !n;
+  }
+  function recipeFromOrder(o) {
+    var agg = {}, ord = [];
+    o.pulls.forEach(function (pl) { pl.lines.forEach(function (l) { if (!(l.m in agg)) { agg[l.m] = 0; ord.push(l.m); } agg[l.m] += l.q; }); });
+    return ord.map(function (k) { return { m: k, q: String(+(agg[k] / o.made).toFixed(4)) }; });
+  }
+  function sheetRecipeOffer() {
+    var o = ORDER, lines = recipeFromOrder(o), p = byId(PRODUCTS, o.p);
+    openSheet('احفظها وصفة؟',
+      '<p>خلص أمر ' + o.id + ': صار عندك <b class="num">' + o.made + '</b> قطع. بدك تحفظ اللي سحبته وصفة لـ' + esc(p.name) + '؟ المرة الجاية الكميات بتنعبّى لحالها.</p>' +
+      '<ul class="rows" style="margin-top:12px">' + lines.map(function (l) { return '<li><div class="row"><span class="n">' + esc(byId(MATERIALS, l.m).name) + '<small>لكل قطعة</small></span><span class="v num">' + esc(l.q) + '</span></div></li>'; }).join('') + '</ul>' +
+      '<button type="button" class="btn btn-main" data-act="rec-save-offer">احفظها وصفة</button>' +
+      '<button type="button" class="btn btn-plain wide" data-act="close">مش هلّق</button>');
+  }
+
+  /* ── الوصفة: real drag & drop (Pointer Events: mouse and touch). Drag a component onto the product,
+        reorder by dragging a line, remove by dragging it out. No arrow buttons. ── */
+  function openRecipe(pid, back) {
+    RB.p = pid; RB.back = back || 'stock';
+    RB.lines = (RECIPES[pid] || []).map(function (l) { return { m: l.m, q: l.q }; });
+  }
+  function rbLine(l, pop) {
+    var m = byId(MATERIALS, l.m);
+    return '<li class="rb-line' + (pop ? ' pop' : '') + '" data-m="' + m.id + '" tabindex="0" aria-label="' + esc(m.name) + '. اضغط مسافة للرفع وحرّك بالأسهم"><span class="grip" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-grip"/></svg></span>' +
+      '<span><b>' + esc(m.name) + '</b><span class="u">لكل قطعة</span></span><span class="q"><input class="num" inputmode="decimal" dir="ltr" value="' + esc(l.q) + '" placeholder="0" aria-label="كمية ' + esc(m.name) + ' لكل قطعة"></span></li>';
+  }
+  function renderRecipe() {
+    var host = $('#rb-body'); if (!host) return;
+    var p = byId(PRODUCTS, RB.p), pop = RB.pop; RB.pop = null;
+    host.innerHTML =
+      '<div class="rb-prod" id="rb-drop"><div class="rb-head">' + tile(p) + '<span><b>' + esc(p.name) + '</b><small>الوصفة لقطعة وحدة · اختيارية</small></span></div>' +
+      '<ul class="rb-lines" id="rb-lines">' + (RB.lines.length ? RB.lines.map(function (l) { return rbLine(l, l.m === pop); }).join('') : '<li class="rb-empty">اسحب مكوّن من تحت وفلّته هون</li>') + '</ul></div>' +
+      '<h2 class="na-h">المكوّنات · اسحب وفلّت على المنتج</h2>' +
+      '<div class="rb-pool" id="rb-pool">' + MATERIALS.map(function (m) {
+        var used = RB.lines.some(function (l) { return l.m === m.id; });
+        return '<span class="rb-chip' + (used ? ' used' : '') + '" data-m="' + m.id + '" role="button" aria-label="' + esc(m.name) + (used ? ' (بالوصفة)' : '') + '"><svg viewBox="0 0 24 24"><use href="#i-grip"/></svg>' + esc(m.name) + '</span>';
+      }).join('') + '</div>' +
+      '<div class="rb-rm" id="rb-rm">فلّتها هون لتشيلها</div>' +
+      '<p class="note rb-note">الكمية لكل قطعة. بتقدر تكتب كسر متل 1/50. رتّب بالسحب، وشيل بالسحب لبرّا. الوصفة اختيارية: الأمر بيشتغل بدونها.</p>' +
+      '<button type="button" class="btn btn-main" style="margin-top:16px" data-act="rb-save">احفظ الوصفة</button>';
+    if (pop) { var inp = $('#rb-lines [data-m="' + pop + '"] input'); if (inp) inp.focus({ preventScroll: true }); }
+  }
+  var DD = null, KB = null;
+  function lift() {
+    var el = DD.el, r = el.getBoundingClientRect();
+    DD.lifted = true; DD.dx = DD.x - r.left; DD.dy = DD.y - r.top;
+    var g = el.cloneNode(true); g.classList.add('rb-ghost'); g.removeAttribute('tabindex'); g.style.width = r.width + 'px'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+    document.body.appendChild(g); DD.ghost = g; el.classList.add('lift'); document.body.classList.add('dragging');
+    if (DD.from === 'line') $('#rb-rm').classList.add('show');
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) { } }
+    try { el.setPointerCapture(DD.id); } catch (e) { }
+  }
+  function clearGap() { $$('#rb-lines .rb-line').forEach(function (l) { l.style.boxShadow = ''; }); }
+  function showGap(ls, idx) {
+    clearGap();
+    if (!ls.length || idx < 0) return;
+    if (idx < ls.length) ls[idx].style.boxShadow = '0 -4px 0 var(--brand)'; else ls[ls.length - 1].style.boxShadow = '0 4px 0 var(--brand)';
+  }
+  function dragTo(x, y) {
+    var g = DD.ghost; g.style.left = (x - DD.dx) + 'px'; g.style.top = (y - DD.dy) + 'px';
+    var drop = $('#rb-drop'), r = drop.getBoundingClientRect();
+    DD.over = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    drop.classList.toggle('over', DD.over);
+    var rm = $('#rb-rm'), rr = rm.getBoundingClientRect();
+    DD.rm = DD.from === 'line' && rm.classList.contains('show') && x >= rr.left && x <= rr.right && y >= rr.top && y <= rr.bottom;
+    rm.classList.toggle('over', DD.rm);
+    DD.idx = null;
+    if (DD.over) {
+      var ls = $$('#rb-lines .rb-line').filter(function (l) { return l !== DD.el; }), idx = ls.length;
+      for (var i = 0; i < ls.length; i++) { var lr = ls[i].getBoundingClientRect(); if (y < lr.top + lr.height / 2) { idx = i; break; } }
+      DD.idx = idx; showGap(ls, idx);
+    } else showGap([], -1);
+    var mr = $('#main').getBoundingClientRect();
+    DD.scroll = y < mr.top + 70 ? -14 : y > mr.bottom - 70 ? 14 : 0;
+    if (DD.scroll && !DD.raf) DD.raf = requestAnimationFrame(function step() { if (!DD || !DD.scroll) { if (DD) DD.raf = 0; return; } $('#main').scrollTop += DD.scroll; DD.raf = requestAnimationFrame(step); });
+  }
+  function dropEnd() {
+    var d = DD; DD = null; if (!d) return;
+    clearTimeout(d.timer); if (d.raf) cancelAnimationFrame(d.raf);
+    if (!d.lifted) return;
+    d.ghost.remove(); d.el.classList.remove('lift'); document.body.classList.remove('dragging');
+    $('#rb-rm').classList.remove('show', 'over'); $('#rb-drop').classList.remove('over'); clearGap();
+    var m = byId(MATERIALS, d.m);
+    if (d.from === 'pool') {
+      if (!d.over || RB.lines.some(function (l) { return l.m === d.m; })) return;
+      RB.lines.splice(d.idx == null ? RB.lines.length : d.idx, 0, { m: d.m, q: '' });
+      var u = USES[d.m] = USES[d.m] || [], linked = u.indexOf(RB.p) < 0;
+      if (linked) u.push(RB.p);
+      RB.pop = d.m; renderRecipe();
+      if (linked) toast('انربط «' + m.name + '» بالمنتج كمان.');
+    } else {
+      var i = RB.lines.findIndex(function (l) { return l.m === d.m; }), item = RB.lines.splice(i, 1)[0];
+      if (d.over && !d.rm) RB.lines.splice(d.idx == null ? RB.lines.length : d.idx, 0, item);
+      else toast('شلت «' + m.name + '» من الوصفة.');
+      renderRecipe();
+    }
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (S.view !== 'recipe') return;
+    var el = e.target.closest('.rb-chip, .rb-line'); if (!el || e.target.closest('input')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (el.classList.contains('used')) return;
+    DD = { el: el, id: e.pointerId, x: e.clientX, y: e.clientY, lifted: false, type: e.pointerType, from: el.classList.contains('rb-chip') ? 'pool' : 'line', m: el.dataset.m, timer: 0 };
+    if (e.pointerType !== 'mouse') DD.timer = setTimeout(function () { if (DD && !DD.lifted) lift(); }, 200);
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!DD || e.pointerId !== DD.id) return;
+    if (!DD.lifted) {
+      if (Math.hypot(e.clientX - DD.x, e.clientY - DD.y) > 8) {
+        if (DD.type === 'mouse') { lift(); dragTo(e.clientX, e.clientY); } else { clearTimeout(DD.timer); DD = null; }   /* a finger that moves before the press time is a scroll */
+      }
+      return;
+    }
+    dragTo(e.clientX, e.clientY);
+  });
+  document.addEventListener('pointerup', function (e) { if (DD && e.pointerId === DD.id) { if (DD.lifted && e.type === 'pointerup') dragTo(e.clientX, e.clientY); dropEnd(); } });
+  document.addEventListener('pointercancel', function (e) {
+    if (!DD || e.pointerId !== DD.id) return;
+    var d = DD; DD = null; clearTimeout(d.timer);
+    if (d.lifted) { d.ghost.remove(); d.el.classList.remove('lift'); document.body.classList.remove('dragging'); $('#rb-rm').classList.remove('show', 'over'); $('#rb-drop').classList.remove('over'); clearGap(); }
+  });
+  document.addEventListener('touchmove', function (e) { if (DD && DD.lifted && e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', function (e) { if (S.view === 'recipe' && e.target.closest('.rb-chip, .rb-line')) e.preventDefault(); });
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('.rb-chip'); if (c && S.view === 'recipe') toast(c.classList.contains('used') ? 'هاي بالوصفة. اسحب السطر لبرّا لتشيلها.' : 'اسحبها وفلّتها على المنتج.');
+  });
+  /* the keyboard path: no button is drawn, but the same moves exist (Space lifts, arrows move, Delete removes) */
+  document.addEventListener('keydown', function (e) {
+    var li = e.target.closest && e.target.closest('.rb-line'); if (!li || e.target.tagName === 'INPUT' || S.view !== 'recipe') return;
+    var id = li.dataset.m, i = RB.lines.findIndex(function (l) { return l.m === id; });
+    if (e.key === ' ') { e.preventDefault(); KB = KB === id ? null : id; li.classList.toggle('lift', KB === id); toast(KB ? 'رفعتها. حرّكها بالأسهم وفلّتها بالمسافة.' : 'نزّلتها.'); }
+    else if (KB === id && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault(); var j = i + (e.key === 'ArrowUp' ? -1 : 1);
+      if (j >= 0 && j < RB.lines.length) { var t = RB.lines[i]; RB.lines[i] = RB.lines[j]; RB.lines[j] = t; renderRecipe(); var n = $('#rb-lines [data-m="' + id + '"]'); if (n) { n.classList.add('lift'); n.focus(); } }
+    } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); RB.lines.splice(i, 1); KB = null; renderRecipe(); }
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.matches && t.matches('#na-body .cl input')) {
+      var m = byId(MATERIALS, t.dataset.m), L = naLine(m); L.q = t.value; L.on = qnum(t.value) > 0; naPaint(m.id); naFoot();
+    } else if (t.id === 'na-pieces') {
+      NA.pieces = Math.max(0, Math.floor(qnum(t.value))); naPrefill(); MATERIALS.forEach(function (m) { var li = $('#na-body .cl[data-m="' + m.id + '"]'); if (li) { $('input', li).value = naLine(m).q; naPaint(m.id); } }); naFoot();
+    } else if (t.id === 'rd-n') rdPaint();
+    else if (t.closest && t.closest('.rb-line')) { var l = RB.lines.filter(function (x) { return x.m === t.closest('.rb-line').dataset.m; })[0]; if (l) l.q = t.value; }
+  });
 
   /* ── المحافظ ── */
   function renderWallets() {
@@ -842,7 +1259,7 @@ details.ex p+p{margin-top:6px}
   function move(id, m) {
     var p = byId(PRODUCTS, id), c = null;
     STORE.wh.some(function (w) { if (p.st[w]) { c = p.st[w]; return true; } return false; });
-    var extra = p.id === 'p1' && S.asm === 2 ? 5 : 0, said;
+    var extra = 0, said;
     if (m === 'confirm') { if (c[0] + extra < 1) said = 'ما في متاح: التأكيد بيوقف هون.'; else { c[0]--; c[1]++; said = 'متاح ← محجوز، بنفس لحظة التأكيد.'; } }
     if (m === 'ship') { if (c[1] < 1) said = 'ما في قطعة محجوزة تنشحن.'; else { c[1]--; c[2]++; said = 'محجوز ← مشحون.'; } }
     if (m === 'deliver') { if (c[2] < 1) said = 'ما في قطعة مشحونة.'; else { c[2]--; said = 'مشحون ← برّا «الكل»: القطعة عند الزبون.'; } }
@@ -867,14 +1284,16 @@ details.ex p+p{margin-top:6px}
   }
   function sheetMore() {
     var row = function (attr, name, sub) { return '<li><button type="button" class="row" ' + attr + '><span class="n">' + name + (sub ? '<small>' + sub + '</small>' : '') + '</span><svg class="go" viewBox="0 0 24 24"><use href="#i-left"/></svg></button></li>'; };
-    openSheet('المزيد', '<ul class="rows" style="margin-top:8px">' + row('data-go="assembly"', 'أوامر التجميع', S.asm === 2 ? 'أمر 12 خلص' : 'أمر واحد مفتوح') + row('data-go="profit"', 'الأرباح') + row('data-go="counter"', 'عدّاد مخزون المتجر', 'شاشة من مدير الطلبات') + row('data-act="look"', 'بدّل الثيم', 'غامق أو فاتح') + row('data-go="login"', 'خروج') + '</ul>');
+    openSheet('المزيد', '<ul class="rows" style="margin-top:8px">' + row('data-go="assembly"', 'أوامر التجميع', ORDER ? (ORDER.done ? 'أمر ' + ORDER.id + ' خلص' : 'أمر ' + ORDER.id + ' قيد التجميع') : 'ما في أمر مفتوح') + row('data-go="newasm"', 'أمر تجميع جديد') + row('data-go="profit"', 'الأرباح') + row('data-go="counter"', 'عدّاد مخزون المتجر', 'شاشة من مدير الطلبات') + row('data-act="look"', 'بدّل الثيم', 'غامق أو فاتح') + row('data-go="login"', 'خروج') + '</ul>');
   }
   function sheetJump() {
     var list = [
       ['login', 'الدخول', 'أول شي: خانتين وزر «ادخل»، والعين جوّا خانة كلمة السر.'],
       ['home', 'الرئيسية', 'أول شي: رأس المال برقم واحد وأربع كروت. بكبسة: من شو مكوّن.'],
       ['stock', 'المخزون', 'أول شي: صنف واحد و«الكل» وشريط متاح ومحجوز ومشحون. بكبسة: المخازن والدفعات.'],
+      ['newasm', 'أمر تجميع جديد', 'أول شي: اختار المنتج. بعدها مكوّناته: متاح، دفعة، سعر. علّم واكتب الكمية وزر واحد: «اسحب».'],
       ['assembly', 'أمر تجميع', 'أول شي: كلفة القطعة وزر واحد. بكبسة: المواد، ووين راحت القيمة.'],
+      ['recipe', 'الوصفة', 'اسحب مكوّن وفلّته على المنتج. رتّب بالسحب وشيل بالسحب.'],
       ['wallets', 'المحافظ', 'أول شي: المجموع والمحافظ. الفلتر: الكل، بلد، متجر. بكبسة: حركات المحفظة.'],
       ['profit', 'الأرباح', 'أول شي: الربح الحقيقي وثلاث سطور. بكبسة: المعادلة، وحسب المتجر.'],
       ['counter', 'عدّاد مخزون المتجر', 'شاشة من مدير الطلبات. أول شي: كل منتج و«الكل» وشريطه. بكبسة: جرّب الحركة.']
@@ -885,15 +1304,17 @@ details.ex p+p{margin-top:6px}
   }
 
   /* ── moving between screens ── */
-  var RENDER = { home: renderHome, stock: renderStock, assembly: renderAsm, wallets: renderWallets, profit: renderProfit, counter: renderCounter };
+  var RENDER = { home: renderHome, stock: renderStock, assembly: renderAsm, newasm: renderNewAsm, recipe: renderRecipe, wallets: renderWallets, profit: renderProfit, counter: renderCounter };
   function render() { if (RENDER[S.view]) RENDER[S.view](); $('#lvl-name').textContent = scopeName(); }
   function go(view, keepHash) {
     if (!TITLES[view] && view !== 'login') view = 'login';
+    if (S.view === 'newasm' && view !== 'newasm') naReset();
     S.view = view; closeSheet(); hideToast();
+    if (view === 'newasm') naEnter();
     $('#app').dataset.view = view;
     $$('.screen').forEach(function (s) { s.classList.toggle('is-on', s.id === 'v-' + view); });
-    $('#title').textContent = TITLES[view] || '';
-    var tab = view === 'profit' ? 'wallets' : view;
+    $('#title').textContent = view === 'assembly' ? (ORDER ? 'أمر تجميع ' + ORDER.id : 'أوامر التجميع') : (TITLES[view] || '');
+    var tab = view === 'profit' ? 'wallets' : (view === 'newasm' || view === 'recipe' || view === 'assembly') ? 'stock' : view;
     $$('.tabbar [data-go]').forEach(function (b) { if (b.dataset.go === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $$('.side [data-go]').forEach(function (b) { if (b.dataset.go === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $('#main').scrollTop = 0;
@@ -921,14 +1342,92 @@ details.ex p+p{margin-top:6px}
     'pick-wh': sheetWh,
     'set-wh': function (b) { S.wh = b.dataset.id || null; S.sel = 1; closeSheet(); renderStock(); },
     item: function (b) { openItem(b.dataset.id); },
-    'asm-next': function () {
-      if (S.asm === 0) { S.asm = 1; renderAsm(); toast('انسحبت المواد: 20 قطعة بقيمة 2.00 $ صارت «قيد التجميع».'); }
-      else if (S.asm === 1) { S.asm = 2; renderAsm(); toast('جاهز: صار عندك 10 قطع، ورأس المال ما تحرّك.'); }
+    noop: function () { },
+    nocost: function (b) {
+      S.noCost = !S.noCost;
+      render(); toast(S.noCost ? 'بلا صلاحية الكلفة: الأسعار ما بتوصل للشاشة أصلاً.' : 'مع صلاحية الكلفة.');
     },
-    'asm-reset': function () { S.asm = 0; renderAsm(); },
-    'asm-how': function () { openSheet('كلفة القطعة', '<div class="key"><b>' + money(0.4) + '</b></div><div class="note" style="margin-top:12px"><p>كلفة القطعة = (قيمة المواد المسحوبة + التكاليف) ÷ القطع الجاهزة.</p><p class="num" style="margin-top:6px">(2.00 + 0.00) ÷ 5 = 0.40</p></div><p class="note">لو انضافت كلفة بعدين (نقل، أجرة تعبئة) بتنزل من محفظة وبتدخل بكلفة القطعة.</p>'); },
+    'na-mode': function (b) { NA.mode = b.dataset.v; NA.sel = 1; renderPicker(); },
+    'na-pick': function (b) { naChoose(b.dataset.id); },
+    'na-change': function () { NA.step = 'pick'; NA.p = null; NA.lines = {}; renderNewAsm(); },
+    'na-all': function () { NA.all = !NA.all; renderNewAsm(); },
+    'na-wh': function () {
+      openSheet('أي مخزن؟', '<ul class="rows" style="margin-top:8px">' + WH.map(function (w) {
+        return '<li><button type="button" class="row" data-act="na-set-wh" data-id="' + w.id + '"><span class="n">' + w.name + '<small>' + COUNTRY[w.c] + '</small></span>' + (NA.wh === w.id ? '<span class="chip ok">مختار</span>' : '') + '</button></li>';
+      }).join('') + '</ul>');
+    },
+    'na-set-wh': function (b) { NA.wh = b.dataset.id; closeSheet(); renderNewAsm(); },
+    'na-tick': function (b) {
+      var m = byId(MATERIALS, b.dataset.m), L = naLine(m); L.on = !L.on;
+      if (L.on && !qnum(L.q)) { var inp = $('#na-body .cl[data-m="' + m.id + '"] input'); if (inp) inp.focus({ preventScroll: true }); }
+      naPaint(m.id); naFoot();
+    },
+    'na-link': function (b) {
+      var m = byId(MATERIALS, b.dataset.m), p = byId(PRODUCTS, NA.p);
+      (USES[m.id] = USES[m.id] || []).push(NA.p); renderNewAsm(); toast('انربط «' + m.name + '» بـ«' + p.name + '».');
+    },
+    'cl-open': function (b) { openItem(b.dataset.m); },
+    use: function (b) {
+      var u = USES[b.dataset.m] = USES[b.dataset.m] || [], i = u.indexOf(b.dataset.p);
+      if (i >= 0) u.splice(i, 1); else u.push(b.dataset.p);
+      openItem(b.dataset.m); render();
+    },
+    'na-for': function (b) { naReset(); NA.p = b.dataset.id; NA.step = 'list'; NA.pieces = 5; NA.all = naRefs().length === 0; naPrefill(); go('newasm'); },
+    'na-more': function () { NA.p = ORDER.p; NA.wh = ORDER.wh; NA.step = 'list'; NA.all = false; NA.lines = {}; go('newasm'); },
+    'na-pull': function () {
+      var t = naTotals(); if (!t.n || t.bad) return;
+      if (!ORDER || ORDER.done) { ORDER = { id: 12 + ORDERS.length, p: NA.p, wh: NA.wh, pulls: [], costs: [], cost: 0, done: false, made: 0, pieces: naRecipe() ? NA.pieces : null }; ORDERS.push(ORDER); }
+      var pl = { no: ORDER.pulls.length + 1, lines: [] };
+      MATERIALS.forEach(function (m) {
+        var L = NA.lines[m.id]; if (!L || !L.on) return;
+        var q = qnum(L.q); if (!q) return;
+        pl.lines.push({ m: m.id, q: q, lots: plan(m, q).lots });
+      });
+      ORDER.pulls.push(pl); naReset(); go('assembly');
+      toast('انسحبت ' + t.n + ' مكوّنات' + (costKey() ? ' بقيمة ' + fmt(t.t, 2) + ' $' : '') + '، وصارت «قيد التجميع».');
+    },
+    'asm-next': function () { if (ORDER && !ORDER.done && ORDER.pulls.length) sheetReady(); },
+    'rd-hint': function (b) { $('#rd-n').value = b.dataset.n; rdPaint(); },
+    'rd-go': function () {
+      var o = ORDER, n = qnum($('#rd-n').value); if (!n) return;
+      o.done = true; o.made = n;
+      var pr = byId(PRODUCTS, o.p); (pr.st[o.wh] || (pr.st[o.wh] = [0, 0, 0]))[0] += n;
+      renderAsm();
+      if (!RECIPES[o.p]) sheetRecipeOffer(); else { closeSheet(); toast('جاهز: صار عندك ' + n + ' قطع جديدة، ورأس المال ما تحرّك.'); }
+    },
+    'rec-save-offer': function () {
+      var o = ORDER; RECIPES[o.p] = recipeFromOrder(o); openRecipe(o.p, 'assembly'); go('recipe');
+      toast('انحفظت وصفة لـ«' + byId(PRODUCTS, o.p).name + '». عدّل عليها بالسحب إذا بدك.');
+    },
+    unpull: function (b) {
+      var no = Number(b.dataset.no), m = b.dataset.m;
+      ORDER.pulls.forEach(function (pl) { if (pl.no === no) pl.lines = m ? pl.lines.filter(function (l) { return l.m !== m; }) : []; });
+      ORDER.pulls = ORDER.pulls.filter(function (pl) { return pl.lines.length; });
+      renderAsm(); sheetPulled(); toast('رجعت للمخزون، لنفس الدفعات.');
+    },
+    'cost-type': function (b) { $$('#cost-types button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); },
+    'cost-add': function () {
+      var a = qnum($('#cost-amt').value); if (!a) return;
+      var t = ($('#cost-types [aria-pressed="true"]') || {}).dataset; ORDER.costs.push({ t: t ? t.t : 'نقل', a: a }); ORDER.cost += a; WALLETS[2].bal -= a;
+      renderAsm(); sheetCosts(); toast('انضافت الكلفة: نزلت من الحساب ودخلت «قيد التجميع».');
+    },
+    'recipe-for': function (b) { openRecipe(b.dataset.id, 'stock'); go('recipe'); },
+    'rb-save': function () {
+      RECIPES[RB.p] = RB.lines.filter(function (l) { return qnum(l.q); }).map(function (l) { return { m: l.m, q: l.q }; });
+      toast('انحفظت الوصفة (نسخة جديدة). الأوامر القديمة بتضل على نسختها.'); go(RB.back === 'assembly' && ORDER ? 'assembly' : 'stock');
+    },
+    'asm-reset': function () {
+      ORDERS.forEach(function (o) { if (o.done) { var pr = byId(PRODUCTS, o.p); pr.st[o.wh][0] -= o.made; } });
+      ORDERS = []; ORDER = null; WALLETS[2].bal = WAL0; USES = JSON.parse(USES0); RECIPES = JSON.parse(RECIPES0); naReset(); go('assembly');
+    },
+    'asm-how': function () {
+      var o = ORDER, pcs = o.done ? o.made : o.pieces, v = pulledValue(o), c = o.cost, w = v + c;
+      openSheet('كلفة القطعة', '<div class="key"><b>' + (costKey() ? money(pcs ? w / pcs : w) : '—') + '</b></div><div class="note" style="margin-top:12px"><p>كلفة القطعة = (قيمة المواد المسحوبة + التكاليف) ÷ القطع الجاهزة.</p>' +
+        (costKey() ? '<p class="num" style="margin-top:6px">(' + fmt(v, 2) + ' + ' + fmt(c, 2) + ') ÷ ' + (pcs || 'عدد القطع') + (pcs ? ' = ' + fmt(w / pcs, 2) : '') + '</p>' : '') + '</div>' +
+        '<p class="note">كل مكوّن بيطلع من أقدم دفعة بسعرها. لو انضافت كلفة بعدين (نقل، أجرة تعبئة) بتنزل من محفظة وبتدخل بكلفة القطعة.</p>');
+    },
     'asm-pulled': sheetPulled,
-    'asm-costs': function () { openSheet('التكاليف', '<p class="note">ما في تكاليف على هالأمر. أي كلفة بتنضاف هون بتاخد: النوع، المبلغ، المحفظة، وعمولة إذا في.</p><button type="button" class="btn btn-plain" style="width:100%;margin-top:16px" data-act="soon">أضف كلفة</button>'); },
+    'asm-costs': sheetCosts,
     'asm-cap': sheetAsmCap,
     soon: function () { toast('هاي الخطوة بتنبنى بالنظام. النموذج للشكل بس.'); },
     wmode: function (b) {
@@ -969,7 +1468,7 @@ details.ex p+p{margin-top:6px}
     if (e.key === 'Enter' && S.view === 'login' && e.target.tagName === 'INPUT') go('home');
   });
   window.addEventListener('hashchange', function () { var v = location.hash.slice(1); if (v && v !== S.view) go(v, true); });
-  window.addEventListener('resize', function () { if (S.view === 'stock' && wheel) wheel.repaint(); });
+  window.addEventListener('resize', function () { if ((S.view === 'stock' || S.view === 'newasm') && wheel) wheel.repaint(); });
 
   var first = location.hash.slice(1);
   go(TITLES[first] ? first : 'login', true);
