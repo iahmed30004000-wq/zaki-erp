@@ -13,3 +13,8 @@ export const POKE_EVENT = 'erp.events_available';
 
 /** A pseudo event written when the owner accepts a hole in the sequence; never sent by another system. */
 export const GAP_ACCEPTED = 'gap.accepted';
+
+/** The code of the task system's card on «الربط»: the ERP is its client (tasks, cards) and receives its signed approved requests. */
+export const WORKSPACE = 'WORKSPACE';
+/** Cards whose client is built here although the seeded row says `ready = false` (a migration may not rewrite rows). */
+export const BUILT_LINKS: readonly string[] = [OMS, WORKSPACE];

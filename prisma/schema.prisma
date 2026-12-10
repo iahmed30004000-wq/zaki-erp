@@ -1576,3 +1576,47 @@ model IntegrityCheck {
   @@index([day])
   @@map("integrity_check")
 }
+
+/// An approved money request of the task system, waiting for a person to register it as an expense (S18). It never moves money by itself.
+/// `amountMinor` is the integer the other system sent; the wallet is the one the owner mapped to its box, or null («اختر المحفظة»).
+model ExpenseDraft {
+  id           String    @id @default(uuid())
+  /// The other system's request id: one draft per request, however often it is delivered.
+  requestId    String    @unique
+  purpose      String
+  amountMinor  Decimal   @db.Decimal(24, 0)
+  currencyCode String
+  box          String    @default("")
+  decidedAt    DateTime
+  walletId     String?
+  /// OPEN SAVED DISMISSED
+  status       String    @default("OPEN")
+  expenseId    String?   @unique
+  createdAt    DateTime  @default(now())
+  savedAt      DateTime?
+  savedById    String?
+
+  @@index([status, createdAt])
+  @@map("expense_draft")
+}
+
+/// «حد التنبيه» of an item: at or under it, the item is «قرّبت تخلص» (a task for the keeper) and a restock date may be told to the order system.
+model ItemAlert {
+  itemId     String    @id
+  level      Decimal   @db.Decimal(18, 3)
+  /// Set when the keeper's task «مادة قرّبت تخلص» was opened; cleared when the item is back over its level, so the next fall opens a new one.
+  taskOpenAt DateTime?
+  updatedAt  DateTime  @updatedAt
+
+  @@map("item_alert")
+}
+
+/// What the ERP last told the order system about when an item is coming back (null = cleared), so a change is sent once.
+model RestockMark {
+  itemId      String    @id
+  expectedOn  DateTime? @db.Date
+  expectedQty Decimal?  @db.Decimal(18, 3)
+  updatedAt   DateTime  @updatedAt
+
+  @@map("restock_mark")
+}

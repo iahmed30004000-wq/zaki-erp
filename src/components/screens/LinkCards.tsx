@@ -90,7 +90,8 @@ function Card({ c, ...p }: { c: CardView } & Props) {
       {c.ready ? (
         <div className="btn-row">
           <button type="button" className="btn" onClick={() => setOpen(true)}>{c.health === 'OFF' ? 'اربطه' : 'الإعدادات'}</button>
-          {c.health !== 'OFF' && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => run(p.pull)}>{busy ? 'لحظة…' : 'اجلب هسا'}</button>}
+          {c.health !== 'OFF' && c.code === 'OMS' && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => run(p.pull)}>{busy ? 'لحظة…' : 'اجلب هسا'}</button>}
+          {c.code === 'WORKSPACE' && <a className="btn btn-ghost" href="/links/workspace">شو بيعمل؟</a>}
         </div>
       ) : (
         <p className="note">ربطه بيجي بخطوة لاحقة.</p>
@@ -143,12 +144,12 @@ function CardForm({ c, save, test, importIt, pushMirror, done }: { c: CardView; 
       <div style={{ borderTop: '1px solid var(--sys-border)', paddingTop: 12, display: 'grid', gap: 10 }}>
         <div className="btn-row">
           <button type="button" className="btn" disabled={busy} onClick={() => run(() => test(c.code))}>جرّب الاتصال</button>
-          <button type="button" className="btn" disabled={busy} onClick={() => run(importIt)}>{c.imported ? 'استورد من جديد' : 'استيراد أولي'}</button>
-          <button type="button" className="btn" disabled={busy} onClick={() => run(pushMirror)}>ابعت البلدان والمخازن</button>
+          {c.code === 'OMS' && <button type="button" className="btn" disabled={busy} onClick={() => run(importIt)}>{c.imported ? 'استورد من جديد' : 'استيراد أولي'}</button>}
+          {c.code === 'OMS' && <button type="button" className="btn" disabled={busy} onClick={() => run(pushMirror)}>ابعت البلدان والمخازن</button>}
         </div>
         {note.error && <p className="err" role="alert">{note.error}</p>}
         {note.ok && <p className="note" role="status">{note.note ?? 'تمام'}</p>}
-        <p className="note">الاستيراد الأولي بيعمل البلدان والمخازن اللي عند مدير الطلبات وما عندنا، بنفس أرقامها. بعدها الإدارة العامة هي المرجع.</p>
+        {c.code === 'OMS' && <p className="note">الاستيراد الأولي بيعمل البلدان والمخازن اللي عند مدير الطلبات وما عندنا، بنفس أرقامها. بعدها الإدارة العامة هي المرجع.</p>}
       </div>
     </div>
   );

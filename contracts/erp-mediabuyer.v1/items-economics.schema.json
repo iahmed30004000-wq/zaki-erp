@@ -1,0 +1,83 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "items-economics.schema.json",
+  "title": "GET /api/v1/items/economics",
+  "type": "object",
+  "required": [
+    "system",
+    "version",
+    "generated_at",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "system": {
+      "const": "erp"
+    },
+    "version": {
+      "const": "1"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "code",
+              "name",
+              "unit_cost_base",
+              "stock_units",
+              "stock_days",
+              "ad_spend_approved_30d",
+              "delivered_30d",
+              "profit_per_piece_30d"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "unit_cost_base": {
+                "$ref": "common.json#/definitions/decimalOrNull"
+              },
+              "stock_units": {
+                "$ref": "common.json#/definitions/decimal"
+              },
+              "stock_days": {
+                "$ref": "common.json#/definitions/decimalOrNull"
+              },
+              "ad_spend_approved_30d": {
+                "$ref": "common.json#/definitions/decimal"
+              },
+              "delivered_30d": {
+                "$ref": "common.json#/definitions/decimal"
+              },
+              "profit_per_piece_30d": {
+                "$ref": "common.json#/definitions/decimalOrNull"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

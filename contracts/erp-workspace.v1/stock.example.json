@@ -1,0 +1,25 @@
+{
+  "system": "erp",
+  "version": "1",
+  "generated_at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "items": [
+      {
+        "code": "SKU-1",
+        "name": "منتج تجريبي",
+        "kind": "PRODUCT",
+        "unit": "قطعة",
+        "on_hand": "20.000",
+        "batches": [
+          {
+            "number": "B-1",
+            "warehouse": "مخزن تجريبي",
+            "received_at": "2026-12-01",
+            "qty_on_hand": "20.000"
+          }
+        ]
+      }
+    ],
+    "next_cursor": null
+  }
+}

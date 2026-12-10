@@ -1,5 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
-import { OMS } from '@/core/links/contract';
+import { OMS, WORKSPACE } from '@/core/links/contract';
+import { syncRestock } from '@/core/links/oms/restock';
+import { sweepCards } from '@/core/links/workspace/cards';
+import { sweepTasks } from '@/core/links/workspace/tasks';
 import { deliverOutbox } from '@/core/links/outbox';
 import { retryCounterWaits } from '@/core/links/push/calls';
 import { pullEvents, pullRegistry } from '@/core/links/pull';
@@ -17,7 +20,11 @@ export async function runLinkPass(db: PrismaClient, opts: { withRegistry?: boole
     if (opts.withRegistry) await pullRegistry(db);
     await pullEvents(db);
     await retryCounterWaits(db);
+    await syncRestock(db);
+    await sweepTasks(db);
+    await sweepCards(db);
     await deliverOutbox(db, OMS);
+    await deliverOutbox(db, WORKSPACE);
   } finally {
     running = false;
   }

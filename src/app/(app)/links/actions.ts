@@ -4,10 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
-import { OMS } from '@/core/links/contract';
+import { BUILT_LINKS, OMS, WORKSPACE } from '@/core/links/contract';
 import { acceptGap, skipStuck } from '@/core/links/inbox';
 import { enqueueFullMirror, importRegistry } from '@/core/links/mirror';
-import { checkUrl, LinkError } from '@/core/links/oms-client';
+import { checkUrl, connOf, LinkError, omsGet } from '@/core/links/oms-client';
 import { pullEvents, pullRegistry, testConnection } from '@/core/links/pull';
 import { saveLink } from '@/core/links/state';
 import { getSetting } from '@/core/settings/settings';
@@ -25,7 +25,7 @@ const text = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 export async function saveLinkAction(code: string, _prev: LinkState, fd: FormData): Promise<LinkState> {
   const me = await requirePermission('links.manage');
   const link = await db.systemLink.findUnique({ where: { code } });
-  if (!link?.ready) return { error: 'هاد الربط لسا ما انبنى' };
+  if (!link || !(link.ready || BUILT_LINKS.includes(code))) return { error: 'هاد الربط لسا ما انبنى' };
   const url = text(fd, 'url');
   if (url) {
     const hosts = (await getSetting(db, 'links.insecureHosts')).split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
@@ -48,6 +48,7 @@ export async function saveLinkAction(code: string, _prev: LinkState, fd: FormDat
 
 export async function testLinkAction(code: string): Promise<LinkState> {
   await requirePermission('links.manage');
+  if (code === WORKSPACE) return testWorkspace();
   if (code !== OMS) return { error: 'هاد الربط لسا ما انبنى' };
   const r = await testConnection(db);
   revalidatePath('/links');
@@ -96,4 +97,17 @@ export async function skipStuckAction(): Promise<LinkState> {
   after(() => runLinkPass(db).catch(() => undefined));
   revalidatePath('/links');
   return seq === null ? { error: 'ما في حدث عالق' } : { ok: true };
+}
+
+/** «جرّب الاتصال» of the task system's card: asks for its boards and says how many came back. Nothing is written on either side. */
+async function testWorkspace(): Promise<LinkState> {
+  const conn = await connOf(db, WORKSPACE);
+  if (!conn) return { error: 'اكتب عنوان النظام والمفتاح أول' };
+  try {
+    const ans = await omsGet(conn, 'api/v1/boards', {});
+    const n = Array.isArray((ans.json as { data?: unknown } | null)?.data) ? ((ans.json as { data: unknown[] }).data.length) : 0;
+    return { ok: true, note: `اتصل تمام — لقى ${n} لوحة` };
+  } catch (e) {
+    return { error: e instanceof LinkError ? e.message : 'ما اتصل' };
+  }
 }

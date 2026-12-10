@@ -15,6 +15,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const filters = { typeId: one('type'), level: one('level'), walletId: one('wallet'), from: day('from'), to: day('to') };
   const today = await todayOf(db);
   const month = today.slice(0, 7);
+  const drafts = me.permissions.has('expenses.create') ? await db.expenseDraft.count({ where: { status: 'OPEN' } }) : 0;
   const [list, costs, wallets, types, tree, base] = await Promise.all([
     listExpenses(db, { typeId: filters.typeId || undefined, level: filters.level || undefined, walletId: filters.walletId || undefined, from: filters.from || undefined, to: filters.to || undefined }),
     nodeCostRows(db, month),
@@ -29,6 +30,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         <h1>المصاريف</h1>
         <p>المصروف بتكتبه مرة وحدة عند المستوى اللي بخصّه، وبينزل لحاله على اللي تحته.</p>
       </div>
+      {drafts > 0 && <a className="btn" href="/money/expenses/drafts">مصاريف بانتظار التسجيل ({drafts})</a>}
       <ExpensesScreen
         rows={list.rows}
         more={list.more}

@@ -287,7 +287,7 @@ test('S03: the owner links the order system (the stand-in), sees its sample stor
   await page.goto('/links');
   const card = page.getByRole('article', { name: 'مدير الطلبات' });
   await expect(card.getByText('غير مربوط')).toBeVisible();
-  await expect(page.getByRole('article', { name: 'مدير المهمات' }).getByText('قريبًا')).toBeVisible();
+  await expect(page.getByRole('article', { name: 'مدير الردود' }).getByText('قريبًا')).toBeVisible();
   await checkLook(page, 'links-empty', 's03');
 
   await card.getByRole('button', { name: 'اربطه' }).click();
@@ -1199,6 +1199,112 @@ test('S17: «التحليلات» has five tabs, a level chip and a period; each
     await expect(page.getByRole('region', { name: 'الخلاصة' }).or(page.getByRole('heading', { name: /ما في/ })).first()).toBeVisible();
     await checkLook(page, shot, 's17');
   }
+});
+
+test('S18: keys of the systems are made once and revoked; the task link opens one task per document; an approved request waits as a draft until a person registers it', async ({ page }) => {
+  const WS = 'http://127.0.0.1:4011';
+  const wsKey = { headers: { authorization: 'Bearer test-fake-workspace-key' } };
+  await page.request.post(`${WS}/__fake/reset`, wsKey);
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+
+  // «رموز الأنظمة»: a key is shown once, opens its door, and stops opening it when revoked
+  await page.goto('/links/tokens');
+  await expect(page.getByRole('heading', { name: 'رموز الأنظمة', level: 1 })).toBeVisible();
+  await expect(page.getByText('لسا ما عملت أي مفتاح.')).toBeVisible();
+  await checkLook(page, 'tokens-empty', 's18');
+  await page.getByRole('button', { name: 'مفتاح جديد' }).click();
+  await page.waitForTimeout(500);
+  const sheet = page.getByRole('dialog', { name: 'مفتاح جديد' });
+  await sheet.getByLabel('اسم المفتاح').fill('مفتاح المهام');
+  await sheet.getByLabel('لأي نظام؟').selectOption({ label: 'مدير المهمات' });
+  await sheet.getByLabel('يقرا المخزون وأوامر التجميع').check();
+  if (shots) await page.screenshot({ path: 'docs/screens/s18-token-new.png' });
+  await sheet.getByRole('button', { name: 'اعمل المفتاح' }).click();
+  await expect(sheet.getByText(/ما رح تقدر تشوفه مرة ثانية/)).toBeVisible();
+  const key = (await sheet.locator('bdi').first().innerText()).trim();
+  expect(key).toMatch(/^zk_/);
+  if (shots) await page.screenshot({ path: 'docs/screens/s18-token-once.png' });
+  await sheet.getByRole('button', { name: 'نسخته، سكّر' }).click();
+  const door = (k?: string) => page.request.get('/api/v1/workspace/stock', k ? { headers: { authorization: `Bearer ${k}` } } : {});
+  expect((await door()).status()).toBe(401);
+  const got = await door(key);
+  expect(got.status()).toBe(200);
+  expect(JSON.stringify(await got.json())).not.toMatch(/value_base|unit_cost_base/); // made without the cost mark
+  const row = page.getByRole('listitem').filter({ hasText: 'مفتاح المهام' });
+  await expect(row.getByText('شغّال')).toBeVisible();
+  await checkLook(page, 'tokens', 's18');
+  await row.getByRole('button', { name: 'شو بيقدر يقرا؟' }).click();
+  await expect(row.getByText('يقرا المخزون وأوامر التجميع')).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/s18-token-open.png' });
+  await row.getByRole('button', { name: 'إلغاء' }).click();
+  await expect(row.getByText('ملغي')).toBeVisible();
+  expect((await door(key)).status()).toBe(401);
+
+  // the link's switches: every client is off until ticked
+  await page.goto('/links/workspace');
+  await expect(page.getByRole('heading', { name: 'مدير المهمات', level: 1 })).toBeVisible();
+  await expect(page.getByLabel(/افتح مهام للأمين/)).not.toBeChecked();
+  await expect(page.getByLabel(/استقبل الطلبات المعتمدة/)).not.toBeChecked();
+  await checkLook(page, 'workspace', 's18');
+  await page.getByLabel(/افتح مهام للأمين/).check();
+  await page.getByLabel(/استقبل الطلبات المعتمدة/).check();
+  await page.getByText('اللوحات والإعدادات').click();
+  await page.getByLabel('لوحة الباقي').fill('board-1');
+  if (shots) await page.screenshot({ path: 'docs/screens/s18-workspace-settings.png' });
+  await page.getByRole('button', { name: 'احفظ', exact: true }).click();
+  await expect(page.getByText('انحفظ')).toBeVisible();
+
+  // link the task system (the stand-in): saving the card runs a pass that opens the periodic count of each warehouse, once
+  await page.goto('/links');
+  const card = page.getByRole('article', { name: 'مدير المهمات' });
+  await expect(card.getByText('غير مربوط')).toBeVisible();
+  await card.getByRole('button', { name: 'اربطه' }).click();
+  const link = page.getByRole('dialog');
+  await link.getByLabel('عنوان النظام').fill(WS);
+  await link.getByLabel('المفتاح', { exact: true }).fill('test-fake-workspace-key');
+  await link.getByLabel(/سر التوقيع/).fill('test-fake-workspace-signing');
+  await link.getByLabel('شغّل الربط').check();
+  await link.getByRole('button', { name: 'احفظ' }).click();
+  await expect(link).toBeHidden();
+  await expect.poll(async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: unknown[] }).tasks.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  const first = (await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: { title: string }[] };
+  expect(first.tasks.map((t) => t.title).some((t) => t.startsWith('جرد دوري'))).toBe(true);
+  await card.getByRole('button', { name: 'الإعدادات' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'جرّب الاتصال' }).click();
+  await expect(page.getByRole('dialog').getByText(/اتصل تمام/)).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'احفظ' }).click(); // another pass: nothing opens twice
+  await page.waitForTimeout(2500);
+  const second = (await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: unknown[] };
+  expect(second.tasks.length).toBe(first.tasks.length);
+
+  // an approved request: the stand-in delivers it signed; it waits as a draft, and only saving it posts the expense
+  const sent = await page.request.post(`${WS}/__fake/approve?request_id=req-e2e-1&purpose=expense&amount_minor=500&currency=USD&box=${encodeURIComponent('الصندوق الأول')}`, wsKey);
+  expect((await sent.json()).delivered).toBe(201);
+  const repeat = await page.request.post(`${WS}/__fake/approve?request_id=req-e2e-1&purpose=expense&amount_minor=500&currency=USD&box=${encodeURIComponent('الصندوق الأول')}`, wsKey);
+  expect((await repeat.json()).delivered).toBe(200);
+  await page.goto('/money/expenses');
+  await page.getByRole('link', { name: /مصاريف بانتظار التسجيل \(1\)/ }).click();
+  await expect(page.getByRole('heading', { name: 'مصاريف بانتظار التسجيل', level: 1 })).toBeVisible();
+  await expect(page.getByText('طلب مصروف', { exact: true })).toHaveCount(1);
+  await expect(page.getByText(/اختر المحفظة/)).toBeVisible();
+  await checkLook(page, 'drafts', 's18');
+  await page.getByRole('button', { name: 'سجّله مصروف' }).click();
+  await page.waitForTimeout(500);
+  const ne = page.getByRole('dialog', { name: 'سجّل المصروف' });
+  await ne.getByRole('combobox', { name: 'نوع المصروف' }).click();
+  await ne.getByRole('combobox', { name: 'نوع المصروف' }).fill('إشراف');
+  await ne.getByRole('option', { name: 'رواتب — إشراف' }).click();
+  await ne.getByLabel(/^المبلغ/).fill('5');
+  await ne.getByLabel('انحسب من محفظة').selectOption({ label: 'دولار تجريبي (USD)' });
+  await ne.getByRole('button', { name: 'عام', exact: true }).click();
+  await ne.getByLabel('كيف ينقسم').selectOption({ label: 'بالتساوي' });
+  if (shots) await page.screenshot({ path: 'docs/screens/s18-draft-save.png' });
+  await ne.getByRole('button', { name: 'سجّل المصروف' }).click();
+  await expect(page.getByText('ما في مصاريف بانتظار التسجيل.')).toBeVisible();
+  await page.goto('/money/expenses');
+  await expect(page.getByRole('link', { name: /مصاريف بانتظار التسجيل/ })).toHaveCount(0);
+  expect(await page.getByText(/من طلب بتيم ذكي/).count()).toBeGreaterThan(0); // the note, behind «تفاصيل»
 });
 
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {

@@ -38,6 +38,10 @@ export default async function LinksPage() {
         <h1>الربط</h1>
         <p>الأنظمة اللي مربوطة مع الإدارة العامة. لو انقطع الربط، الأحداث بتستنى وبتنجاب كلها لما يرجع، بلا ما يضيع شي ولا يتكرر.</p>
       </div>
+      <div className="btn-row">
+        <a className="btn" href="/links/tokens">رموز الأنظمة</a>
+        <a className="btn" href="/links/workspace">مدير المهمات</a>
+      </div>
       <LinkCards
         cards={views}
         save={saveLinkAction}

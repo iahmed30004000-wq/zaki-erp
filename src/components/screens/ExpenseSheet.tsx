@@ -83,7 +83,7 @@ export function SplitLines({ rows, deep = false }: { rows: TreeRow[]; deep?: boo
 }
 
 /** «مصروف جديد»: what, how much, from which wallet, where it lands and how it splits — with the split drawn live under the form. */
-export function ExpenseSheet({ wallets, tree, types, today, baseCurrency, action, preview, onClose }: {
+export function ExpenseSheet({ wallets, tree, types, today, baseCurrency, action, preview, onClose, initial, title = 'مصروف جديد' }: {
   wallets: WalletChoice[];
   tree: Tree;
   types: TypeDefaults[];
@@ -92,13 +92,16 @@ export function ExpenseSheet({ wallets, tree, types, today, baseCurrency, action
   action: FormAction;
   preview: PreviewAction;
   onClose: () => void;
+  /** A draft opens the form with what is already known (an approved request). */
+  initial?: { amount?: string; walletId?: string; note?: string };
+  title?: string;
 }) {
   const [state, act, pending] = useActionState<ExpenseState, FormData>(async (p, fd) => {
     const r = await action(p, fd);
     if (r.ok) onClose();
     return r;
   }, {});
-  const [f, setF] = useState<Form>({ typeId: null, amount: '', walletId: wallets[0]?.id ?? '', commission: '', level: 'GENERAL', countryId: tree.countries[0]?.id ?? '', warehouseId: tree.warehouses[0]?.id ?? '', storeId: '', itemId: '', method: 'EQUAL', pct: {}, day: today, note: '' });
+  const [f, setF] = useState<Form>({ typeId: null, amount: initial?.amount ?? '', walletId: initial?.walletId ?? wallets[0]?.id ?? '', commission: '', level: 'GENERAL', countryId: tree.countries[0]?.id ?? '', warehouseId: tree.warehouses[0]?.id ?? '', storeId: '', itemId: '', method: 'EQUAL', pct: {}, day: today, note: initial?.note ?? '' });
   const set = (patch: Partial<Form>) => setF((x) => ({ ...x, ...patch }));
   const stores = useMemo(() => {
     const seen = new Map<string, string>();
@@ -130,7 +133,7 @@ export function ExpenseSheet({ wallets, tree, types, today, baseCurrency, action
   };
 
   return (
-    <Sheet title="مصروف جديد" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <form action={act} style={{ display: 'grid', gap: 14 }}>
         <ListPicker list="expense-types" label="نوع المصروف" value={f.typeId} onChange={pickType} name="expenseTypeId" required />
         <div className="field">

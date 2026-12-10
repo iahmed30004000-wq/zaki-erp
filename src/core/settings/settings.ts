@@ -106,6 +106,21 @@ export const SETTING_DEFAULTS = {
   'analytics.minSample': 30,
   'analytics.agingBuckets': '30,60,90',
   'analytics.topRows': 25,
+  /** The doors other systems read (S18): the age edges (days) of what is owed to us; the page size of a list door; the address the ERP is reached at, so a link in an answer opens the right page (empty = a path only). */
+  'doors.receivableBuckets': '7,14',
+  'doors.pageSize': 100,
+  'app.publicUrl': '',
+  /** The task system (S18). Each client is a switch, off until the owner turns it on: tasks for the keeper, cards into a topic, approved money requests as drafts, the restock date to the order system.
+   *  `boards` = {warehouseId: boardId} (key `default` for what belongs to no warehouse); `boxWallets` = lines «الصندوق = المحفظة»; a count task opens per warehouse every `countEveryDays`; a restock date is the day an order opens + `leadDays`. */
+  'workspace.tasksOn': false,
+  'workspace.cardsOn': false,
+  'workspace.approvalsOn': false,
+  'workspace.boards': '{}',
+  'workspace.cardsTopic': '',
+  'workspace.boxWallets': '',
+  'workspace.countEveryDays': 14,
+  'restock.on': false,
+  'restock.leadDays': 3,
   /** The expense types of the order system's payouts (a role, never a person). */
   'payout.type.commission': 'عمولات موظفين',
   'payout.type.payslip': 'رواتب',

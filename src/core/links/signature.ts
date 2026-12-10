@@ -32,7 +32,9 @@ export function verifySignature(input: {
   if (!input.secret) return 'NOT_CONFIGURED';
   if (!input.timestamp || !input.signature) return 'MISSING';
   if (!/^\d{10,16}$/.test(input.timestamp)) return 'BAD';
-  const at = Number.parseInt(input.timestamp, 10);
+  // The task system's own rule: seconds (up to 11 digits) or milliseconds. The signature covers the text exactly as sent.
+  const raw = Number.parseInt(input.timestamp, 10);
+  const at = input.timestamp.length <= 11 ? raw * 1000 : raw;
   if (Math.abs((input.now ?? Date.now()) - at) > SIGNATURE_WINDOW_MS) return 'STALE';
   const want = Buffer.from(sign(input.secret, input.timestamp, input.rawBody));
   const got = Buffer.from(input.signature);

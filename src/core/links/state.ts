@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
+import { BUILT_LINKS } from './contract';
 import { getSetting, putSecret, readSecret, secretStatus } from '../settings/settings';
 
 type Client = PrismaClient | Prisma.TransactionClient;
@@ -78,7 +79,7 @@ export async function linkCards(client: Client, now: Date = new Date()): Promise
     cards.push({
       code: r.code,
       name: r.name,
-      ready: r.ready,
+      ready: r.ready || BUILT_LINKS.includes(r.code),
       enabled: r.enabled,
       standIn: r.standIn,
       health: healthOf(r, url.isSet && key.isSet, now, redAfter),

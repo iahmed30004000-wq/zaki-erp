@@ -65,7 +65,7 @@ export async function deliverOutbox(db: PrismaClient, target: string = OMS, opts
       continue;
     }
     try {
-      const ans = await omsSend(conn, m.method as 'POST' | 'PUT', m.path, m.body, m.key, fetcher);
+      const ans = await omsSend(conn, m.method as 'POST' | 'PUT', m.path, m.body, m.key, fetcher, [200, 201, 202, 204]);
       standIn = ans.standIn;
       await db.outbox.update({ where: { id: m.id }, data: { status: 'DELIVERED', deliveredAt: now, lastError: null, attempts: { increment: 1 } } });
       await markSuccess(db, target, { standIn, now });
