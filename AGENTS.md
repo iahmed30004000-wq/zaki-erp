@@ -36,6 +36,7 @@ Already ruled by the owner: stock is **FIFO, each batch at its own price** (`06-
 - Each PR starts with its **DEFINITION OF DONE**: what must work · the tests · the edge cases · the blockers, and the «Clarity check» line of each screen it adds (`04-ui.md` §2). Anything noticed outside it goes to `BACKLOG_P2.md`.
 - Merge your own PR (squash) **only** when CI is green **and** the PR has no destructive migration; otherwise stop and report to the supervisor.
 - A merge is not a deploy. Deploy only to `erp-test` (erp-test.zakiai.io), and only when the step says so. Production (erp.zakiai.io) is the owner's.
+- **Review before every PR and before every merge.** Before opening a PR, and again before merging it, run the `code-reviewer`, `security-auditor` and `performance-engineer` subagents (`.claude/agents/`, reviewers only: they report, they never change code) on the diff. Fix every blocker; list should-fix items under "noticed, not fixed" in the PR.
 - Commit messages and PR bodies carry the attribution lines the session gives; they never name a model.
 
 ## 4. Data and money
