@@ -1,0 +1,42 @@
+{
+  "countries": [
+    {
+      "id": "ctry-a",
+      "code": "XA",
+      "name": "بلد تجريبي أ",
+      "currency": "XAA",
+      "minor_unit": 3,
+      "timezone": "UTC",
+      "is_active": true
+    }
+  ],
+  "warehouses": [
+    {
+      "id": "wh-a1",
+      "country_id": "ctry-a",
+      "name": "مخزن تجريبي أ",
+      "is_active": true
+    }
+  ],
+  "wallets": [
+    {
+      "id": "wal-1",
+      "name": "محفظة تجريبية",
+      "currency": "XAA",
+      "kind": "CASH",
+      "country_id": "ctry-a",
+      "store_ids": [
+        "store-a1"
+      ],
+      "is_active": true
+    }
+  ],
+  "expense_types": [
+    {
+      "id": "type-1",
+      "name": "إيجار مخزن",
+      "group": "المكان",
+      "is_active": true
+    }
+  ]
+}

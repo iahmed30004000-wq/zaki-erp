@@ -1,0 +1,18 @@
+{
+  "seq": 8,
+  "type": "expense.recorded",
+  "key": "oms:expense.recorded:8",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "expense_id": "exp-1",
+    "store_id": "store-a1",
+    "country_id": "ctry-a",
+    "type_id": "type-1",
+    "amount": "12.500",
+    "currency": "XAA",
+    "wallet_id": "wal-1",
+    "commission_amount": "0.250",
+    "occurred_on": "2026-12-10",
+    "note": "مصروف تجريبي"
+  }
+}

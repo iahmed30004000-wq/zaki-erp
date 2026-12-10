@@ -1,0 +1,99 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { requirePermission } from '@/core/auth/guard';
+import { db } from '@/core/db';
+import { OMS } from '@/core/links/contract';
+import { acceptGap, skipStuck } from '@/core/links/inbox';
+import { enqueueFullMirror, importRegistry } from '@/core/links/mirror';
+import { checkUrl, LinkError } from '@/core/links/oms-client';
+import { pullEvents, pullRegistry, testConnection } from '@/core/links/pull';
+import { saveLink } from '@/core/links/state';
+import { getSetting } from '@/core/settings/settings';
+import { runLinkPass } from '@/jobs/pass';
+
+export interface LinkState {
+  error?: string;
+  ok?: boolean;
+  note?: string;
+}
+
+const text = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
+
+/** Saves the card. A blank field keeps what is stored (a stored key is never shown back, so nothing has to be retyped). */
+export async function saveLinkAction(code: string, _prev: LinkState, fd: FormData): Promise<LinkState> {
+  const me = await requirePermission('links.manage');
+  const link = await db.systemLink.findUnique({ where: { code } });
+  if (!link?.ready) return { error: 'هاد الربط لسا ما انبنى' };
+  const url = text(fd, 'url');
+  if (url) {
+    const hosts = (await getSetting(db, 'links.insecureHosts')).split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+    try {
+      checkUrl({ baseUrl: url, insecureHosts: hosts });
+    } catch (e) {
+      return { error: e instanceof LinkError ? e.message : 'الرابط مش مكتوب صح' };
+    }
+  }
+  const enabled = fd.get('enabled') === 'on';
+  await db.$transaction(async (tx) => {
+    await saveLink(tx, code, { url, key: text(fd, 'key'), signing: text(fd, 'signing'), enabled }, me.id);
+    // Switching it on tells the other side everything the ERP is master of, once (an upsert by id, so repeating it is harmless).
+    if (enabled && !link.enabled && code === OMS) await enqueueFullMirror(tx);
+  });
+  if (enabled) after(() => runLinkPass(db, { withRegistry: true }).catch(() => undefined));
+  revalidatePath('/links');
+  return { ok: true };
+}
+
+export async function testLinkAction(code: string): Promise<LinkState> {
+  await requirePermission('links.manage');
+  if (code !== OMS) return { error: 'هاد الربط لسا ما انبنى' };
+  const r = await testConnection(db);
+  revalidatePath('/links');
+  return r.ok ? { ok: true, note: r.message } : { error: r.message };
+}
+
+export async function pullNowAction(): Promise<LinkState> {
+  await requirePermission('links.manage');
+  const reg = await pullRegistry(db);
+  const ev = await pullEvents(db);
+  revalidatePath('/links');
+  revalidatePath('/general/stores');
+  if (ev.status === 'FAILED') return { error: ev.reason };
+  if (reg.status === 'FAILED') return { error: reg.reason };
+  return { ok: true, note: ev.status === 'OK' ? `انجاب ${ev.stored} حدث جديد` : 'الربط مطفي' };
+}
+
+export async function importRegistryAction(): Promise<LinkState> {
+  const me = await requirePermission('links.manage');
+  const r = await importRegistry(db, me.id);
+  revalidatePath('/links');
+  revalidatePath('/general/[list]', 'page');
+  if (r.countries + r.warehouses === 0 && r.conflicts.length) return { error: r.conflicts[0] };
+  return { ok: true, note: `انضاف ${r.countries} بلد و${r.warehouses} مخزن${r.conflicts.length ? `، و${r.conflicts.length} ما انضافوا` : ''}` };
+}
+
+export async function pushMirrorAction(): Promise<LinkState> {
+  await requirePermission('links.manage');
+  const n = await db.$transaction((tx) => enqueueFullMirror(tx));
+  after(() => runLinkPass(db).catch(() => undefined));
+  revalidatePath('/links');
+  return { ok: true, note: n ? 'انبعتت البلدان والمخازن' : 'ما في شي ينبعت' };
+}
+
+export async function acceptGapAction(): Promise<LinkState> {
+  const me = await requirePermission('links.manage');
+  const seq = await acceptGap(db, OMS, me.id);
+  after(() => runLinkPass(db).catch(() => undefined));
+  revalidatePath('/links');
+  return seq === null ? { error: 'ما في فجوة' } : { ok: true };
+}
+
+export async function skipStuckAction(): Promise<LinkState> {
+  const me = await requirePermission('links.manage');
+  const seq = await skipStuck(db, OMS, me.id);
+  after(() => runLinkPass(db).catch(() => undefined));
+  revalidatePath('/links');
+  return seq === null ? { error: 'ما في حدث عالق' } : { ok: true };
+}

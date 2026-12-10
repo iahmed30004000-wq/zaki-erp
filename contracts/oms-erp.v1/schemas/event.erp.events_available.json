@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "latest_seq": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "latest_seq"
+  ],
+  "description": "The poke: an installed-apps event; the body of the signed delivery is {event, data}.",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "event.erp.events_available.json",
+  "title": "data of event erp.events_available"
+}

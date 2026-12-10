@@ -1,0 +1,22 @@
+{
+  "seq": 13,
+  "type": "collection.recorded",
+  "key": "oms:collection.recorded:13",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "order_id": "ord-2",
+    "store_id": "store-a1",
+    "wallet_id": "wal-1",
+    "amount": "10.000",
+    "currency": "XAA",
+    "occurred_on": "2026-12-10",
+    "lines": [
+      {
+        "order_item_id": "oi-2",
+        "item_key": "item-1",
+        "variant_key": "",
+        "delivered_pieces": 1
+      }
+    ]
+  }
+}

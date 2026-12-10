@@ -1,0 +1,65 @@
+{
+  "type": "object",
+  "properties": {
+    "expense_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "store_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "country_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "type_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "amount": {
+      "$ref": "common.json#/definitions/decimal"
+    },
+    "currency": {
+      "$ref": "common.json#/definitions/currency"
+    },
+    "wallet_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "commission_amount": {
+      "anyOf": [
+        {
+          "$ref": "common.json#/definitions/decimal"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "occurred_on": {
+      "$ref": "common.json#/definitions/day"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "expense_id",
+    "store_id",
+    "country_id",
+    "type_id",
+    "amount",
+    "currency",
+    "wallet_id",
+    "commission_amount",
+    "occurred_on",
+    "note"
+  ],
+  "description": "`note` is free text typed by staff: it must hold no customer name, phone or address, and the ERP never sends it to a model.",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "event.expense.voided.json",
+  "title": "data of event expense.voided"
+}

@@ -1,0 +1,26 @@
+{
+  "seq": 7,
+  "type": "order.facts",
+  "key": "oms:order.facts:7",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "order_id": "ord-1",
+    "order_number": "T-1001",
+    "store_id": "store-a1",
+    "country_id": "ctry-a",
+    "currency": "XAA",
+    "state": "CONFIRMED",
+    "campaign_id": "camp-1",
+    "lines": [
+      {
+        "order_item_id": "oi-1",
+        "item_key": "item-1",
+        "variant_key": "var-1a",
+        "pieces": 2,
+        "delivered_pieces": 0
+      }
+    ],
+    "total": "25.000",
+    "delivery_fee": "2.000"
+  }
+}

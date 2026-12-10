@@ -1,0 +1,30 @@
+/**
+ * The background runner: one loop in the server process. Every `links.pullEverySeconds` it pulls the order system's events and delivers the ERP's outbox;
+ * once an hour it re-reads the registry. A poke from the other system (the signed hook) calls `pullNow` and does not wait for the clock.
+ * A failing pass only logs: the link card shows why.
+ */
+import { db } from '@/core/db';
+import { getSetting } from '@/core/settings/settings';
+import { runLinkPass } from './pass';
+
+const g = globalThis as unknown as { __erpRunner?: boolean };
+
+const REGISTRY_EVERY_PASSES = 60;
+
+export function startRunner(): void {
+  if (g.__erpRunner) return;
+  g.__erpRunner = true;
+  let n = 0;
+  const loop = async () => {
+    let wait = 60;
+    try {
+      wait = Math.max(5, await getSetting(db, 'links.pullEverySeconds'));
+      await runLinkPass(db, { withRegistry: n % REGISTRY_EVERY_PASSES === 0 });
+      n++;
+    } catch (e) {
+      console.error('link pass failed:', e instanceof Error ? e.message : 'unknown');
+    }
+    setTimeout(loop, wait * 1000).unref();
+  };
+  setTimeout(loop, 3000).unref();
+}

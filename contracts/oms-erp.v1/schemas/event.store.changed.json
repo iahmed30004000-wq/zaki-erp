@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "country_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "currency": {
+      "$ref": "common.json#/definitions/currency"
+    },
+    "is_test": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "country_id",
+    "currency",
+    "is_test",
+    "status"
+  ],
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "event.store.changed.json",
+  "title": "data of event store.changed"
+}

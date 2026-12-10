@@ -20,10 +20,20 @@ export default defineConfig({
     viewport: { width: 360, height: 780 },
     launchOptions: { executablePath, args: ['--no-sandbox'] },
   },
-  webServer: {
-    command: `npx next start -p ${port}`,
-    url: `http://127.0.0.1:${port}/api/health`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `npx next start -p ${port}`,
+      url: `http://127.0.0.1:${port}/api/health`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // The stand-in for the order system (tools/fake-oms): made-up data, started only here and refuses to start without FAKE_OMS=yes.
+      command: 'npx tsx tools/fake-oms/server.ts',
+      url: 'http://127.0.0.1:4010/__fake/state',
+      env: { FAKE_OMS: 'yes', FAKE_OMS_KEY: 'test-fake-oms-key', FAKE_OMS_PORT: '4010' },
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+  ],
 });

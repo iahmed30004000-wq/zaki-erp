@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "warehouse-links.request.json",
+  "title": "PUT /api/v1/erp/warehouse-links: replaces the store's list",
+  "type": "object",
+  "properties": {
+    "store_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "warehouse_id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "warehouse_id",
+          "priority",
+          "is_active"
+        ]
+      }
+    }
+  },
+  "required": [
+    "store_id",
+    "links"
+  ]
+}

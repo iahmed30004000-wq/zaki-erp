@@ -1,0 +1,34 @@
+{
+  "type": "object",
+  "properties": {
+    "entry_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "store_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "product_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "day": {
+      "$ref": "common.json#/definitions/day"
+    },
+    "amount": {
+      "$ref": "common.json#/definitions/decimal"
+    },
+    "currency": {
+      "$ref": "common.json#/definitions/currency"
+    }
+  },
+  "required": [
+    "entry_id",
+    "store_id",
+    "product_id",
+    "day",
+    "amount",
+    "currency"
+  ],
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "event.ads.manual_spend.json",
+  "title": "data of event ads.manual_spend"
+}

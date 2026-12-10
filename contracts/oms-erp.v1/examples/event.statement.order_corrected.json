@@ -1,0 +1,20 @@
+{
+  "seq": 12,
+  "type": "statement.order_corrected",
+  "key": "oms:statement.order_corrected:12",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "statement_id": "stm-1",
+    "order_id": "ord-1",
+    "collected": "24.000",
+    "courier_fee": "2.000",
+    "lines": [
+      {
+        "order_item_id": "oi-1",
+        "item_key": "item-1",
+        "variant_key": "var-1a",
+        "delivered_pieces": 2
+      }
+    ]
+  }
+}

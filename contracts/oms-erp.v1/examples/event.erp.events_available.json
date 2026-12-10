@@ -1,0 +1,6 @@
+{
+  "event": "erp.events_available",
+  "data": {
+    "latest_seq": 42
+  }
+}

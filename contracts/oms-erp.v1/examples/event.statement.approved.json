@@ -1,0 +1,20 @@
+{
+  "seq": 11,
+  "type": "statement.approved",
+  "key": "oms:statement.approved:11",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "statement_id": "stm-1",
+    "receipts": [
+      {
+        "receipt_id": "rcp-1",
+        "wallet_id": "wal-1",
+        "amount": "23.000",
+        "currency": "XAA",
+        "occurred_on": "2026-12-11"
+      }
+    ],
+    "gap": "0.000",
+    "gap_explanation_code": null
+  }
+}

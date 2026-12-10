@@ -339,3 +339,103 @@ model ExpenseType {
 
   @@map("expense_type")
 }
+
+/// A system the ERP is linked to (02 §10.7). Data, not code: name, whether its link is built yet, and its health.
+/// The address, the key and the signing secret are sealed Secrets `link.<code>.url|key|signing`, never columns.
+model SystemLink {
+  id            String    @id @default(uuid())
+  code          String    @unique
+  name          String
+  sortOrder     Int
+  /// A link whose ERP side exists (only the order system in S03); the other cards are shown greyed.
+  ready         Boolean   @default(false)
+  enabled       Boolean   @default(false)
+  /// The last answer carried the stand-in mark: what came from it is a sample.
+  standIn       Boolean   @default(false)
+  lastSuccessAt DateTime?
+  /// Set at the first failure of a run of failures, cleared by a success; red after an hour.
+  failingSince  DateTime?
+  lastError     String?
+  updatedAt     DateTime  @updatedAt
+
+  @@map("system_link")
+}
+
+/// What arrived from another system, once (source, key), processed in seq order (02 §10.5). Append-only except its processing state.
+model Inbox {
+  id          String    @id @default(uuid())
+  source      String
+  key         String
+  seq         BigInt?
+  type        String
+  data        Json
+  /// PENDING DONE HELD (known type, handled by a later step) SKIPPED (unknown type or an accepted gap)
+  status      String    @default("PENDING")
+  attempts    Int       @default(0)
+  error       String?
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  @@unique([source, key])
+  @@unique([source, seq])
+  @@index([source, status, seq])
+  @@map("inbox")
+}
+
+/// How far each source has been processed: lastSeq is the highest seq with no hole below it.
+model Cursor {
+  source    String   @id
+  lastSeq   BigInt   @default(0)
+  latestSeq BigInt   @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("cursor")
+}
+
+/// What the ERP must tell another system, written in the same transaction as the change (02 §10.5).
+model Outbox {
+  id            String    @id @default(uuid())
+  target        String
+  key           String
+  method        String
+  path          String
+  body          Json
+  /// Messages with one ordering key are delivered oldest first; different keys do not wait for each other.
+  orderingKey   String
+  status        String    @default("PENDING")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  deliveredAt   DateTime?
+
+  @@unique([target, key])
+  @@index([target, status, nextAttemptAt])
+  @@map("outbox")
+}
+
+/// A store as the order system names it. The ERP never creates one: it only mirrors, read-only.
+model StoreMirror {
+  id           String   @id
+  source       String
+  name         String
+  countryId    String?
+  currencyCode String
+  isTest       Boolean  @default(false)
+  status       String
+  /// True when it came from the stand-in: a sample.
+  isSample     Boolean  @default(false)
+  lastSeenAt   DateTime @default(now())
+
+  @@index([source])
+  @@map("store_mirror")
+}
+
+/// The last full registry read from a source (products, couriers, campaigns): later steps read from it.
+model RegistrySnapshot {
+  source    String   @id
+  data      Json
+  fetchedAt DateTime @default(now())
+
+  @@map("registry_snapshot")
+}

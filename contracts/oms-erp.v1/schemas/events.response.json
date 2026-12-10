@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "events.response.json",
+  "title": "GET /api/v1/erp/events",
+  "description": "The transactional outbox in seq order. `data` of each item is validated by the schema named event.<type>.json.",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "at": {
+            "$ref": "common.json#/definitions/instant"
+          },
+          "data": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "seq",
+          "type",
+          "key",
+          "at",
+          "data"
+        ]
+      }
+    },
+    "next_after": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "latest_seq": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "items",
+    "next_after",
+    "latest_seq"
+  ]
+}

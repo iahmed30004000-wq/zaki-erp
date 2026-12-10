@@ -1,0 +1,322 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "registry.response.json",
+  "title": "GET /api/v1/erp/registry",
+  "allOf": [
+    {
+      "$ref": "common.json#/definitions/envelope"
+    },
+    {
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "countries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "common.json#/definitions/id"
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "currency": {
+                    "$ref": "common.json#/definitions/currency"
+                  },
+                  "minor_unit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6
+                  },
+                  "timezone": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "is_active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "code",
+                  "name",
+                  "currency",
+                  "minor_unit",
+                  "timezone",
+                  "is_active"
+                ]
+              }
+            },
+            "stores": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "common.json#/definitions/id"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "country_id": {
+                    "$ref": "common.json#/definitions/id"
+                  },
+                  "currency": {
+                    "$ref": "common.json#/definitions/currency"
+                  },
+                  "is_test": {
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "country_id",
+                  "currency",
+                  "is_test",
+                  "status"
+                ]
+              }
+            },
+            "warehouses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "common.json#/definitions/id"
+                  },
+                  "country_id": {
+                    "$ref": "common.json#/definitions/id"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "is_active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "country_id",
+                  "name",
+                  "is_active"
+                ]
+              }
+            },
+            "couriers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "country_id": {
+                    "$ref": "common.json#/definitions/id"
+                  }
+                },
+                "required": [
+                  "code",
+                  "name",
+                  "country_id"
+                ]
+              }
+            },
+            "products": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "common.json#/definitions/id"
+                  },
+                  "store_id": {
+                    "$ref": "common.json#/definitions/id"
+                  },
+                  "sku": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "erp_item_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "common.json#/definitions/id"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "variants": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "common.json#/definitions/id"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "option_values": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "erp_variant_id": {
+                          "anyOf": [
+                            {
+                              "$ref": "common.json#/definitions/id"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "option_values",
+                        "erp_variant_id"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "store_id",
+                  "sku",
+                  "name",
+                  "erp_item_id",
+                  "variants"
+                ]
+              }
+            },
+            "campaigns": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "common.json#/definitions/id"
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "external_id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "store_id": {
+                    "$ref": "common.json#/definitions/id"
+                  },
+                  "product_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "common.json#/definitions/id"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "platform": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "ad_account_id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "code",
+                  "external_id",
+                  "store_id",
+                  "product_id",
+                  "platform",
+                  "ad_account_id"
+                ]
+              }
+            },
+            "expense_categories": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "code",
+                  "name"
+                ]
+              }
+            }
+          },
+          "required": [
+            "countries",
+            "stores",
+            "warehouses",
+            "couriers",
+            "products",
+            "campaigns",
+            "expense_categories"
+          ]
+        }
+      }
+    }
+  ]
+}

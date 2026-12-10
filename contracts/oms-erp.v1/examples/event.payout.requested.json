@@ -1,0 +1,16 @@
+{
+  "seq": 14,
+  "type": "payout.requested",
+  "key": "oms:payout.requested:14",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "payout_id": "pay-1",
+    "kind": "COMMISSION",
+    "store_id": "store-a1",
+    "wallet_id": "wal-1",
+    "amount": "30.000",
+    "currency": "XAA",
+    "period": "2026-12",
+    "role": "مؤكد طلبات"
+  }
+}

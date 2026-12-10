@@ -1,0 +1,14 @@
+{
+  "seq": 15,
+  "type": "ads.manual_spend",
+  "key": "oms:ads.manual_spend:15",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "entry_id": "ads-1",
+    "store_id": "store-a1",
+    "product_id": "prod-1",
+    "day": "2026-12-10",
+    "amount": "5.000",
+    "currency": "XAA"
+  }
+}

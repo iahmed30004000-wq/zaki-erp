@@ -1,0 +1,60 @@
+{
+  "type": "object",
+  "properties": {
+    "statement_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "receipts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "receipt_id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "wallet_id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "amount": {
+            "$ref": "common.json#/definitions/decimal"
+          },
+          "currency": {
+            "$ref": "common.json#/definitions/currency"
+          },
+          "occurred_on": {
+            "$ref": "common.json#/definitions/day"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "wallet_id",
+          "amount",
+          "currency",
+          "occurred_on"
+        ]
+      }
+    },
+    "gap": {
+      "$ref": "common.json#/definitions/decimal"
+    },
+    "gap_explanation_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "statement_id",
+    "receipts",
+    "gap",
+    "gap_explanation_code"
+  ],
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "event.statement.approved.json",
+  "title": "data of event statement.approved"
+}

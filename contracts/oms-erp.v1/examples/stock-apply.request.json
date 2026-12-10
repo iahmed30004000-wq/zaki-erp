@@ -1,0 +1,28 @@
+{
+  "ops": [
+    {
+      "op": "RECEIPT",
+      "warehouse_id": "wh-a1",
+      "item_key": "item-1",
+      "variant_key": "var-1a",
+      "qty": 10,
+      "doc": {
+        "type": "PURCHASE",
+        "id": "doc-1",
+        "number": "B-000001"
+      }
+    },
+    {
+      "op": "CORRECT",
+      "warehouse_id": "wh-a1",
+      "item_key": "item-1",
+      "variant_key": "var-1a",
+      "qty": -1,
+      "doc": {
+        "type": "PURCHASE",
+        "id": "doc-1",
+        "number": "B-000001"
+      }
+    }
+  ]
+}

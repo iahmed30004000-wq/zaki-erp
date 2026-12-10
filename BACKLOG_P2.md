@@ -22,3 +22,13 @@ Each line: what · where it was seen · why it was not done now.
 - **Supplier contact is a free-text `contact` field**, not `phone`: the plan's model had `phone`, but the public-repo rule «no phone anywhere» is simpler to keep with one text field the owner fills in his own database.
 - **Stores, store↔warehouse links and a keeper's scope (`UserScope` screen)** belong to S03 (the link) and are not in S02: no store exists in the ERP before the order system is linked.
 - **Seeds are in the migration** (`0003_registry`) rather than a TypeScript seed file, so every database — including ones set up before S02 — gets the labelled defaults once, and nothing re-creates a row the owner renamed or stopped. Expense-type default levels and splits are labelled samples for the owner to confirm.
+
+## From S03 (the link)
+- **Store↔warehouse links and a keeper's scope screen** (`UserScope`) are still unbuilt: S03 mirrors the stores read-only; the warehouse links (`PUT /erp/warehouse-links`) need the product screens of S04 and are queued there.
+- **One extra table, `registry_snapshot`.** The plan lists five tables for S03; the last full registry read (products, couriers, campaigns) is kept whole in a sixth so S04 (items linked to products) can read it without calling the order system again. Rollback drops it with the others.
+- **The background runner lives in the web process** (`src/instrumentation.ts` → `src/jobs/runner.ts`, one loop, every `links.pullEverySeconds`). If the deploy ever runs several replicas the inbox lock and the Idempotency-Keys keep that correct, but a separate worker container would be cleaner (S35, deploy).
+- **A held event type is replayed when its handler arrives.** Every contract type without a handler (stock, money…) is stored `HELD`; the cursor passes over it. The step that adds the handler calls `registerHandler`; the runner's `releaseHeld` + `processInbox` then replays the held rows in `seq` order. S08/S13/S15 must each add a test of that replay for their own types.
+- **The mirror push is queued only when the link is on**, plus one full push when it is switched on and the button «ابعت البلدان والمخازن». Wallets and expense types join the mirror in S05/S13.
+- **Sample data can never be imported.** «استيراد أولي» refuses when the last registry came from the stand-in; a real order system answers without the `X-Stand-In` header.
+- **The stand-in's reducer ignores per-country negative-stock rules** (it always allows RESERVE below zero, as the sample country does). The real counter (S23) enforces them.
+- **Poke** (`/api/hooks/oms`) triggers a pass in the same process only; with several replicas the other ones pull at their next minute.

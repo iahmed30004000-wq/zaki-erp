@@ -37,7 +37,8 @@ export function floatsIn(source: string): string[] {
   return FLOAT_WORDS.filter((r) => r.test(code)).map((r) => r.source);
 }
 
-export const ENV_ALLOWED = ['DATABASE_URL', 'ENCRYPTION_KEY', 'BOOTSTRAP_TOKEN', 'NODE_ENV'] as const;
+/** NODE_ENV and NEXT_RUNTIME are set by the framework itself, not by the owner. */
+export const ENV_ALLOWED = ['DATABASE_URL', 'ENCRYPTION_KEY', 'BOOTSTRAP_TOKEN', 'NODE_ENV', 'NEXT_RUNTIME'] as const;
 
 export function envReads(source: string): string[] {
   const code = stripComments(source);

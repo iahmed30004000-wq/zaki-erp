@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "reference-costs.request.json",
+  "title": "PUT /api/v1/erp/reference-costs",
+  "type": "object",
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "amount": {
+            "$ref": "common.json#/definitions/decimal"
+          },
+          "currency": {
+            "$ref": "common.json#/definitions/currency"
+          }
+        },
+        "required": [
+          "product_id",
+          "amount",
+          "currency"
+        ]
+      }
+    }
+  },
+  "required": [
+    "items"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "seq": 16,
+  "type": "product.changed",
+  "key": "oms:product.changed:16",
+  "at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "id": "prod-1",
+    "store_id": "store-a1",
+    "sku": "SKU-1",
+    "name": "منتج تجريبي ١",
+    "erp_item_id": null,
+    "variants": [
+      {
+        "id": "var-1a",
+        "label": "أزرق",
+        "option_values": [
+          "أزرق"
+        ],
+        "erp_variant_id": null
+      },
+      {
+        "id": "var-1b",
+        "label": "أحمر",
+        "option_values": [
+          "أحمر"
+        ],
+        "erp_variant_id": null
+      }
+    ]
+  }
+}

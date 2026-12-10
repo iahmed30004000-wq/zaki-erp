@@ -1,0 +1,162 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "mirror.request.json",
+  "title": "PUT /api/v1/erp/mirror: upsert by id; the OMS never deletes, it stops rows",
+  "type": "object",
+  "properties": {
+    "countries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "currency": {
+            "$ref": "common.json#/definitions/currency"
+          },
+          "minor_unit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "currency",
+          "minor_unit",
+          "timezone",
+          "is_active"
+        ]
+      }
+    },
+    "warehouses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "country_id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "country_id",
+          "name",
+          "is_active"
+        ]
+      }
+    },
+    "wallets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "currency": {
+            "$ref": "common.json#/definitions/currency"
+          },
+          "kind": {
+            "enum": [
+              "CASH",
+              "BANK",
+              "EWALLET",
+              "CRYPTO",
+              "AD_ACCOUNT"
+            ]
+          },
+          "country_id": {
+            "anyOf": [
+              {
+                "$ref": "common.json#/definitions/id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "store_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "common.json#/definitions/id"
+            }
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "currency",
+          "kind",
+          "country_id",
+          "store_ids",
+          "is_active"
+        ]
+      }
+    },
+    "expense_types": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "group": {
+            "type": "string",
+            "minLength": 1
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "group",
+          "is_active"
+        ]
+      }
+    }
+  },
+  "required": []
+}

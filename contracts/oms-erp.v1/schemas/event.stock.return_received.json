@@ -1,0 +1,72 @@
+{
+  "type": "object",
+  "properties": {
+    "order_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "order_number": {
+      "type": "string",
+      "minLength": 1
+    },
+    "store_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "order_item_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "warehouse_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "item_key": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "variant_key": {
+      "$ref": "common.json#/definitions/variantKey"
+    },
+    "qty": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "counter_seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "to_warehouse_id": {
+      "$ref": "common.json#/definitions/id"
+    },
+    "sound_qty": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "damaged_qty": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "missing_qty": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "courier_fee_charged": {
+      "$ref": "common.json#/definitions/decimal"
+    }
+  },
+  "required": [
+    "order_id",
+    "order_number",
+    "store_id",
+    "order_item_id",
+    "warehouse_id",
+    "item_key",
+    "variant_key",
+    "qty",
+    "counter_seq",
+    "to_warehouse_id",
+    "sound_qty",
+    "damaged_qty",
+    "missing_qty",
+    "courier_fee_charged"
+  ],
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "event.stock.return_received.json",
+  "title": "data of event stock.return_received"
+}

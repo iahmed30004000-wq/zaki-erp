@@ -3,7 +3,10 @@ import { pageAsksWho, routeAsksWho, unguardedActions } from '../helpers/guards';
 import { read, walk } from '../helpers/files';
 
 /** Public on purpose, each with its reason. Anything else must be guarded. */
-const PUBLIC_ROUTES = ['src/app/api/health/route.ts']; // the uptime monitor and container health check; says nothing about data
+const PUBLIC_ROUTES = [
+  'src/app/api/health/route.ts', // the uptime monitor and container health check; says nothing about data
+  'src/app/api/hooks/oms/route.ts', // the order system's delivery: it has no session, it proves itself with the HMAC signature (refused without the sealed secret)
+];
 const PUBLIC_ACTIONS = ['login', 'logout', 'setupOwner']; // login/logout are how one becomes/stops being a person; setup is guarded by the bootstrap token and «no user yet»
 const PUBLIC_PAGES = ['src/app/(auth)/login/page.tsx', 'src/app/(auth)/setup/page.tsx', 'src/app/not-found.tsx', 'src/app/forbidden.tsx'];
 

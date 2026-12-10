@@ -1,0 +1,14 @@
+{
+  "links": [
+    {
+      "product_id": "prod-1",
+      "erp_item_id": "item-1",
+      "variants": [
+        {
+          "variant_id": "var-1a",
+          "erp_variant_id": "iv-1a"
+        }
+      ]
+    }
+  ]
+}
