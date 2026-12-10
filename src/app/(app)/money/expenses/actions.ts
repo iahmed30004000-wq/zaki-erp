@@ -3,10 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
-import { ExpenseError } from '@/core/expenses/errors';
-import { type NewExpense, type Preview, type TreeRow, createExpense, explainExpense, previewExpense, voidExpense } from '@/core/expenses/expenses';
-import { LedgerError } from '@/core/ledger/errors';
-import { WalletError } from '@/core/wallets/errors';
+import { type Preview, type TreeRow, createExpense, explainExpense, previewExpense, voidExpense } from '@/core/expenses/expenses';
+import { readExpense, sentence, text } from '@/core/expenses/form';
 
 export interface ExpenseState {
   error?: string;
@@ -14,34 +12,7 @@ export interface ExpenseState {
   id?: string;
 }
 
-const text = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 const LIST = '/money/expenses';
-
-/** A refusal of the expense, wallet or ledger rules is a sentence for the person; anything else is a real fault and surfaces as one. */
-function sentence(e: unknown): string | null {
-  return e instanceof ExpenseError || e instanceof WalletError || e instanceof LedgerError ? e.message : null;
-}
-
-/** The form's fields as the service takes them. PERCENT fields are named `pct:<childId>`. */
-function readExpense(fd: FormData): NewExpense {
-  const percents: Record<string, string> = {};
-  for (const [k, v] of fd.entries()) if (k.startsWith('pct:')) percents[k.slice(4)] = String(v);
-  return {
-    expenseTypeId: text(fd, 'expenseTypeId'),
-    amount: text(fd, 'amount'),
-    walletId: text(fd, 'walletId'),
-    commission: text(fd, 'commission'),
-    level: text(fd, 'level'),
-    countryId: text(fd, 'countryId') || null,
-    warehouseId: text(fd, 'warehouseId') || null,
-    storeId: text(fd, 'storeId') || null,
-    itemId: text(fd, 'itemId') || null,
-    method: text(fd, 'method') || 'EQUAL',
-    percents,
-    day: text(fd, 'day'),
-    note: text(fd, 'note'),
-  };
-}
 
 export async function createExpenseAction(_prev: ExpenseState, fd: FormData): Promise<ExpenseState> {
   const me = await requirePermission('expenses.create');

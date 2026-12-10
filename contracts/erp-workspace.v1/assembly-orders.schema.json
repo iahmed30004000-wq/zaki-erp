@@ -1,0 +1,105 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "assembly-orders.schema.json",
+  "title": "GET /api/v1/workspace/assembly-orders",
+  "type": "object",
+  "required": [
+    "system",
+    "version",
+    "generated_at",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "system": {
+      "const": "erp"
+    },
+    "version": {
+      "const": "1"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "state",
+              "kind",
+              "product_code",
+              "product_name",
+              "warehouse",
+              "planned_qty",
+              "produced_qty",
+              "opened_at",
+              "finished_at",
+              "url"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "number": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "OPEN",
+                  "DONE",
+                  "CANCELLED"
+                ]
+              },
+              "kind": {
+                "type": "string"
+              },
+              "product_code": {
+                "type": "string"
+              },
+              "product_name": {
+                "type": "string"
+              },
+              "warehouse": {
+                "type": "string"
+              },
+              "planned_qty": {
+                "$ref": "common.json#/definitions/decimalOrNull"
+              },
+              "produced_qty": {
+                "$ref": "common.json#/definitions/decimalOrNull"
+              },
+              "opened_at": {
+                "type": "string"
+              },
+              "finished_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "url": {
+                "type": "string"
+              },
+              "total_cost_base": {
+                "$ref": "common.json#/definitions/decimal"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

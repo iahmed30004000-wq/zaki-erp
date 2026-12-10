@@ -159,3 +159,13 @@ Each line: what · where it was seen · why it was not done now.
 - A store linked to two warehouses is read at the warehouse level through the store's whole expense (the split between its warehouses is not apportioned back); exact for the usual one-warehouse-per-store case.
 - Profit per product leaves out damage losses (the plan's formula has none); they show on the waste tab. A bridge line on the product table would show both.
 - The tables are lists of rows (one per line, phone first); a CSV export of each tab is not built.
+
+## From S18 (doors and clients for the other systems)
+- «حد التنبيه» per item exists now (`ItemAlert`, edited on `/links/workspace`); the item sheet itself does not show it yet, and the low-stock report of S17's backlog can read it.
+- The restock date is `day the assembly order opened + restock.leadDays` (a setting), because the ERP has no purchase order or expected date of its own. A planned date on the assembly order (and on a purchase draft, S19) would make it exact.
+- The draft of an approved request opens with the first wallet of the request's currency when its box is not mapped; the person sees it and can change it, but there is no empty «اختر المحفظة» option in the form yet (the list says it).
+- A key made on «رموز الأنظمة» cannot be edited (scopes, cost mark): the owner makes a new one and revokes the old, like the task system's own tokens. No expiry date on a key yet.
+- Cards cover two events (a transfer received, an assembly order done). Which events deserve a card, and in which topic each lands, is the owner's to decide after he sees them on `erp-test`.
+- The «جرد دوري» task opens for every active warehouse each period even when a count is open; it does not look at the counts screen yet.
+- `deliverOutbox` accepts `200–204`; the order system answers `200`, the task system `201`. If a system answers a different success code, it is added there, never guessed.
+- `workspace-erp.v1` has only `approval.approved` built on the ERP's side; the manufacturing export (S32, Workspace's repository) is described in its README as proposed and not built.

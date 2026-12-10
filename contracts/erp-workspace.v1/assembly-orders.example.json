@@ -1,0 +1,23 @@
+{
+  "system": "erp",
+  "version": "1",
+  "generated_at": "2026-12-10T08:00:00.000Z",
+  "data": {
+    "items": [
+      {
+        "number": "AO-0001",
+        "state": "OPEN",
+        "kind": "BUILD",
+        "product_code": "SKU-1",
+        "product_name": "منتج تجريبي",
+        "warehouse": "مخزن تجريبي",
+        "planned_qty": "10.000",
+        "produced_qty": null,
+        "opened_at": "2026-12-10T07:00:00.000Z",
+        "finished_at": null,
+        "url": "/stock/assembly/00000000-0000-0000-0000-000000000001"
+      }
+    ],
+    "next_cursor": null
+  }
+}

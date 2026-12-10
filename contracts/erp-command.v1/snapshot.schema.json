@@ -1,0 +1,331 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "snapshot.schema.json",
+  "title": "GET /api/v1/command/snapshot",
+  "type": "object",
+  "required": [
+    "system",
+    "version",
+    "generated_at",
+    "data",
+    "range"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "system": {
+      "const": "erp"
+    },
+    "version": {
+      "const": "1"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "currency",
+        "capital",
+        "wallets",
+        "receivables",
+        "expenses_daily",
+        "stock",
+        "profit"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "capital": {
+          "type": "object",
+          "required": [
+            "day",
+            "total",
+            "formula",
+            "tag",
+            "rows",
+            "shipped_out",
+            "delivered_not_statemented",
+            "unrated_currencies"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "day": {
+              "$ref": "common.json#/definitions/day"
+            },
+            "total": {
+              "$ref": "common.json#/definitions/decimal"
+            },
+            "formula": {
+              "type": "string"
+            },
+            "tag": {
+              "$ref": "common.json#/definitions/tag"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "key",
+                  "label",
+                  "amount",
+                  "count"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "amount": {
+                    "$ref": "common.json#/definitions/decimal"
+                  },
+                  "count": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "shipped_out": {
+              "$ref": "common.json#/definitions/decimalOrNull"
+            },
+            "delivered_not_statemented": {
+              "$ref": "common.json#/definitions/decimalOrNull"
+            },
+            "unrated_currencies": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "wallets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "kind",
+              "currency",
+              "balance"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "balance": {
+                "$ref": "common.json#/definitions/decimal"
+              }
+            }
+          }
+        },
+        "receivables": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "age_bucket",
+              "count",
+              "amount_base"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "age_bucket": {
+                "type": "string",
+                "pattern": "^\\d+(-\\d+|\\+)$"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "amount_base": {
+                "$ref": "common.json#/definitions/decimal"
+              }
+            }
+          }
+        },
+        "expenses_daily": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "day",
+              "amount_base"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "day": {
+                "$ref": "common.json#/definitions/day"
+              },
+              "amount_base": {
+                "$ref": "common.json#/definitions/decimal"
+              }
+            }
+          }
+        },
+        "stock": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "item_id",
+              "code",
+              "name",
+              "on_hand",
+              "value_base"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "item_id": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "on_hand": {
+                "$ref": "common.json#/definitions/decimal"
+              },
+              "value_base": {
+                "$ref": "common.json#/definitions/decimalOrNull"
+              }
+            }
+          }
+        },
+        "profit": {
+          "type": "object",
+          "required": [
+            "cash",
+            "real",
+            "formula",
+            "tag",
+            "by_store",
+            "by_item"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "cash": {
+              "$ref": "common.json#/definitions/decimal"
+            },
+            "real": {
+              "$ref": "common.json#/definitions/decimal"
+            },
+            "formula": {
+              "type": "string"
+            },
+            "tag": {
+              "$ref": "common.json#/definitions/tag"
+            },
+            "by_store": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name",
+                  "income",
+                  "cost",
+                  "expenses",
+                  "profit"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "income": {
+                    "$ref": "common.json#/definitions/decimal"
+                  },
+                  "cost": {
+                    "$ref": "common.json#/definitions/decimal"
+                  },
+                  "expenses": {
+                    "$ref": "common.json#/definitions/decimal"
+                  },
+                  "profit": {
+                    "$ref": "common.json#/definitions/decimal"
+                  }
+                }
+              }
+            },
+            "by_item": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name",
+                  "income",
+                  "cost",
+                  "expenses",
+                  "profit"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "income": {
+                    "$ref": "common.json#/definitions/decimal"
+                  },
+                  "cost": {
+                    "$ref": "common.json#/definitions/decimal"
+                  },
+                  "expenses": {
+                    "$ref": "common.json#/definitions/decimal"
+                  },
+                  "profit": {
+                    "$ref": "common.json#/definitions/decimal"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "range": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "$ref": "common.json#/definitions/day"
+        },
+        "to": {
+          "$ref": "common.json#/definitions/day"
+        }
+      }
+    }
+  }
+}

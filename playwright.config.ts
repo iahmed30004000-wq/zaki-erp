@@ -35,5 +35,13 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
     },
+    {
+      // The stand-in for the task system (tools/fake-workspace): made-up data, refuses to start without FAKE_WORKSPACE=yes. It delivers an approved request to the ERP's signed hook.
+      command: 'npx tsx tools/fake-workspace/server.ts',
+      url: 'http://127.0.0.1:4011/__fake/state',
+      env: { FAKE_WORKSPACE: 'yes', FAKE_WORKSPACE_KEY: 'test-fake-workspace-key', FAKE_WORKSPACE_PORT: '4011', FAKE_WORKSPACE_SIGNING: 'test-fake-workspace-signing', FAKE_WORKSPACE_APPROVE_URL: `http://127.0.0.1:${port}/api/hooks/workspace` },
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
   ],
 });
