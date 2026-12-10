@@ -14,5 +14,6 @@ npm-debug.log*
 next-env.d.ts
 /playwright-report/
 /test-results/
-/.claude/
+/.claude/*
+!/.claude/agents/
 /public/zaki-ui/
