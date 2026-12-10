@@ -3,9 +3,11 @@
  * units out of the oldest lots of the sending warehouse and puts their value on the road (`send.ts`).
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { audit } from '../audit/log';
 import { type CostLineInput, checkLine } from '../stock/cost-lines';
 import { getSetting } from '../settings/settings';
+import { withCounter } from '../links/push/stock-ops';
 import { inTx } from '../tx';
 import { type LineInput0, TRANSFER_NUMBER, checkLines, checkWarehouses } from './common';
 import { sendInTx } from './send';
@@ -21,6 +23,11 @@ export interface TransferInput {
 }
 
 export function createTransfer(client: Client, input: TransferInput, userId: string, opts: { send: boolean }) {
+  if (!opts.send) return createIn(client, input, userId, opts);
+  return withCounter(client, { call: 'transfers.create', args: { input, userId }, docType: 'TRANSFER', docId: `new:${randomUUID()}` }, () => createIn(client, input, userId, opts));
+}
+
+function createIn(client: Client, input: TransferInput, userId: string, opts: { send: boolean }) {
   return inTx(client, async (tx) => {
     await checkWarehouses(tx, input.fromWarehouseId, input.toWarehouseId);
     const lines = await checkLines(tx, input.lines);

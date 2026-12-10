@@ -6,6 +6,7 @@ import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { applyAutoLink } from '../items/auto-link';
 import { OMS } from './contract';
+import { registerStockHandlers } from '../stock/mirror/register';
 import { registerHandler } from './inbox';
 
 const store = z.object({
@@ -50,6 +51,7 @@ let registered = false;
 export function registerLinkHandlers(): void {
   if (registered) return;
   registered = true;
+  registerStockHandlers();
   registerHandler('store.changed', async (tx, ev) => {
     await upsertStore(tx, ev.source, store.parse(ev.data), await isSample(tx, ev.source));
   });

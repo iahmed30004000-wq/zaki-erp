@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { OMS } from '@/core/links/contract';
 import { deliverOutbox } from '@/core/links/outbox';
+import { retryCounterWaits } from '@/core/links/push/calls';
 import { pullEvents, pullRegistry } from '@/core/links/pull';
 
 let running = false;
@@ -15,6 +16,7 @@ export async function runLinkPass(db: PrismaClient, opts: { withRegistry?: boole
   try {
     if (opts.withRegistry) await pullRegistry(db);
     await pullEvents(db);
+    await retryCounterWaits(db);
     await deliverOutbox(db, OMS);
   } finally {
     running = false;

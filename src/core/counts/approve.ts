@@ -21,6 +21,7 @@ import { getSetting } from '../settings/settings';
 import { stockAccount } from '../stock/cost-lines';
 import { StockError } from '../stock/errors';
 import { momentOf } from '../stock/receive';
+import { gateIssue, withCounter, withoutGate } from '../links/push/stock-ops';
 import { inTx } from '../tx';
 import { createCountBatch } from './batch';
 import { lastUnitCost, need } from './common';
@@ -53,6 +54,10 @@ export function setUnitCosts(client: Client, input: { sheetId: string; costs: Un
 }
 
 export function approveSheet(client: Client, sheetId: string, userId: string) {
+  return withCounter(client, { call: 'counts.approve', args: { sheetId, userId }, docType: 'COUNT', docId: sheetId }, () => approveIn(client, sheetId, userId));
+}
+
+function approveIn(client: Client, sheetId: string, userId: string) {
   return inTx(client, async (tx) => {
     await tx.$executeRaw`SELECT id FROM count_sheet WHERE id = ${sheetId} FOR UPDATE`;
     const sheet = await tx.countSheet.findUnique({ where: { id: sheetId }, include: { lines: { orderBy: { createdAt: 'asc' } } } });
@@ -65,6 +70,7 @@ export function approveSheet(client: Client, sheetId: string, userId: string) {
     const out: { applied: Dec; value: Dec; lineId: string; damageOrderId?: string; batchId?: string }[] = [];
     const entryLines: LineInput[] = [];
     let credit: Dec = ZERO;
+    const shortages: { warehouseId: string; itemId: string; variantId: string | null; qty: Dec }[] = [];
 
     if (sheet.mode === 'OPENING') {
       const age = await momentOf(tx, sheet.ageDay ?? day);
@@ -98,6 +104,7 @@ export function approveSheet(client: Client, sheetId: string, userId: string) {
         if (diff.lessThan(ZERO)) {
           need(reason, 'ما في سبب إتلاف شغّال لفرق الجرد — ضيف واحد من «أسباب الإتلاف»');
           const qty = diff.negated();
+          shortages.push({ warehouseId: sheet.warehouseId, itemId: l.itemId, variantId: l.itemVariantId, qty });
           let req;
           try {
             req = await requestDamage(tx, { targetKind: 'MATERIAL', warehouseId: sheet.warehouseId, itemId: l.itemId, itemVariantId: l.itemVariantId, qty: fixed(qty, 3), reasonId: reason!.id, note: `جرد ${sheet.number}` }, submitter);
@@ -105,7 +112,7 @@ export function approveSheet(client: Client, sheetId: string, userId: string) {
             if (e instanceof StockError && e.code === 'NOT_ENOUGH') throw new StockError('NOT_ENOUGH', `«${item.name}»: النقص ${fixed(qty, 3).replace(/\.?0+$/, '')} بس المتاح بالمخزن أقل — المخزون تحرّك بعد التقديم، افتح جرد جديد`);
             throw e;
           }
-          const r = await approveDamage(tx, { orderId: req.id, outcome: 'LOSS', note: `فرق جرد ${sheet.number}` }, userId);
+          const r = await withoutGate(() => approveDamage(tx, { orderId: req.id, outcome: 'LOSS', note: `فرق جرد ${sheet.number}` }, userId));
           out.push({ applied: diff, value: D(r.valueBase).negated(), lineId: l.id, damageOrderId: req.id });
         } else {
           const unit = await lastUnitCost(tx, l.itemId);
@@ -132,6 +139,7 @@ export function approveSheet(client: Client, sheetId: string, userId: string) {
     for (const o of out) {
       await tx.countLine.update({ where: { id: o.lineId }, data: { applied: fixed(o.applied, 3), valueBase: fixed(o.value, 6), damageOrderId: o.damageOrderId ?? null, batchId: o.batchId ?? null } });
     }
+    await gateIssue(tx, { ops: shortages, doc: { type: 'COUNT', id: sheet.id, number: sheet.number } });
     await tx.countSheet.update({ where: { id: sheet.id }, data: { status: 'APPROVED', decidedById: userId, decidedAt: new Date() } });
     const net = sum(out.map((o) => o.value));
     await audit(tx, { userId, action: 'count.approve', entity: 'CountSheet', entityId: sheet.id, after: { number: sheet.number, mode: sheet.mode, lines: out.length, net: fixed(net, 6) } });

@@ -42,6 +42,12 @@ export const SETTING_DEFAULTS = {
   'links.pullEverySeconds': 60,
   /** When the first import of countries and warehouses from the order system was done (empty = not yet). */
   'links.registryImportedAt': '',
+  /** Whether the ERP tells the counter of the order system what it receives and issues (02 §3.6): `auto` = on for the stand-in, off for a real order system until the owner turns it on; `on`; `off`. */
+  'links.oms.pushCounters': 'auto',
+  /** The time of day (store time, «HH:MM») the nightly «مطابقة المخزون» runs. */
+  'reconcile.at': '03:30',
+  /** How many differences «مطابقة المخزون» shows on the screen before «المزيد». */
+  'reconcile.pageSize': 50,
   /** Items (02 §2). A new item's code starts with this (a labelled sample the owner changes), and its unit is the one with this name until he picks another. */
   'items.skuPrefix': 'ITM-',
   'items.defaultUnitName': 'عدد',
@@ -80,6 +86,8 @@ export const SETTING_DEFAULTS = {
   'damage.pageSize': 40,
   'damage.minNoteChars': 6,
   'damage.transitReason': 'ضياع بالنقل',
+  /** The reason a damage order opened by itself for a damaged or missing return carries (picked by name from «أسباب الإتلاف»; the first active one when this name is gone). */
+  'damage.returnReason': 'مرتجع تالف',
   'receivables.numberPrefix': 'R-',
   'counts.numberPrefix': 'C-',
   'counts.pageSize': 40,

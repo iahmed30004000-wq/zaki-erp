@@ -1057,6 +1057,30 @@ test('S12: the keeper counts blind (opening count, then a regular one on a numbe
   await expect(page.getByRole('listitem', { name: /^إتلاف/ }).filter({ hasText: 'فرق جرد' })).toHaveCount(1);
 });
 
+test('S13: «مطابقة المخزون» compares with the shop’s counter, lists what differs, and closes a difference with a written reason', async ({ page }) => {
+  const FAKE = 'http://127.0.0.1:4010';
+  const fakeKey = { headers: { authorization: 'Bearer test-fake-oms-key' } };
+  await page.request.post(`${FAKE}/__fake/reset`, fakeKey);
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/stock/reconcile');
+  await expect(page.getByRole('heading', { name: 'مطابقة المخزون' })).toBeVisible();
+  await expect(page.getByText('لسا ما انفحص')).toBeVisible();
+  await checkLook(page, 'never', 's13');
+  await page.getByRole('button', { name: 'افحص هلق' }).click();
+  // the stand-in counts 10 pieces of a sample item the ERP does not hold: one difference, shown with both numbers
+  await expect(page.getByText(/لقينا \d+ فرق/)).toBeVisible();
+  const rows = page.getByRole('listitem', { name: '' }).filter({ hasText: 'الموجود' });
+  await expect(rows.first()).toBeVisible();
+  await checkLook(page, 'diffs', 's13');
+  await rows.first().locator('summary').click();
+  await page.getByLabel('ليش الفرق مقبول؟').first().fill('عدّة تجريبية من المتجر');
+  if (shots) await page.screenshot({ path: 'docs/screens/s13-close.png' });
+  await page.getByRole('button', { name: 'سكّر الفرق' }).first().click();
+  await expect(page.getByRole('heading', { name: 'ما في فرق' })).toBeVisible();
+  await checkLook(page, 'clean', 's13');
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();

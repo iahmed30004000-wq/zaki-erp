@@ -7,6 +7,7 @@ import { db } from '@/core/db';
 import { getSetting } from '@/core/settings/settings';
 import { runLinkPass } from './pass';
 import { rebuildOncePerDay } from './rebuild-allocations';
+import { reconcileOncePerDay } from './reconcile-stock';
 
 const g = globalThis as unknown as { __erpRunner?: boolean };
 
@@ -29,6 +30,11 @@ export function startRunner(): void {
       await rebuildOncePerDay(db);
     } catch (e) {
       console.error('expense shares pass failed:', e instanceof Error ? e.message : 'unknown');
+    }
+    try {
+      await reconcileOncePerDay(db);
+    } catch (e) {
+      console.error('stock reconciliation failed:', e instanceof Error ? e.message : 'unknown');
     }
     setTimeout(loop, wait * 1000).unref();
   };

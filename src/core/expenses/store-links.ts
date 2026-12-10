@@ -5,6 +5,7 @@
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
+import { pushWarehouseLinks } from '../links/push/warehouse-links';
 import { inTx } from '../tx';
 import { ExpenseError } from './errors';
 import { rebuildCurrentMonth } from './expenses';
@@ -48,6 +49,7 @@ export function setStoreWarehouses(client: Client, storeId: string, warehouseIds
     await tx.storeWarehouseLink.deleteMany({ where: { storeId } });
     if (ids.length) await tx.storeWarehouseLink.createMany({ data: ids.map((warehouseId, i) => ({ storeId, warehouseId, priority: i + 1 })) });
     await audit(tx, { userId, action: 'store.warehouses', entity: 'StoreMirror', entityId: storeId, before: { warehouses: before.map((l) => l.warehouseId) }, after: { warehouses: ids } });
+    await pushWarehouseLinks(tx, storeId);
     await rebuildCurrentMonth(tx);
     return { changed: true };
   });

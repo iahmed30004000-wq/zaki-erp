@@ -34,6 +34,11 @@ describe.runIf(hasDb)('the link to the order system (real Postgres, stand-in ord
     h = (await makeDb())!;
     hold.client = h.client;
     registerLinkHandlers();
+    // the stand-in's scripted day names one item and one warehouse; the stock events of S13 need them to exist
+    const country = await h.client.country.create({ data: { code: 'XQ', name: 'بلد الربط', currencyCode: 'USD', minorUnit: 2, timezone: 'UTC' } });
+    await h.client.warehouse.create({ data: { id: 'wh-a1', countryId: country.id, name: 'مخزن تجريبي أ' } });
+    await h.client.item.create({ data: { id: 'item-1', sku: 'S-1', name: 'منتج تجريبي', kind: 'PRODUCT', sourcing: 'READY', unitId: (await h.client.unit.findFirstOrThrow()).id, hasVariants: true } });
+    await h.client.itemVariant.create({ data: { id: 'var-1a', itemId: 'item-1', label: 'أ', optionKey: 'a' } });
   }, 60_000);
   afterAll(async () => h?.drop());
 
@@ -88,13 +93,13 @@ describe.runIf(hasDb)('the link to the order system (real Postgres, stand-in ord
   });
 
   it('an unknown type is stored and skipped; a type whose step is not built yet is held, then replayed in order when its handler arrives', async () => {
-    await receive(c(), 'D', [ev(1, 'never.heard.of', { x: 1 }), ev(2, 'stock.reserved', { n: 1 }), ev(3, 'store.changed', store('e-3')), ev(4, 'stock.reserved', { n: 2 })]);
+    await receive(c(), 'D', [ev(1, 'never.heard.of', { x: 1 }), ev(2, 'statement.matched', { n: 1 }), ev(3, 'store.changed', store('e-3')), ev(4, 'statement.matched', { n: 2 })]);
     const r = await processInbox(c(), 'D');
     expect(r.stopped).toBe('NOTHING');
     const rows = await c().inbox.findMany({ where: { source: 'D' }, orderBy: { seq: 'asc' } });
     expect(rows.map((x) => x.status)).toEqual(['SKIPPED', 'HELD', 'DONE', 'HELD']);
     const seen: number[] = [];
-    registerHandler('stock.reserved', async (_tx, e) => void seen.push((e.data as { n: number }).n));
+    registerHandler('statement.matched', async (_tx, e) => void seen.push((e.data as { n: number }).n));
     expect(await releaseHeld(c(), 'D')).toBe(2);
     expect((await processInbox(c(), 'D')).processed).toBe(2);
     expect(seen).toEqual([1, 2]);
@@ -225,6 +230,8 @@ describe.runIf(hasDb)('the link to the order system (real Postgres, stand-in ord
   /* ── the outbox ── */
 
   it('delivery waits and retries through an outage, in order per key, and lands exactly once', async () => {
+    // the product links that reading the registry queued (S13 pushes them to the stand-in at once) are sent first, so only this test's messages are in the outbox
+    for (let i = 0; i < 6; i++) await deliverOutbox(c(), OMS, { fetcher: fake.fetch, now: minutes(95) });
     const m1 = await enqueue(c(), { target: OMS, method: 'PUT', path: 'api/v1/erp/mirror', orderingKey: 'mirror', body: { countries: [] } });
     await enqueue(c(), { target: OMS, method: 'PUT', path: 'api/v1/erp/restock', orderingKey: 'restock', body: { items: [] } });
     fake.setOutage(true);
@@ -303,6 +310,9 @@ describe.runIf(hasDb)('the link to the order system (real Postgres, stand-in ord
     await pullRegistry(c(), { fetcher: plain, now: minutes(140) });
     await pullEvents(c(), { fetcher: plain, now: minutes(140) });
     expect((await c().systemLink.findUniqueOrThrow({ where: { code: OMS } })).standIn).toBe(false);
+    // the fixture warehouse of the stock events gives way: the import creates the real one with the order system's id
+    await c().warehouse.delete({ where: { id: 'wh-a1' } });
+    await c().country.deleteMany({ where: { code: 'XQ' } });
     const r = await importRegistry(c(), null);
     expect(r).toMatchObject({ countries: 2, warehouses: 2, conflicts: [] });
     const a = await c().country.findUniqueOrThrow({ where: { id: 'ctry-a' } });
