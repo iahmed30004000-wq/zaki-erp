@@ -215,6 +215,7 @@ model JournalLine {
   campaignRef     String?
   orderRef        String?
   assemblyOrderId String?
+  transferId      String?
   isCommission    Boolean      @default(false)
   entry           JournalEntry @relation(fields: [entryId], references: [id])
 
@@ -223,6 +224,7 @@ model JournalLine {
   @@index([storeId, account])
   @@index([itemId, account])
   @@index([assemblyOrderId, account])
+  @@index([transferId, account])
   @@map("journal_line")
 }
 
@@ -1022,4 +1024,94 @@ model BatchComponent {
 
   @@unique([batchId, materialItemId])
   @@map("batch_component")
+}
+
+/// Goods moving between two of our warehouses (02 §4.6). DRAFT holds nothing; SENT takes the lots out FIFO and puts their value on the road
+/// (`TRANSIT ← STOCK`); the receiver counts what arrived and the arrival batches keep the original age and their own price plus the costs.
+model Transfer {
+  id              String         @id @default(uuid())
+  number          String         @unique
+  fromWarehouseId String
+  toWarehouseId   String
+  /// DRAFT AWAITING_COUNTER SENT RECEIVED RECEIVED_WITH_DIFFERENCE CANCELLED
+  status          String         @default("DRAFT")
+  note            String?
+  /// Costs typed on a draft: nothing is paid until it is sent. [{costTypeId, amount, walletId, commission}]
+  draftCosts      Json?
+  createdById     String
+  createdAt       DateTime       @default(now())
+  sentAt          DateTime?
+  sentById        String?
+  receivedAt      DateTime?
+  receivedById    String?
+  cancelledAt     DateTime?
+  lines           TransferLine[]
+  costs           TransferCost[]
+
+  @@index([status])
+  @@index([fromWarehouseId])
+  @@index([toWarehouseId])
+  @@map("transfer")
+}
+
+model TransferLine {
+  id             String        @id @default(uuid())
+  transferId     String
+  itemId         String
+  itemVariantId  String?
+  qtySent        Decimal       @db.Decimal(18, 3)
+  /// What the receiver counted, typed without seeing `qtySent`.
+  qtyReceived    Decimal?      @db.Decimal(18, 3)
+  /// Set when it is sent: what the lots carried out.
+  valueOutBase   Decimal?      @db.Decimal(18, 6)
+  /// Set when it is received: (value out × received ÷ sent + its share of the costs) ÷ received.
+  unitCostInBase Decimal?      @db.Decimal(18, 6)
+  /// How many of the item were in each warehouse when it was sent / received: the «قبل» of the before-and-after card.
+  fromBefore     Decimal?      @db.Decimal(18, 3)
+  toBefore       Decimal?      @db.Decimal(18, 3)
+  transfer       Transfer      @relation(fields: [transferId], references: [id])
+  lots           TransferLot[]
+
+  @@index([transferId])
+  @@map("transfer_line")
+}
+
+/// One lot taken out for a line: which batch, how many, what value, and how old it is. Cancelling puts exactly this back.
+model TransferLot {
+  id             String       @id @default(uuid())
+  transferId     String
+  lineId         String
+  sourceBatchId  String
+  qty            Decimal      @db.Decimal(18, 3)
+  valueBase      Decimal      @db.Decimal(18, 6)
+  fifoAt         DateTime
+  qtyReceived    Decimal?     @db.Decimal(18, 3)
+  arrivalBatchId String?
+  line           TransferLine @relation(fields: [lineId], references: [id])
+
+  @@index([transferId])
+  @@index([lineId])
+  @@map("transfer_lot")
+}
+
+model TransferCost {
+  id               String   @id @default(uuid())
+  transferId       String
+  /// SEND (typed with the sending) or ROAD (added while it is on the road) or RECEIVE (typed with the receiving)
+  phase            String
+  costTypeId       String
+  amount           Decimal  @db.Decimal(18, 3)
+  currencyCode     String
+  rate             Decimal  @db.Decimal(24, 12)
+  amountBase       Decimal  @db.Decimal(18, 6)
+  walletId         String
+  commissionAmount Decimal? @db.Decimal(18, 3)
+  commissionBase   Decimal? @db.Decimal(18, 6)
+  journalEntryId   String?
+  createdById      String?
+  createdAt        DateTime @default(now())
+  transfer         Transfer @relation(fields: [transferId], references: [id])
+
+  @@index([transferId])
+  @@map("transfer_cost")
 }

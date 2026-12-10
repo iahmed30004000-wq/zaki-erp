@@ -54,6 +54,13 @@ export async function requirePermission(key: string): Promise<CurrentUser> {
   return user;
 }
 
+/** For pages shared by two jobs (sending and receiving): the person needs one of the keys. */
+export async function requireAnyPermission(keys: string[]): Promise<CurrentUser> {
+  const user = await requireUser();
+  if (!keys.some((k) => user.permissions.has(k))) forbidden();
+  return user;
+}
+
 export async function startSession(userId: string): Promise<void> {
   const { token, expiresAt } = await createSession(db, userId);
   const store = await cookies();

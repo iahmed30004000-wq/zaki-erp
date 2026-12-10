@@ -67,8 +67,8 @@ export function OrderScreen({ order, wallets, today, can, components, preview, p
           {!open && order.producedQty && order.wip !== null && <span className="chip chip-big">{ltr(fig(order.producedQty))} قطعة</span>}
         </div>
         <div className="steps" aria-label="مراحل الأمر">
-          <span className="step" data-done={order.materials.length > 0}><i />سحب المواد</span>
-          <span className="step" data-done={(order.costs?.length ?? 0) > 0}><i />الكلف</span>
+          <span className="step" data-done={order.status === 'DONE' || order.materials.length > 0}><i />سحب المواد</span>
+          <span className="step" data-done={order.status === 'DONE' || (order.costs?.length ?? 0) > 0}><i />الكلف</span>
           <span className="step" data-done={order.status === 'DONE'}><i />جاهز</span>
         </div>
       </section>

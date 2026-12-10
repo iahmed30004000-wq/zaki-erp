@@ -22,13 +22,13 @@ export function unguardedActions(source: string, publicActions: readonly string[
     const name = m[1];
     if (publicActions.includes(name)) continue;
     const body = code.slice(m.index + m[0].length, m.index + m[0].length + 400);
-    if (!/\brequire(User|Permission)\s*\(/.test(body)) bad.push(name);
+    if (!/\brequire(User|Permission|AnyPermission)\s*\(/.test(body)) bad.push(name);
   }
   return bad;
 }
 
 export function pageAsksWho(source: string): boolean {
-  return /\brequire(User|Permission)\s*\(/.test(stripComments(source));
+  return /\brequire(User|Permission|AnyPermission)\s*\(/.test(stripComments(source));
 }
 
 const FLOAT_WORDS = [/\bparseFloat\s*\(/, /\bNumber\s*\(/, /\.toFixed\s*\(/];

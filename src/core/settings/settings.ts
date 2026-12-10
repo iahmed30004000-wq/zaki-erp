@@ -74,6 +74,8 @@ export const SETTING_DEFAULTS = {
   /** How many batches or moves a list draws before «أقدم». */
   'stock.pageSize': 40,
   'assembly.numberPrefix': 'A-',
+  'transfers.numberPrefix': 'N-',
+  'transfers.pageSize': 40,
   'assembly.pageSize': 40,
 } as const;
 

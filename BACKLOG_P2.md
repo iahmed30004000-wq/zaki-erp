@@ -96,3 +96,13 @@ Each line: what · where it was seen · why it was not done now.
 - **The new-order screen remembers no «last warehouse»;** it starts on the first active one and the chip changes it. The same for «the person's last choice».
 - **«اربطه بـ{المنتج}»** needs `items.manage`; a person without it sees the component but no link button.
 - **The OMS counter** (ISSUE for a sellable component before pulling, RECEIPT for the output) is S13's; until then the ERP is the only writer.
+
+## From S10 (transfers between warehouses)
+- **A shortfall leaves its value in «بالطريق» (TRANSIT)** until S11. The line keeps both numbers (`qtySent`, `qtyReceived`) and the ledger keeps the value of the missing units on `TRANSIT` for that transfer. S11 opens the PENDING damage document for every transfer line with `qtyReceived < qtySent` (`02 §4.6`) and its approval moves the value to `LOSS_DAMAGE` or a receivable. Until then the lost value stays inside capital as «بالطريق بين المخازن».
+- **Receiving takes no second hand.** The plan puts the second hand on the damage that a shortfall opens (S11), not on the receipt itself; the receiver cannot see what was sent and cannot type more than was sent.
+- **Sellable goods and the order system's counter** (ISSUE before sending, RECEIPT on arrival, the state «بانتظار العدّاد») are S13's. The state exists and has its word; nothing sets it yet.
+- **A lot with no price cannot be sent** (refused with its batch number): a move would hide a price that is still to come. Price it first (`priceBatch`), then send.
+- **Cancelling on the road reverses the paid costs too** (the wallets get their money back as reversing entries). If the shipper was really paid, the owner records that as an expense after the cancel.
+- **Costs after the receiving** belong to the arrival batch («أضف كلفة» of the batch), not to the transfer.
+- **No keeper scope yet:** `transfers.send` / `transfers.receive` are not narrowed to the warehouses a person keeps (user scopes exist since S00; narrowing arrives with the keeper screens).
+- **The old S03 test clock** (`tests/db/links.test.ts`) was a fixed 10/12 08:00 and went stale once the real clock passed it; it now starts at the real minute.
