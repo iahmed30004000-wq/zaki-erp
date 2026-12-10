@@ -270,6 +270,7 @@ model Warehouse {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   country      Country  @relation(fields: [countryId], references: [id])
+  storeLinks   StoreWarehouseLink[]
 
   @@unique([countryId, name])
   @@map("warehouse")
@@ -673,4 +674,72 @@ model DailyClosing {
 
   @@unique([walletId, day])
   @@map("daily_closing")
+}
+
+/// Which warehouses serve a store, in priority order (1 = first). The expense cascade reads it (a warehouse's stores); the stock link pushes it to the order system (S13).
+model StoreWarehouseLink {
+  id          String    @id @default(uuid())
+  storeId     String
+  warehouseId String
+  priority    Int
+  createdAt   DateTime  @default(now())
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+
+  @@unique([storeId, warehouseId])
+  @@index([warehouseId])
+  @@map("store_warehouse_link")
+}
+
+/// An expense is posted once, at its own level (02 §5.6): GENERAL COUNTRY WAREHOUSE STORE. Written once; voiding it is a reversing ledger entry and it stays on the list, marked.
+model Expense {
+  id            String   @id @default(uuid())
+  expenseTypeId String
+  amount        Decimal  @db.Decimal(18, 3)
+  currencyCode  String
+  walletId      String
+  commission    Decimal  @default(0) @db.Decimal(18, 3)
+  level         String
+  countryId     String?
+  warehouseId   String?
+  storeId       String?
+  /// An expense already per product (an ad): no split below the store.
+  itemId        String?
+  /// EQUAL BY_ORDERS BY_SALES PERCENT
+  method        String
+  /// PERCENT only: the share of each child of the expense's own level, as typed ({childId: "33.5"}); totals 100.
+  percents      Json?
+  occurredOn    DateTime @db.Date
+  note          String?
+  /// ERP · STORE (typed in the order system) · ADS · PAYROLL · TEAM
+  source        String   @default("ERP")
+  sourceRef     String?
+  entryId       String   @unique
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  @@unique([source, sourceRef])
+  @@index([occurredOn])
+  @@index([level, countryId, warehouseId, storeId])
+  @@map("expense")
+}
+
+/// Where an expense lands, level by level, for one month: derived, rebuilt on change and nightly (02 §5.6). Never summed with the expense itself.
+model ExpenseAllocation {
+  id         String  @id @default(uuid())
+  expenseId  String
+  month      String
+  /// COUNTRY WAREHOUSE STORE ITEM
+  level      String
+  nodeId     String
+  parentId   String?
+  amountBase Decimal @db.Decimal(18, 6)
+  /// The method that split the parent into this node (EQUAL when a basis was missing, see `fellBack`).
+  method     String
+  basisValue Decimal? @db.Decimal(24, 6)
+  basisTotal Decimal? @db.Decimal(24, 6)
+  fellBack   Boolean @default(false)
+
+  @@index([expenseId])
+  @@index([month, level, nodeId])
+  @@map("expense_allocation")
 }

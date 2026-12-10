@@ -498,6 +498,75 @@ test('S05: the owner makes two wallets, counts the opening, moves money, reverse
   await expect(page.getByRole('button', { name: 'وافق' })).toHaveCount(0);
 });
 
+test('S06: the owner types an expense once, sees where it lands, opens «كيف انقسم؟», cancels it, and links a store to a warehouse', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/money/expenses');
+  await expect(page.getByText('ما في مصاريف', { exact: true })).toBeVisible();
+  await checkLook(page, 'expenses-empty', 's06');
+
+  await page.getByRole('button', { name: 'مصروف جديد' }).click();
+  await page.waitForTimeout(500);
+  const ne = page.getByRole('dialog', { name: 'مصروف جديد' });
+  await ne.getByRole('combobox', { name: 'نوع المصروف' }).click();
+  await ne.getByRole('combobox', { name: 'نوع المصروف' }).fill('إشراف');
+  await ne.getByRole('option', { name: 'رواتب — إشراف' }).click();
+  await ne.getByLabel(/^المبلغ/).fill('100');
+  await ne.getByLabel('انحسب من محفظة').selectOption({ label: 'دولار تجريبي (USD)' });
+  // the type brought its own level and method; the owner picks «عام» and «بالتساوي», and the split is drawn before anything is saved: two countries, 50 each
+  await ne.getByRole('button', { name: 'عام', exact: true }).click();
+  await ne.getByLabel('كيف ينقسم').selectOption({ label: 'بالتساوي' });
+  await expect(ne.getByText('50.00').first()).toBeVisible();
+  await expect(ne.getByText(/انقسم بالتساوي/).first()).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/s06-expense-new.png' });
+  await ne.getByRole('button', { name: 'سجّل المصروف' }).click();
+  await expect(page.getByText('رواتب — إشراف').first()).toBeVisible();
+  await checkLook(page, 'expenses', 's06');
+
+  // «كيف انقسم؟» names every step
+  const row = page.getByRole('listitem').filter({ hasText: 'رواتب — إشراف' }).first();
+  await row.getByText('تفاصيل').click();
+  await row.getByRole('button', { name: 'كيف انقسم؟' }).click();
+  await page.waitForTimeout(500);
+  const why = page.getByRole('dialog', { name: 'كيف انقسم؟' });
+  await expect(why.getByText(/انقسم بالتساوي/).first()).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/s06-expense-why.png' });
+  await page.keyboard.press('Escape');
+
+  // the month's cost per place, one tap away
+  await page.getByText(/كلفة كل مكان/).click();
+  await expect(page.getByText(/كتبته هون/).first()).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/s06-expenses-costs.png' });
+
+  // a mistake is not deleted: it is cancelled with a reason, stays on the list marked, and leaves every sum
+  await row.getByRole('button', { name: 'ألغِ' }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('dialog', { name: 'ألغِ المصروف' }).getByLabel('السبب').fill('مكرر');
+  await page.getByRole('dialog', { name: 'ألغِ المصروف' }).getByRole('button', { name: 'ألغِ المصروف' }).click();
+  await expect(page.getByText('ملغي', { exact: true })).toBeVisible();
+  await expect(page.getByText('ما في مصاريف هالشهر بعد.')).toBeVisible();
+
+  // the store↔warehouse link (a warehouse first, from the warehouses screen)
+  await page.goto('/general/warehouses');
+  await page.getByRole('button', { name: 'مخزن جديد' }).click();
+  const wh = page.getByRole('dialog', { name: 'مخزن جديد' });
+  await wh.getByLabel('اسم المخزن', { exact: true }).fill('مخزن الربط');
+  await wh.getByRole('combobox', { name: 'البلد' }).click();
+  await wh.getByRole('option', { name: 'الأردن' }).click();
+  await wh.getByRole('button', { name: 'أضف', exact: true }).click();
+  await expect(page.getByText('مخزن الربط')).toBeVisible();
+  await page.goto('/general/links');
+  await expect(page.getByText('مو مربوط بأي مخزن').first()).toBeVisible();
+  await checkLook(page, 'store-links', 's06');
+  await page.getByRole('button', { name: 'عدّل' }).first().click();
+  await page.waitForTimeout(500);
+  const sl = page.getByRole('dialog');
+  await sl.getByLabel('أضف مخزن').selectOption({ label: 'مخزن الربط' });
+  if (shots) await page.screenshot({ path: 'docs/screens/s06-store-links-edit.png' });
+  await sl.getByRole('button', { name: 'احفظ' }).click();
+  await expect(page.getByText('1. مخزن الربط')).toBeVisible();
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();
