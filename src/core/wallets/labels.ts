@@ -25,6 +25,9 @@ export function docLabel(docType: string, net: 'IN' | 'OUT'): string {
     case 'WALLET_IN': return 'داخل آخر';
     case 'WALLET_OPENING': return 'رصيد افتتاحي';
     case 'WALLET_TRANSFER': return net === 'IN' ? 'تحويل داخل' : 'تحويل طالع';
+    case 'EXPENSE': return 'مصروف';
+    case 'PARTNER_DRAW': return 'سحب شريك';
+    case 'PARTNER_INJECTION': return 'إيداع شريك';
     case 'REVERSAL': return 'عكس';
     default: return 'حركة';
   }

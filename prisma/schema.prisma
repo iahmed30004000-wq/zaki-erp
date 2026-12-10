@@ -743,3 +743,40 @@ model ExpenseAllocation {
   @@index([month, level, nodeId])
   @@map("expense_allocation")
 }
+
+/// A partner and his share (02 §5.9). The active shares total exactly 100.00. Never deleted: a partner who leaves is stopped, so his draws keep their name.
+model Partner {
+  id           String   @id @default(uuid())
+  name         String   @unique
+  sharePercent Decimal  @db.Decimal(5, 2)
+  isActive     Boolean  @default(true)
+  sortOrder    Int
+  createdAt    DateTime @default(now())
+
+  @@map("partner")
+}
+
+/// A draw or an injection of one partner, from or into one wallet. Written once; undoing it is a reversing ledger entry and the row stays, marked.
+model PartnerMove {
+  id           String   @id @default(uuid())
+  partnerId    String
+  /// DRAW INJECTION
+  kind         String
+  walletId     String
+  /// In the wallet's currency, as typed.
+  amount       Decimal  @db.Decimal(18, 3)
+  currencyCode String
+  /// The day's rate and the base value, frozen when the entry was posted.
+  rate         Decimal  @db.Decimal(24, 12)
+  amountBase   Decimal  @db.Decimal(18, 6)
+  storeId      String?
+  countryId    String?
+  occurredOn   DateTime @db.Date
+  note         String?
+  entryId      String   @unique
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  @@index([partnerId, occurredOn])
+  @@map("partner_move")
+}

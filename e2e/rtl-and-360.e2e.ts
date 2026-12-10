@@ -567,6 +567,60 @@ test('S06: the owner types an expense once, sees where it lands, opens «كيف 
   await expect(page.getByText('1. مخزن الربط')).toBeVisible();
 });
 
+test('S07: the owner types the partners and their shares (100 exactly), records a draw, sees it on the card, and reverses it', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/money/partners');
+  await expect(page.getByText('ما في شركاء', { exact: true })).toBeVisible();
+  await checkLook(page, 'partners-empty', 's07');
+
+  // the shares: 50 / 30 / 19 is refused (the button waits and the total says so), 50 / 30 / 20 saves
+  await page.getByRole('button', { name: 'أضف الشركاء' }).click();
+  await page.waitForTimeout(500);
+  const sh = page.getByRole('dialog', { name: 'الشركاء ونسبهم' });
+  for (let i = 0; i < 3; i++) await sh.getByRole('button', { name: '+ شريك' }).click();
+  const names = ['شريك تجريبي أ', 'شريك تجريبي ب', 'شريك تجريبي ج'];
+  const shares = ['50', '30', '19'];
+  for (let i = 0; i < 3; i++) {
+    await sh.getByLabel(/^اسم الشريك/).nth(i).fill(names[i]!);
+    await sh.getByLabel('نسبته (٪)').nth(i).fill(shares[i]!);
+  }
+  await expect(sh.getByText(/المجموع: 99/)).toBeVisible();
+  await expect(sh.getByRole('button', { name: 'احفظ' })).toBeDisabled();
+  if (shots) await page.screenshot({ path: 'docs/screens/s07-shares-99.png' });
+  await sh.getByLabel('نسبته (٪)').nth(2).fill('20');
+  await expect(sh.getByText(/المجموع: 100/)).toBeVisible();
+  await sh.getByRole('button', { name: 'احفظ' }).click();
+  await expect(page.getByRole('listitem', { name: 'شريك تجريبي أ' })).toBeVisible();
+  await expect(page.getByText(/نصيب كل شريك بيظهر لما يتحسب الربح الحقيقي/)).toBeVisible();
+  await checkLook(page, 'partners', 's07');
+
+  // a draw: the wallet moves, the card shows it, and «بعد هالحركة» is drawn before it is saved
+  await page.getByRole('button', { name: 'سحب جديد' }).click();
+  await page.waitForTimeout(500);
+  const dr = page.getByRole('dialog', { name: 'سحب جديد' });
+  await dr.getByLabel('الشريك').selectOption({ label: 'شريك تجريبي أ' });
+  await dr.getByLabel('من محفظة').selectOption({ label: 'دولار تجريبي (USD)' });
+  await dr.getByLabel(/^المبلغ/).fill('100');
+  await expect(dr.getByText(/سحوباته بتصير/)).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/s07-draw-new.png' });
+  await dr.getByRole('button', { name: 'سجّل السحب' }).click();
+  const card = page.getByRole('listitem', { name: 'شريك تجريبي أ' });
+  await expect(card.getByText('100.00')).toBeVisible();
+  await expect(card.getByText('—').first()).toBeVisible();
+
+  // a mistake is not deleted: it is reversed with a reason, stays on the list marked, and the card goes back
+  await page.getByText(/السحوبات والإيداعات/).click();
+  const mv = page.getByRole('listitem').filter({ hasText: 'سحب' }).filter({ hasText: 'دولار تجريبي' }).first();
+  await mv.getByRole('button', { name: 'عكس' }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('dialog', { name: 'عكس الحركة' }).getByLabel('ليش؟').fill('مبلغ غلط');
+  await page.getByRole('dialog', { name: 'عكس الحركة' }).getByRole('button', { name: 'اعكسها' }).click();
+  await expect(page.getByText('معكوس', { exact: true })).toBeVisible();
+  await expect(page.getByRole('listitem', { name: 'شريك تجريبي أ' }).getByText('0.00').first()).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/s07-draw-reversed.png' });
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();

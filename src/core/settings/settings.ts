@@ -59,6 +59,10 @@ export const SETTING_DEFAULTS = {
   'expenses.allocationPlaces': 2,
   /** How many expenses the list draws before «أقدم». */
   'expenses.pageSize': 40,
+  /** Partners (02 §5.9). Entitlements and balances are shown, and the profit is cut between the shares, to this many places of the base currency. */
+  'partners.places': 2,
+  /** How many partner moves the list draws before «أقدم». */
+  'partners.pageSize': 40,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

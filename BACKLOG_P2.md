@@ -62,3 +62,12 @@ Each line: what · where it was seen · why it was not done now.
 - **«كلفة كل مكان» is for the current month only** in this step; a month picker and the per-product view come with the profit screens (S15–S17).
 - **The list reads «عام» as «كل البلدان»** and a voided expense stays on it marked «ملغي»; an expense is never edited, the fix is «ألغِ» and a new one.
 - **A wallet in a currency with no rate for the day** refuses the expense with the ledger's own sentence; the owner types the rate from «أسعار الصرف».
+
+## From S07 (partners and draws)
+- **The entitlement shows «—» until S16.** «نصيبه» is `share × the real profit since the launch`; the real profit is computed by the profit step. `statementOf(client, netProfit)` takes it as an argument and the page passes `null` for now, so nothing is invented, no one is shown «مكسور عليه», and the draws are counted from today. S16 passes the number and the same screen fills in.
+- **The statement counts draws from the ledger, not from `partner_move`.** It sums each partner's `EQUITY_PARTNER` lines, so a draw in kind written by the stock steps (S12, «سحب شريك» out of stock) lands in his statement by the same door with no change here. Money draws and injections are in the statement in the base currency at the rate frozen when each was posted.
+- **The share rules are the owner's of 13/11, ported with their sentences** (names ≥ 2 characters, not twice, shares in (0, 100] with two decimals, active shares exactly 100.00); the arithmetic is rewritten in Decimal.
+- **Partners are never deleted, only stopped.** A stopped partner keeps his name on his draws and is listed only while his draws stand; he is out of the split (shares are today's shares for all history). A new draw for him is refused.
+- **Part-moves of a draw** (the OMS had a «من متجر» split of one draw over several stores) are not built: one draw is one store and one country. Say if the owner splits one draw over stores.
+- **`PartnerMove.reversalOfId` of the plan is not a column:** a reversal is the ledger's own reversing entry, and «معكوس» is read from it, like an expense's.
+- **The wallet's page calls the new documents by name** («سحب شريك», «إيداع شريك», «مصروف») and offers no «عكس» for them there: they are reversed from their own screens.
