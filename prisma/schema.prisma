@@ -1216,3 +1216,85 @@ model Receivable {
   @@index([status, kind])
   @@map("receivable")
 }
+
+/// A count sheet «ورقة جرد» for one warehouse (02 §4.8). REGULAR counts blind and corrects the books; OPENING creates the first batches with a cost.
+/// A second person approves: never one who wrote a line or submitted it. The expected figure is frozen when it is submitted.
+model CountSheet {
+  id            String      @id @default(uuid())
+  number        String      @unique
+  warehouseId   String
+  /// REGULAR OPENING
+  mode          String      @default("REGULAR")
+  /// OPEN SUBMITTED APPROVED VOIDED
+  status        String      @default("OPEN")
+  openedById    String
+  openedAt      DateTime    @default(now())
+  /// Everyone who typed a figure on it: none of them may approve.
+  writerIds     String[]
+  submittedById String?
+  submittedAt   DateTime?
+  decidedById   String?
+  decidedAt     DateTime?
+  decisionNote  String?
+  /// OPENING: the day the opening batches take as their age.
+  ageDay        String?
+  lines         CountLine[]
+
+  @@index([warehouseId, status])
+  @@map("count_sheet")
+}
+
+model CountLine {
+  id            String     @id @default(uuid())
+  sheetId       String
+  itemId        String
+  itemVariantId String?
+  counted       Decimal?   @db.Decimal(18, 3)
+  /// What the books held when it was submitted. Frozen; never shown to the one who counts.
+  expected      Decimal?   @db.Decimal(18, 3)
+  /// OPENING: the cost of one unit, typed by the approver.
+  unitCost      Decimal?   @db.Decimal(18, 6)
+  costNote      String?
+  /// What approval applied (counted − expected, or the opening quantity) and its value.
+  applied       Decimal?   @db.Decimal(18, 3)
+  valueBase     Decimal?   @db.Decimal(18, 6)
+  damageOrderId String?
+  batchId       String?
+  writtenById   String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  sheet         CountSheet @relation(fields: [sheetId], references: [id])
+
+  @@index([sheetId])
+  @@map("count_line")
+}
+
+/// One run of the comparison with the order system's counter (S13); the tables exist now so the count sheet can close a difference.
+model ReconRun {
+  id      String      @id @default(uuid())
+  at      DateTime    @default(now())
+  /// CLEAN DIFFS FAILED
+  status  String
+  checked Int
+  diffs   Int
+  rows    ReconDiff[]
+
+  @@map("recon_run")
+}
+
+model ReconDiff {
+  id            String    @id @default(uuid())
+  runId         String
+  warehouseId   String
+  itemId        String
+  itemVariantId String?
+  field         String
+  erpValue      Decimal   @db.Decimal(18, 3)
+  omsValue      Decimal   @db.Decimal(18, 3)
+  closedAt      DateTime?
+  closedNote    String?
+  run           ReconRun  @relation(fields: [runId], references: [id])
+
+  @@index([runId])
+  @@map("recon_diff")
+}

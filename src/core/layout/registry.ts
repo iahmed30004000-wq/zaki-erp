@@ -30,6 +30,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'receive', href: '/stock/receive', label: 'استلام دفعة', short: 'استلام', icon: 'download', permission: 'batches.receive', group: 'stock' },
   { id: 'assembly', href: '/stock/assembly', label: 'أوامر التجميع', short: 'التجميع', icon: 'refresh', permission: 'assembly.open', group: 'stock' },
   { id: 'stock-transfers', href: '/stock/transfers', label: 'النقل بين المخازن', short: 'النقل', icon: 'refresh', permission: 'transfers.send', group: 'stock' },
+  { id: 'counts', href: '/stock/counts', label: 'الجرد', icon: 'check', permission: 'counts.count', alsoFor: ['counts.approve'], group: 'stock' },
   { id: 'damage', href: '/stock/damage', label: 'الإتلاف', icon: 'close', permission: 'damage.request', alsoFor: ['damage.approve'], group: 'stock' },
   { id: 'moves', href: '/stock/moves', label: 'حركات المخزون', short: 'الحركات', icon: 'history', permission: 'items.view', group: 'stock' },
   { id: 'items', href: '/stock/items', label: 'الأصناف', icon: 'database', permission: 'items.view', group: 'stock' },

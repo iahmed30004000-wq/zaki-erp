@@ -23,6 +23,7 @@ export const MOVE_LABELS: Record<string, string> = {
   DAMAGE: 'إتلاف',
   REWORK_OUT: 'لإعادة التجميع',
   COUNT: 'جرد',
+  OPENING: 'جرد افتتاحي',
   SHIP: 'شحن',
   RETURN: 'مرتجع',
 };

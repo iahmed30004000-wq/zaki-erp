@@ -359,3 +359,11 @@ section.card[aria-label='المجموع'] .bigfig { font-size: 34px; }
 .kv > div:last-child { border-bottom: 0; }
 .kv dt { color: var(--sys-muted, var(--sys-foreground)); flex: none; }
 .kv dd { margin: 0; text-align: end; color: var(--sys-heading); min-width: 0; overflow-wrap: anywhere; }
+
+/* ── counts (S12): the number pad of a blind count ── */
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pad-key { min-height: 60px; border-radius: 16px; border: 1px solid var(--sys-border); background: var(--sys-surface); color: var(--sys-heading); font-size: 24px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
+.pad-key:active { background: var(--sys-primary-soft); }
+@media (prefers-reduced-motion: no-preference) { .pad-key { transition: transform .12s var(--zk-ease-standard), background .12s; } .pad-key:active { transform: scale(.96); } }
+.diff-short { color: var(--sys-destructive); }
+.diff-over { color: var(--sys-success); }
