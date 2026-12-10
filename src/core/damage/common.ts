@@ -13,7 +13,7 @@ export { DEBTOR_LABEL, EFFECT_TEXT, OUTCOMES, OUTCOME_LABEL, STATUS_LABEL, TARGE
 export const isOutcome = (v: string): boolean => OUTCOMES.includes(v);
 
 /** The next number of a document: the setting's prefix and six digits. */
-export async function nextNumber(tx: Prisma.TransactionClient, seq: 'damage_number_seq' | 'receivable_number_seq' | 'assembly_number_seq', prefix: string): Promise<string> {
+export async function nextNumber(tx: Prisma.TransactionClient, seq: 'damage_number_seq' | 'receivable_number_seq' | 'assembly_number_seq' | 'count_number_seq', prefix: string): Promise<string> {
   const rows = await tx.$queryRawUnsafe<{ n: bigint }[]>(`SELECT nextval('${seq}') AS n`);
   return `${prefix}${String(rows[0]!.n).padStart(6, '0')}`;
 }

@@ -115,3 +115,10 @@ Each line: what · where it was seen · why it was not done now.
 - Shortfalls of transfers received before S11 (S10 merged without the opening of a damage order) were not back-filled.
 - Receivables are only opened from damage («معوَّض»); a manual claim (a courier owing for something else) is for a later step.
 - (found in CI during S11) Outbox order was `(createdAt, id)`: two messages of one key written in the same millisecond could swap. `enqueue` now stamps a message after the newest of its key; a database sequence column would be the sturdier fix.
+
+## From S12 (counts «جرد»)
+- A count does not freeze the warehouse: the books' figure is read at submit, and approval applies counted − expected. A shortage larger than the units still free at approval (they moved or are held by a waiting damage) is refused with a sentence to open a new sheet; a surplus is always entered.
+- «Last unit cost» of a surplus is read from the newest priced batch (its remaining value ÷ units, or what its moves added ÷ units made); downward price corrections of a fully used batch are not subtracted.
+- The opening mode proposes no cost: the approver types it. The reference list of 05 §4 (the owner's known costs, the OMS batch costs) is not loaded yet; it belongs with the migration step (S34+).
+- The count door for the order system («CORRECT» to the OMS counter for sellable items) and the reconciliation that fills `ReconRun`/`ReconDiff` come with S13; the tables exist now.
+- A sheet cannot have a line removed, only counted as zero; an item added by mistake stays as a line.

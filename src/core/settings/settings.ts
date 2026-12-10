@@ -81,6 +81,9 @@ export const SETTING_DEFAULTS = {
   'damage.minNoteChars': 6,
   'damage.transitReason': 'ضياع بالنقل',
   'receivables.numberPrefix': 'R-',
+  'counts.numberPrefix': 'C-',
+  'counts.pageSize': 40,
+  'counts.damageReason': 'فرق جرد',
   'assembly.pageSize': 40,
 } as const;
 

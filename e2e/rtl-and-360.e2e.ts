@@ -959,6 +959,104 @@ test('S11: the keeper reports 3 damaged units, the owner (a second hand) decides
   await checkLook(page, 'old', 's11');
 });
 
+test('S12: the keeper counts blind (opening count, then a regular one on a number pad); the owner types the costs, approves, and sees only the difference of the second', async ({ page, browser }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/general/warehouses');
+  await page.getByRole('button', { name: 'مخزن جديد' }).click();
+  const wh = page.getByRole('dialog', { name: 'مخزن جديد' });
+  await wh.getByLabel('اسم المخزن', { exact: true }).fill('مخزن الجرد');
+  await wh.getByRole('combobox', { name: 'البلد' }).click();
+  await wh.getByRole('option', { name: 'الأردن' }).click();
+  await wh.getByRole('button', { name: 'أضف', exact: true }).click();
+  await expect(page.getByText('مخزن الجرد')).toBeVisible();
+
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+  const k = await ctx.newPage();
+  await login(k, KEEPER);
+  await expect(k.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  const pad = async (digits: string) => {
+    for (const d of digits) await k.getByRole('button', { name: d, exact: true }).click();
+  };
+
+  // an opening sheet: she adds what is on the shelf and counts it
+  await k.goto('/stock/counts');
+  await expect(k.getByText('ما في ورقات مفتوحة')).toBeVisible();
+  await checkLook(k, 'empty', 's12');
+  await k.getByRole('button', { name: 'ورقة جرد جديدة' }).click();
+  await k.waitForTimeout(400);
+  const ns = k.getByRole('dialog', { name: 'ورقة جرد جديدة' });
+  await ns.getByLabel('أي مخزن؟').selectOption({ label: 'مخزن الجرد' });
+  await ns.getByRole('button', { name: 'جرد افتتاحي' }).click();
+  if (shots) await k.screenshot({ path: 'docs/screens/s12-new.png' });
+  await ns.getByRole('button', { name: 'ابدأ الجرد' }).click();
+  await expect(k.getByRole('heading', { name: 'مخزن الجرد' })).toBeVisible();
+  await expect(k.getByText('الورقة فاضية')).toBeVisible();
+  await k.getByText('صنف لقيته وما كان بالورقة').click();
+  await k.getByLabel('اختار الصنف').selectOption({ label: 'علبة تجريبية' });
+  await expect(k.getByRole('region', { name: 'البند' })).toBeVisible();
+  await pad('10');
+  await checkLook(k, 'pad', 's12');
+  await k.getByRole('button', { name: 'راجع' }).click();
+  await k.getByText('صنف لقيته وما كان بالورقة').click();
+  await k.getByLabel('اختار الصنف').selectOption({ label: 'منتج تجريبي ٢' });
+  await expect(k.getByRole('region', { name: 'البند' })).toBeVisible();
+  await pad('5');
+  await k.getByRole('button', { name: 'راجع' }).click();
+  await expect(k.getByRole('button', { name: 'قدّم الجرد' })).toBeEnabled();
+  await checkLook(k, 'review', 's12');
+  await k.getByRole('button', { name: 'قدّم الجرد' }).click();
+  await expect(k.getByText('بانتظار شخص ثاني')).toBeVisible();
+
+  // the owner prices and approves
+  await page.goto('/stock/counts?status=SUBMITTED');
+  await expect(page.getByRole('listitem', { name: /^جرد/ })).toHaveCount(1);
+  await checkLook(page, 'submitted', 's12');
+  await page.getByRole('listitem', { name: /^جرد/ }).click();
+  await expect(page.getByRole('button', { name: 'وافق وطبّق' })).toBeVisible();
+  const costs = page.getByLabel('سعر القطعة');
+  await expect(costs).toHaveCount(2);
+  await costs.nth(0).fill('0.5');
+  await costs.nth(1).fill('2');
+  await checkLook(page, 'opening-review', 's12');
+  await page.getByRole('button', { name: 'وافق وطبّق' }).click();
+  await expect(page.getByText('معتمدة', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('15', { exact: false }).first()).toBeVisible(); // 10 × 0.5 + 5 × 2
+  await checkLook(page, 'approved', 's12');
+
+  // a regular sheet: she counts 9 where the books say 10 and never sees 10
+  await k.goto('/stock/counts');
+  await k.getByRole('button', { name: 'ورقة جرد جديدة' }).click();
+  await k.waitForTimeout(400);
+  const ns2 = k.getByRole('dialog', { name: 'ورقة جرد جديدة' });
+  await ns2.getByLabel('أي مخزن؟').selectOption({ label: 'مخزن الجرد' });
+  await ns2.getByRole('button', { name: 'ابدأ الجرد' }).click();
+  await expect(k.getByRole('heading', { name: 'مخزن الجرد' })).toBeVisible();
+  await expect(k.getByRole('region', { name: 'البند' })).toBeVisible();
+  await expect(k.getByText('10', { exact: true })).toHaveCount(0);
+  await pad('9');
+  await k.getByRole('button', { name: 'التالي' }).click();
+  await pad('5');
+  await k.getByRole('button', { name: 'راجع' }).click();
+  await k.getByRole('button', { name: 'قدّم الجرد' }).click();
+  await expect(k.getByText('بانتظار شخص ثاني')).toBeVisible();
+  await ctx.close();
+
+  // the owner sees the one line that differs, with what it is worth
+  await page.goto('/stock/counts?status=SUBMITTED');
+  await page.getByRole('listitem', { name: /^جرد/ }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'علبة تجريبية' })).toHaveCount(1);
+  await expect(page.getByRole('listitem').filter({ hasText: 'منتج تجريبي ٢' })).toHaveCount(0);
+  await expect(page.getByText('بالدفاتر', { exact: false })).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/s12-diff.png' });
+  await page.getByRole('button', { name: 'وافق وطبّق' }).click();
+  await expect(page.getByText('معتمدة', { exact: true }).first()).toBeVisible();
+
+  // the shortage became a damage order, decided by the owner and asked in the keeper's name
+  await page.goto('/stock/damage?tab=old');
+  await expect(page.getByRole('listitem', { name: /^إتلاف/ }).filter({ hasText: 'فرق جرد' })).toHaveCount(1);
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();

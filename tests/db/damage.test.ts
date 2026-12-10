@@ -55,7 +55,7 @@ describe.runIf(hasDb)('damage: request holds, a second hand decides, every outco
   afterAll(async () => h?.drop());
 
   it('the seeded reasons exist as data, each with its usual outcome', async () => {
-    expect(Object.keys(reasons).sort()).toEqual(['أخرى', 'عيّنات وهدايا', 'مرتجع تالف', 'مرتجع للمورّد', 'ضياع بالنقل', 'منتهي', 'هدر تصنيع', 'بيع برّا النظام', 'سحب شريك', 'تالف'].sort());
+    expect(Object.keys(reasons).sort()).toEqual(['أخرى', 'عيّنات وهدايا', 'مرتجع تالف', 'مرتجع للمورّد', 'ضياع بالنقل', 'منتهي', 'هدر تصنيع', 'بيع برّا النظام', 'سحب شريك', 'تالف', 'فرق جرد'].sort());
     const s = await c().damageReason.findFirstOrThrow({ where: { name: 'عيّنات وهدايا' } });
     expect(s.defaultOutcome).toBe('EXPENSE');
     expect(s.expenseTypeId).not.toBeNull();
