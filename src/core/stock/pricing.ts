@@ -20,6 +20,7 @@ import { assertRealDay } from '../wallets/dates';
 import { type CostLineInput, postCostLine, stockAccount } from './cost-lines';
 import { StockError } from './errors';
 import { takeValue } from './fifo';
+import { repriceAssemblyPulls } from '../assembly/reprice';
 import { momentOf } from './receive';
 import { writeMove } from './moves';
 
@@ -27,7 +28,7 @@ type Client = PrismaClient | Prisma.TransactionClient;
 const clean = (t: string | undefined | null) => (t ?? '').trim().replace(/\s+/g, ' ');
 
 /** Moves `share` (signed, base currency, three places) of a batch's price from the stock account to the price-difference expense. */
-async function bookDifference(tx: Prisma.TransactionClient, a: { batch: { id: string; itemId: string; warehouseId: string; number: string }; itemKind: string; share: Dec; day: string; key: string; userId: string | null }) {
+export async function bookDifference(tx: Prisma.TransactionClient, a: { batch: { id: string; itemId: string; warehouseId: string; number: string }; itemKind: string; share: Dec; day: string; key: string; userId: string | null }) {
   if (a.share.isZero()) return;
   const name = await getSetting(tx, 'stock.priceDifferenceType');
   const type = await tx.expenseType.findFirst({ where: { name, isActive: true } });
@@ -64,7 +65,9 @@ export function priceBatch(client: Client, input: { batchId: string; lines: Cost
     }
     // what is left carries its share; the share of units that already left is booked as a price difference, never pushed into a finished cost
     const used = round3(total.minus(takeValue(total, batch.qtyIn, batch.qtyOnHand)));
-    await bookDifference(tx, { batch, itemKind: item.kind, share: used, day, key: `batch-price-diff:${batch.id}:1`, userId });
+    // units an assembly order took while the lot had no price carry their share into that order; only the rest is a price difference
+    const toOrders = await repriceAssemblyPulls(tx, { batch, total, day, userId, book: bookDifference });
+    await bookDifference(tx, { batch, itemKind: item.kind, share: used.minus(toOrders), day, key: `batch-price-diff:${batch.id}:1`, userId });
     const left = total.minus(used);
     await tx.batch.update({ where: { id: batch.id }, data: { valueBase: fixed(left, 6), costPending: false } });
     await tx.batchPriceCorrection.create({ data: { batchId: batch.id, seq: 1, totalBase: fixed(total, 6), deltaBase: '0', reason: 'السعر الأول', createdById: userId } });

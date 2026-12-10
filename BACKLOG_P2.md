@@ -76,10 +76,23 @@ Each line: what · where it was seen · why it was not done now.
 - **Only `PURCHASE` batches are received here.** The `OPENING` kind (counting the stock the owner already holds on the first day) belongs to the migration step, and the `ASSEMBLY` kind is made by S09–S10 when an order finishes; the table already holds `kind`, `sourceBatchId`, `assemblyOrderId` for them.
 - **A new item cannot be created inside the receive page.** The owner picks an existing item; «صنف جديد» is on the items screen. An inline «+ جديد» for items needs the item sheet to travel into a second sheet.
 - **A price written late reaches only what is left.** The first price and every correction give the units still in the batch their share; the share of units that already left is booked as `EXPENSE ← STOCK` under the expense type named by the setting `stock.priceDifferenceType` (a finished order keeps the cost it was frozen with). Open assembly orders are re-priced by S09, which reads the batch's value at the moment it pulls.
-- **FIFO order is `(fifoAt, receivedAt, id)`.** `fifoAt` equals the receipt day for a purchase; S10 sets it on an assembly batch to the oldest input's, so finished goods inherit the age of what they were made from.
+- **FIFO order is `(fifoAt, receivedAt, id)`.** `fifoAt` equals the receipt moment for a purchase; an assembly output batch is new goods and takes the moment of «جاهز» (S09). A transfer or a return keeps the original `fifoAt` (S10).
 - **`issueFifo` posts no ledger entry.** It lowers the batch (count, variant count, value) and writes the negative moves; the document that calls it (assembly pull, damage, shipping) posts its own entry from the pieces it gets back, so that each taker chooses its accounts.
 - **The photo of a receipt lives in the database** (`proof_file`, `bytea`, capped by `stock.proofMaxKb`, default 4096 KB, served only to `items.view`). It is fine for the first months; a bucket and a thumbnail are P2 if the table grows. Body limit of server actions is 8 MB in `next.config.ts`.
 - **`CounterMirror` is created and unused** until S13 (the order system's counters).
 - **Commission and currency per line.** A cost line's currency is its wallet's; to pay one freight bill from two wallets, add two lines. A commission rides on the line and is part of the item's cost, flagged in the ledger.
 - **The «متاح» chip on the item is the same as «الكل» for now:** nothing is reserved until S09 (assembly orders reserve).
 - **The moves list is read-only and paged by sequence number** (`stock.pageSize`, default 40); an export is P2.
+
+## From S09 (assembly orders)
+- **The output batch is created at «جاهز», not at the first pull.** The order carries the WIP until then; `Batch.status IN_ASSEMBLY` is therefore never used for assembly output (the column value stays for a later need). A batch's receipt fields are write-once by trigger, so a zero-count batch could not be completed later.
+- **Stock value moves post at six places.** `post()` gained an optional `baseAmount` on a base-currency line (the three-place `amount` must be within 0.001 of it): a unit's share of a batch is not a whole number of thousandths, and rounding each pull would leave dust in `STOCK_MATERIALS`. Cost lines from a wallet are untouched.
+- **A lot priced after it was pulled** (`reprice.ts`): the share of the units the order took goes to the WIP (open order) or to the finished batch (done order: what is still there carries it, the part already gone is booked as a price difference); `costPending` of the output clears when no lot of the order is unpriced. A price **correction** (not the first price) never reaches a finished order, by the plan's rule.
+- **Materials with colours and sizes cannot be pulled** (refused with a sentence): the recipe and the picker treat a component as one count. Say if the owner assembles from coloured components.
+- **A cost added to an order cannot be taken back** (no reversal screen); an order with a cost cannot be cancelled. A mistaken cost is a P2: a reversing `assembly_cost` row and entry.
+- **Cancelling** is only for an order that holds nothing (every pull returned, no cost): «ألغِ الأمر الفاضي».
+- **REWORK orders** (component damage, S11) reuse the same tables with `kind = REWORK`; the screen for them comes with S11.
+- **The waste note** (`wasteNote`) is stored but has no field on «جاهز» yet; waste the owner wants to see is an إتلاف on the WIP (S11).
+- **The new-order screen remembers no «last warehouse»;** it starts on the first active one and the chip changes it. The same for «the person's last choice».
+- **«اربطه بـ{المنتج}»** needs `items.manage`; a person without it sees the component but no link button.
+- **The OMS counter** (ISSUE for a sellable component before pulling, RECEIPT for the output) is S13's; until then the ERP is the only writer.
