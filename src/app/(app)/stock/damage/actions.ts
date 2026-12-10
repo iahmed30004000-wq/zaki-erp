@@ -1,0 +1,75 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { requireAnyPermission, requirePermission } from '@/core/auth/guard';
+import { approveDamage } from '@/core/damage/approve';
+import { rejectDamage } from '@/core/damage/reject';
+import { type DamageRequest, requestDamage } from '@/core/damage/request';
+import { type BatchChoice, type StockChoice, damageChoices } from '@/core/damage/view';
+import { db } from '@/core/db';
+import { LedgerError } from '@/core/ledger/errors';
+import { StockError } from '@/core/stock/errors';
+import { WalletError } from '@/core/wallets/errors';
+
+export interface DamageState {
+  error?: string;
+  ok?: boolean;
+}
+
+const text = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
+const sentence = (e: unknown): string | null => (e instanceof StockError || e instanceof WalletError || e instanceof LedgerError ? e.message : null);
+const refresh = ['/stock/damage', '/stock/items', '/stock/moves', '/money/receivables'];
+
+/** What a warehouse holds that can be reported (units already waiting for a decision are not offered). */
+export async function choicesAction(warehouseId: string): Promise<{ stock: StockChoice[]; batches: BatchChoice[] }> {
+  await requirePermission('damage.request');
+  return damageChoices(db, warehouseId);
+}
+
+export async function requestAction(_prev: DamageState, fd: FormData): Promise<DamageState> {
+  const me = await requirePermission('damage.request');
+  const kind = text(fd, 'targetKind') as DamageRequest['targetKind'];
+  try {
+    await requestDamage(db, {
+      targetKind: kind, warehouseId: text(fd, 'warehouseId'), itemId: text(fd, 'itemId'), itemVariantId: text(fd, 'variantId') || null, batchId: text(fd, 'batchId') || null,
+      componentItemId: text(fd, 'componentItemId') || null, qty: text(fd, 'qty'), reasonId: text(fd, 'reasonId'), note: text(fd, 'note'),
+    }, me.id);
+  } catch (e) {
+    const s = sentence(e);
+    if (s) return { error: s };
+    throw e;
+  }
+  for (const p of refresh) revalidatePath(p);
+  redirect('/stock/damage');
+}
+
+export async function approveAction(id: string, _prev: DamageState, fd: FormData): Promise<DamageState> {
+  const me = await requirePermission('damage.approve');
+  try {
+    await approveDamage(db, {
+      orderId: id, outcome: text(fd, 'outcome'), debtorKind: text(fd, 'debtorKind') || undefined, debtorRef: text(fd, 'debtorRef'), partnerId: text(fd, 'partnerId') || undefined,
+      walletId: text(fd, 'walletId') || undefined, soldAmount: text(fd, 'soldAmount'), expenseTypeId: text(fd, 'expenseTypeId') || undefined, note: text(fd, 'note'),
+    }, me.id);
+  } catch (e) {
+    const s = sentence(e);
+    if (s) return { error: s };
+    throw e;
+  }
+  for (const p of refresh) revalidatePath(p);
+  return { ok: true };
+}
+
+/** «ارفض» by the one who decides, or «اسحب طلبي» by the one who asked. */
+export async function rejectAction(id: string, _prev: DamageState, fd: FormData): Promise<DamageState> {
+  const me = await requireAnyPermission(['damage.approve', 'damage.request']);
+  try {
+    await rejectDamage(db, { orderId: id, note: text(fd, 'note'), canDecide: me.permissions.has('damage.approve') }, me.id);
+  } catch (e) {
+    const s = sentence(e);
+    if (s) return { error: s };
+    throw e;
+  }
+  for (const p of refresh) revalidatePath(p);
+  return { ok: true };
+}

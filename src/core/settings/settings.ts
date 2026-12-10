@@ -76,6 +76,11 @@ export const SETTING_DEFAULTS = {
   'assembly.numberPrefix': 'A-',
   'transfers.numberPrefix': 'N-',
   'transfers.pageSize': 40,
+  'damage.numberPrefix': 'D-',
+  'damage.pageSize': 40,
+  'damage.minNoteChars': 6,
+  'damage.transitReason': 'ضياع بالنقل',
+  'receivables.numberPrefix': 'R-',
   'assembly.pageSize': 40,
 } as const;
 

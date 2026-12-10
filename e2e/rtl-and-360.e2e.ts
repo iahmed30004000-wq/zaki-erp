@@ -38,7 +38,10 @@ async function checkLook(page: Page, name: string, step = 's00') {
     [...document.querySelectorAll<HTMLElement>('input:not([type=hidden]):not([type=checkbox]), select, textarea')].filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16).length,
   );
   expect(input16, `${name}: inputs under 16 px`).toBe(0);
-  if (shots) await page.screenshot({ path: `docs/screens/${step}-${name}.png`, fullPage: false });
+  if (shots) {
+    await page.waitForTimeout(450); // let the soft rise-in finish before the picture
+    await page.screenshot({ path: `docs/screens/${step}-${name}.png`, fullPage: false });
+  }
 }
 
 async function login(page: Page, who: { email: string; password: string }) {
@@ -864,6 +867,96 @@ test('S10: the owner sends units to another warehouse with a cost, the receiver 
   await page.goto('/stock/moves');
   await expect(page.getByRole('listitem').filter({ hasText: 'نقل داخل' }).first()).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'نقل طالع' }).first()).toBeVisible();
+});
+
+test('S11: the keeper reports 3 damaged units, the owner (a second hand) decides «معوَّض», the claim is settled into a wallet; the two missing from S10 wait for another person', async ({ page, browser }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+
+  // the reasons are an editable list
+  await page.goto('/general/damage-reasons');
+  await expect(page.getByText('عيّنات وهدايا').first()).toBeVisible();
+  await checkLook(page, 'reasons', 's11');
+
+  await page.goto('/money/receivables');
+  await expect(page.getByText('ما في تعويضات مستحقة')).toBeVisible();
+  await checkLook(page, 'receivables-empty', 's11');
+
+  // the keeper reports: four big choices, then what, how many, why
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+  const k = await ctx.newPage();
+  await login(k, KEEPER);
+  await expect(k.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await k.goto('/stock/damage');
+  // the two missing units of the transfer already wait here, opened when the count was typed
+  await expect(k.getByRole('listitem', { name: /^إتلاف/ })).toHaveCount(1);
+  await checkLook(k, 'first', 's11');
+  await k.getByRole('link', { name: 'بلّغ عن إتلاف' }).click();
+  await expect(k.getByRole('heading', { name: 'بلّغ عن إتلاف' })).toBeVisible();
+  await expect(k.getByRole('button', { name: 'ابعت للاعتماد' })).toBeDisabled();
+  await checkLook(k, 'new-empty', 's11');
+  await k.getByRole('button', { name: /قطع من المخزون/ }).click();
+  await k.getByLabel('من أي مخزن؟').selectOption({ label: 'مخزن الربط' });
+  await k.getByRole('radio', { name: /علبة تجريبية/ }).click();
+  await k.getByLabel(/كم قطعة/).fill('3');
+  await k.getByLabel('ليش؟').selectOption({ label: 'تالف' });
+  await checkLook(k, 'new-filled', 's11');
+  await k.getByRole('button', { name: 'ابعت للاعتماد' }).click();
+  await expect(k.getByRole('heading', { name: 'الإتلاف', exact: true })).toBeVisible();
+  await expect(k.getByRole('listitem', { name: /^إتلاف/ })).toHaveCount(2);
+  await checkLook(k, 'pending-keeper', 's11');
+
+  // she cannot approve her own: the sheet says so and offers to withdraw
+  await k.getByRole('listitem', { name: /^إتلاف/ }).filter({ hasText: 'تالف' }).click();
+  const mine = k.getByRole('dialog', { name: /^إتلاف/ });
+  await expect(mine.getByText('ما بتقدر توافق على طلبك')).toBeVisible();
+  await expect(mine.getByRole('button', { name: 'وافق' })).toHaveCount(0);
+  await expect(mine.getByRole('button', { name: 'اسحب طلبي' })).toBeVisible();
+  await ctx.close();
+
+  // the owner decides: two waiting (hers and the shortfall of the transfer the owner counted)
+  await page.goto('/stock/damage');
+  await expect(page.getByRole('listitem', { name: /^إتلاف/ })).toHaveCount(2);
+  await checkLook(page, 'pending-owner', 's11');
+  await page.getByRole('listitem', { name: /^إتلاف/ }).filter({ hasText: 'تالف' }).click();
+  await page.waitForTimeout(500);
+  const d = page.getByRole('dialog', { name: /^إتلاف/ });
+  await expect(d.getByText('قيمتها بسعر التكلفة')).toBeVisible();
+  await expect(d.getByText('0.33', { exact: false }).first()).toBeVisible(); // 3 at 0.11
+  await d.getByLabel('شو صار فيها؟').selectOption({ label: 'معوَّض' });
+  await expect(d.getByText('رأس المال ما بيتغير')).toBeVisible();
+  await d.getByLabel('اسمه').fill('شركة شحن تجريبية');
+  if (shots) await page.screenshot({ path: 'docs/screens/s11-decide.png' });
+  await d.getByRole('button', { name: 'وافق' }).click();
+  await expect(page.getByRole('listitem', { name: /^إتلاف/ })).toHaveCount(1);
+
+  // the one the owner raised herself (the missing 2) waits for another person
+  await page.getByRole('listitem', { name: /^إتلاف/ }).click();
+  const own = page.getByRole('dialog', { name: /^إتلاف/ });
+  await expect(own.getByText('ناقص بالنقل')).toBeVisible();
+  await expect(own.getByRole('button', { name: 'وافق' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // the claim: «استلمت التعويض» puts the money in a wallet and closes it
+  await page.goto('/money/receivables');
+  await expect(page.getByText('شركة شحن تجريبية')).toBeVisible();
+  await checkLook(page, 'receivables', 's11');
+  await page.getByRole('button', { name: 'استلمت التعويض' }).click();
+  await page.waitForTimeout(500);
+  const sh = page.getByRole('dialog', { name: 'استلمت التعويض' });
+  await sh.getByLabel('وين نزل المبلغ؟').selectOption({ label: 'دولار تجريبي (USD)' });
+  await sh.getByLabel(/كم وصل/).fill('0.33');
+  if (shots) await page.screenshot({ path: 'docs/screens/s11-settle.png' });
+  await sh.getByRole('button', { name: 'سجّل الاستلام' }).click();
+  await expect(page.getByText('ما في تعويضات مستحقة')).toBeVisible();
+  await page.getByRole('link', { name: 'انسدّت' }).click();
+  await expect(page.getByText('شركة شحن تجريبية')).toBeVisible();
+  await checkLook(page, 'receivables-done', 's11');
+
+  // the decided ones are kept under «القديمة»
+  await page.goto('/stock/damage?tab=old');
+  await expect(page.getByRole('listitem', { name: /^إتلاف/ })).toHaveCount(1);
+  await checkLook(page, 'old', 's11');
 });
 
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {

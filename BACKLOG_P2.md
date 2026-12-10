@@ -106,3 +106,12 @@ Each line: what · where it was seen · why it was not done now.
 - **Costs after the receiving** belong to the arrival batch («أضف كلفة» of the batch), not to the transfer.
 - **No keeper scope yet:** `transfers.send` / `transfers.receive` are not narrowed to the warehouses a person keeps (user scopes exist since S00; narrowing arrives with the keeper screens).
 - **The old S03 test clock** (`tests/db/links.test.ts`) was a fixed 10/12 08:00 and went stale once the real clock passed it; it now starts at the real minute.
+
+## From S11 (damage «إتلاف», receivables)
+- Damage on a component that sits inside an OPEN assembly's WIP, and on units already shipped to the courier (`SHIPPED_LOT`), are not offered yet; the first needs the pull-return flow of S09, the second the shipping flow of S13.
+- The previews that list free units (`componentsFor`, `transferable`, `previewTransfer`) do not subtract units a waiting damage request holds; only the real take (`issueFifo`, the damage approval) refuses them, with the usual «المتوفر … بس» sentence. A preview can therefore promise units a second person is about to write off.
+- The `EXPENSE` outcome posts one `EXPENSE` line with the expense type; it does not go through the S06 allocation (level/split) yet, so it lands on the group level only.
+- A reworked batch's component breakdown (`BatchComponent`) covers only what is pulled into the rework order: the product itself (the old units) and the new pulls, not the original recipe parts.
+- Shortfalls of transfers received before S11 (S10 merged without the opening of a damage order) were not back-filled.
+- Receivables are only opened from damage («معوَّض»); a manual claim (a courier owing for something else) is for a later step.
+- (found in CI during S11) Outbox order was `(createdAt, id)`: two messages of one key written in the same millisecond could swap. `enqueue` now stamps a message after the newest of its key; a database sequence column would be the sturdier fix.

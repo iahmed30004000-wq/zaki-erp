@@ -3,7 +3,7 @@
  * so one screen, one set of actions and one API serve all of them, and a later step adds a field in one place.
  * Values travel as strings (forms and JSON alike); the service turns them into typed rows.
  */
-export const LIST_KEYS = ['countries', 'warehouses', 'units', 'categories', 'suppliers', 'cost-types', 'expense-types'] as const;
+export const LIST_KEYS = ['countries', 'warehouses', 'units', 'categories', 'suppliers', 'cost-types', 'expense-types', 'damage-reasons'] as const;
 export type ListKey = (typeof LIST_KEYS)[number];
 export const isListKey = (v: string): v is ListKey => (LIST_KEYS as readonly string[]).includes(v);
 
@@ -33,7 +33,7 @@ export interface ListDef {
   label: string;
   /** «جديد» sentence: «بلد جديد», «مخزن جديد» … */
   newLabel: string;
-  model: 'country' | 'warehouse' | 'unit' | 'category' | 'supplier' | 'costType' | 'expenseType';
+  model: 'country' | 'warehouse' | 'unit' | 'category' | 'supplier' | 'costType' | 'expenseType' | 'damageReason';
   permission: string;
   /** What the owner calls an empty list. */
   emptyTitle: string;
@@ -61,6 +61,18 @@ export const CATEGORY_KINDS: Opt[] = [
 export const SUPPLIER_KINDS: Opt[] = [
   { id: 'SUPPLIER', label: 'مورّد' },
   { id: 'FACTORY', label: 'مصنع' },
+];
+
+export const DAMAGE_OUTCOMES: Opt[] = [
+  { id: 'LOSS', label: 'خسارة علينا' },
+  { id: 'COMPENSATED', label: 'معوَّض' },
+  { id: 'EXPENSE', label: 'مصروف' },
+  { id: 'SOLD_OUTSIDE', label: 'انباع برّا النظام' },
+  { id: 'PARTNER', label: 'سحب شريك' },
+];
+export const YES_NO: Opt[] = [
+  { id: 'no', label: 'لا' },
+  { id: 'yes', label: 'إي' },
 ];
 
 export const LISTS: Record<ListKey, ListDef> = {
@@ -165,6 +177,22 @@ export const LISTS: Record<ListKey, ListDef> = {
       { id: 'group', label: 'المجموعة', kind: 'text', required: true },
       { id: 'defaultLevel', label: 'بيتسجّل على', kind: 'select', required: true, options: LEVELS },
       { id: 'defaultSplit', label: 'وبيتوزّع', kind: 'select', required: true, options: SPLITS },
+    ],
+  },
+  'damage-reasons': {
+    key: 'damage-reasons',
+    label: 'أسباب الإتلاف',
+    newLabel: 'سبب جديد',
+    model: 'damageReason',
+    permission: 'admin.damage_reasons',
+    emptyTitle: 'ما في أسباب',
+    emptySentence: 'أضف سبب، مثل تالف أو عيّنات.',
+    fields: [
+      { id: 'name', label: 'السبب', kind: 'text', required: true },
+      { id: 'defaultOutcome', label: 'غالباً بيصير', kind: 'select', required: true, options: DAMAGE_OUTCOMES },
+      { id: 'expenseTypeId', label: 'نوع المصروف (إذا مصروف)', kind: 'ref', ref: 'expense-types' },
+      { id: 'needsNote', label: 'لازم ملاحظة؟', kind: 'select', required: true, options: YES_NO },
+      { id: 'sortOrder', label: 'الترتيب', kind: 'int', ltr: true },
     ],
   },
 };

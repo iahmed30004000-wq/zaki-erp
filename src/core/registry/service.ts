@@ -50,6 +50,7 @@ const ORDER: Record<ListKey, object[]> = {
   suppliers: [{ name: 'asc' }],
   'cost-types': [{ sortOrder: 'asc' }, { name: 'asc' }],
   'expense-types': [{ group: 'asc' }, { name: 'asc' }],
+  'damage-reasons': [{ sortOrder: 'asc' }, { name: 'asc' }],
 };
 
 const labelOf = (opts: Opt[] | undefined, id: unknown) => opts?.find((o) => o.id === id)?.label ?? String(id ?? '');
@@ -62,7 +63,7 @@ export async function rowViews(client: Client, key: ListKey): Promise<RowView[]>
   const names = await nameMaps(client);
   const views = rows.map((r): RowView => {
     const values: Record<string, string> = {};
-    for (const f of def.fields) values[f.id] = str(r[f.id]);
+    for (const f of def.fields) values[f.id] = f.id === 'needsNote' ? (r[f.id] ? 'yes' : 'no') : str(r[f.id]);
     const base = { id: r.id, title: r.name, active: r.isActive, values };
     switch (key) {
       case 'countries':
@@ -83,6 +84,8 @@ export async function rowViews(client: Client, key: ListKey): Promise<RowView[]>
         return { ...base, subtitle: `ترتيب ${str(r.sortOrder)}`, figure: str(r.sortOrder) };
       case 'expense-types':
         return { ...base, subtitle: str(r.group), figure: labelOf(def.fields[2].options, r.defaultLevel) };
+      case 'damage-reasons':
+        return { ...base, subtitle: r.needsNote ? 'لازم ملاحظة' : '', figure: labelOf(def.fields[1].options, r.defaultOutcome) };
     }
   });
   return [...views.filter((v) => v.active), ...views.filter((v) => !v.active)];
@@ -201,6 +204,19 @@ async function prepare(client: Client, key: ListKey, raw: Raw, selfId: string | 
     case 'cost-types': {
       if (data.sortOrder === null) {
         const last = await client.costType.aggregate({ _max: { sortOrder: true } });
+        data.sortOrder = (last._max.sortOrder ?? 0) + 1;
+      }
+      break;
+    }
+    case 'damage-reasons': {
+      data.needsNote = data.needsNote === 'yes';
+      if (data.defaultOutcome === 'EXPENSE' && !data.expenseTypeId) throw new RegistryError('اختار نوع المصروف للسبب اللي بيصير مصروف');
+      if (data.expenseTypeId) {
+        const t = await client.expenseType.findUnique({ where: { id: String(data.expenseTypeId) } });
+        if (!t || !t.isActive) throw new RegistryError('نوع المصروف غير موجود أو موقوف');
+      }
+      if (data.sortOrder === null) {
+        const last = await client.damageReason.aggregate({ _max: { sortOrder: true } });
         data.sortOrder = (last._max.sortOrder ?? 0) + 1;
       }
       break;

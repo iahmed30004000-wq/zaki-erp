@@ -21,6 +21,7 @@ export const MOVE_LABELS: Record<string, string> = {
   TRANSFER_IN: 'نقل داخل',
   TRANSFER_BACK: 'رجوع من نقل ملغي',
   DAMAGE: 'إتلاف',
+  REWORK_OUT: 'لإعادة التجميع',
   COUNT: 'جرد',
   SHIP: 'شحن',
   RETURN: 'مرتجع',

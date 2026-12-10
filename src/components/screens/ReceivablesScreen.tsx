@@ -1,0 +1,79 @@
+'use client';
+
+import { useActionState, useState } from 'react';
+import { Sheet } from '@/components/ui/Sheet';
+import type { ReceivableRow } from '@/core/damage/view';
+import { formatDecimalString } from '@/core/money/format';
+import type { ReceivableState } from '@/app/(app)/money/receivables/actions';
+
+const fig = (v: string) => formatDecimalString(v, 3).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+const ltr = (s: string) => <bdi dir="ltr" className="nw">{s}</bdi>;
+
+/** The claims: who owes, how much, since when. «استلمت التعويض» opens a sheet with the wallet and what arrived; its one filled button closes the claim. */
+export function ReceivablesScreen({ rows, total, baseCurrency, done, today, canSettle, wallets, settle }: {
+  rows: ReceivableRow[];
+  total: string;
+  baseCurrency: string;
+  done: boolean;
+  today: string;
+  canSettle: boolean;
+  wallets: { id: string; label: string; currencyCode: string }[];
+  settle: (id: string, prev: ReceivableState, fd: FormData) => Promise<ReceivableState>;
+}) {
+  const [open, setOpen] = useState<ReceivableRow | null>(null);
+  return (
+    <>
+      {!done && rows.length > 0 && (
+        <section className="card hero" aria-label="المجموع">
+          <span className="note">المطلوب لنا</span>
+          <b className="hero-fig">{ltr(fig(total))} <small>{ltr(baseCurrency)}</small></b>
+        </section>
+      )}
+      {rows.length === 0 ? (
+        <div className="empty"><h2>{done ? 'ما في شي انسدّ' : 'ما في تعويضات مستحقة'}</h2><p>{done ? 'أول ما ينسدّ مستحق بيظهر هون.' : 'لما قطع تنعتمد «معوَّض» بيفتح مستحق هون.'}</p></div>
+      ) : (
+        <div className="order-list" role="list" aria-label="المستحقات">
+          {rows.map((r) => (
+            <div key={r.id} role="listitem" className="order-row">
+              <span className="grow">
+                <b>{r.debtorRef}</b>
+                <small className="note">{r.debtorLabel} · {ltr(r.number)}{r.docNumber ? <> · {ltr(r.docNumber)}</> : null} · {ltr(r.openedOn)}</small>
+              </span>
+              <span className="side-fig">
+                <b>{ltr(fig(r.amount))}</b>
+                {done ? <span className="chip chip-dot chip-ok">وصل {r.settledOn ? ltr(r.settledOn) : null}</span> : canSettle ? <button type="button" className="btn" onClick={() => setOpen(r)}>استلمت التعويض</button> : <small className="note">مفتوح</small>}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {open && <SettleSheet row={open} today={today} wallets={wallets} baseCurrency={baseCurrency} settle={settle} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+function SettleSheet({ row, today, wallets, baseCurrency, settle, onClose }: {
+  row: ReceivableRow; today: string; wallets: { id: string; label: string; currencyCode: string }[]; baseCurrency: string;
+  settle: (id: string, prev: ReceivableState, fd: FormData) => Promise<ReceivableState>; onClose: () => void;
+}) {
+  const [state, act, busy] = useActionState<ReceivableState, FormData>(async (p, fd) => {
+    const r = await settle(row.id, p, fd);
+    if (r.ok) onClose();
+    return r;
+  }, {});
+  const sameCur = wallets.filter((w) => w.currencyCode === row.currencyCode);
+  const [walletId, setWalletId] = useState((sameCur[0] ?? wallets[0])?.id ?? '');
+  const w = wallets.find((x) => x.id === walletId);
+  return (
+    <Sheet title="استلمت التعويض" onClose={onClose}>
+      <form action={act} style={{ display: 'grid', gap: 14 }}>
+        <p className="note">{row.debtorRef} — المطلوب {ltr(fig(row.amount))} {ltr(baseCurrency)}. اكتب اللي وصل فعلاً، والفرق بينكتب خسارة أو دخل تاني.</p>
+        <div className="field"><label htmlFor="rs-w">وين نزل المبلغ؟</label><select id="rs-w" name="walletId" className="select" value={walletId} onChange={(e) => setWalletId(e.target.value)} required>{wallets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>
+        <div className="field"><label htmlFor="rs-a">كم وصل؟ {w ? <>({ltr(w.currencyCode)})</> : null}</label><input id="rs-a" name="amount" className="input" inputMode="decimal" dir="ltr" autoComplete="off" required /></div>
+        <div className="field"><label htmlFor="rs-d">بأي يوم؟</label><input id="rs-d" name="day" type="date" className="input" defaultValue={today} dir="ltr" required /></div>
+        {state.error && <p className="err" role="alert">{state.error}</p>}
+        <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'لحظة…' : 'سجّل الاستلام'}</button>
+      </form>
+    </Sheet>
+  );
+}

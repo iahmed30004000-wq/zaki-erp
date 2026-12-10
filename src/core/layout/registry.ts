@@ -11,6 +11,8 @@ export interface NavItem {
   icon: string;
   /** Needs this key to appear. Null = every signed-in person. */
   permission: string | null;
+  /** Other keys that also show it (a screen two roles share: one asks, one decides). */
+  alsoFor?: string[];
   group: string;
 }
 
@@ -28,6 +30,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'receive', href: '/stock/receive', label: 'استلام دفعة', short: 'استلام', icon: 'download', permission: 'batches.receive', group: 'stock' },
   { id: 'assembly', href: '/stock/assembly', label: 'أوامر التجميع', short: 'التجميع', icon: 'refresh', permission: 'assembly.open', group: 'stock' },
   { id: 'stock-transfers', href: '/stock/transfers', label: 'النقل بين المخازن', short: 'النقل', icon: 'refresh', permission: 'transfers.send', group: 'stock' },
+  { id: 'damage', href: '/stock/damage', label: 'الإتلاف', icon: 'close', permission: 'damage.request', alsoFor: ['damage.approve'], group: 'stock' },
   { id: 'moves', href: '/stock/moves', label: 'حركات المخزون', short: 'الحركات', icon: 'history', permission: 'items.view', group: 'stock' },
   { id: 'items', href: '/stock/items', label: 'الأصناف', icon: 'database', permission: 'items.view', group: 'stock' },
   { id: 'unlinked', href: '/stock/unlinked', label: 'منتجات بلا ربط', short: 'بلا ربط', icon: 'refresh', permission: 'items.manage', group: 'stock' },
@@ -38,10 +41,12 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'g-suppliers', href: '/general/suppliers', label: 'الموردون والمصانع', short: 'الموردون', icon: 'user', permission: 'admin.suppliers', group: 'general' },
   { id: 'g-cost-types', href: '/general/cost-types', label: 'أنواع تكاليف الدفعة', short: 'التكاليف', icon: 'bar-chart', permission: 'admin.cost_types', group: 'general' },
   { id: 'g-expense-types', href: '/general/expense-types', label: 'أنواع المصاريف', short: 'المصاريف', icon: 'time', permission: 'admin.expense_types', group: 'general' },
+  { id: 'g-damage-reasons', href: '/general/damage-reasons', label: 'أسباب الإتلاف', short: 'الإتلاف', icon: 'close', permission: 'admin.damage_reasons', group: 'general' },
   { id: 'g-links', href: '/general/links', label: 'ربط المتاجر بالمخازن', short: 'ربط المخازن', icon: 'refresh', permission: 'admin.warehouses', group: 'general' },
   { id: 'g-stores', href: '/general/stores', label: 'المتاجر', icon: 'cloud', permission: 'links.manage', group: 'general' },
   { id: 'wallets', href: '/money/wallets', label: 'المحافظ', icon: 'inbox', permission: 'wallets.view', group: 'money' },
   { id: 'transfers', href: '/money/transfers', label: 'التحويلات', icon: 'arrow-left', permission: 'wallets.view', group: 'money' },
+  { id: 'receivables', href: '/money/receivables', label: 'تعويضات مستحقة', short: 'المستحقات', icon: 'inbox', permission: 'receivables.view', group: 'money' },
   { id: 'closing', href: '/money/closing', label: 'الإغلاق اليومي', short: 'الإغلاق', icon: 'check', permission: 'wallets.view', group: 'money' },
   { id: 'expenses', href: '/money/expenses', label: 'المصاريف', icon: 'arrow-up', permission: 'wallets.view', group: 'money' },
   { id: 'partners', href: '/money/partners', label: 'الشركاء', icon: 'group', permission: 'partners.draw', group: 'money' },
@@ -93,5 +98,5 @@ export function surfaceDef(surface: string): SurfaceDef | undefined {
 
 /** The menu this person is allowed to see before any arrangement. */
 export function visibleNav(permissions: ReadonlySet<string>): NavItem[] {
-  return NAV_ITEMS.filter((n) => n.permission === null || permissions.has(n.permission));
+  return NAV_ITEMS.filter((n) => n.permission === null || permissions.has(n.permission) || (n.alsoFor ?? []).some((k) => permissions.has(k)));
 }
