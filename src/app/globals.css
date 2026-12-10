@@ -367,3 +367,27 @@ section.card[aria-label='المجموع'] .bigfig { font-size: 34px; }
 @media (prefers-reduced-motion: no-preference) { .pad-key { transition: transform .12s var(--zk-ease-standard), background .12s; } .pad-key:active { transform: scale(.96); } }
 .diff-short { color: var(--sys-destructive); }
 .diff-over { color: var(--sys-success); }
+
+/* ── polish pass (before the owner's gate): the same screens, a finer hand. Colour, spacing and a little light only — no layout, no logic. ── */
+.page-head h1::after { content: ''; display: block; width: 28px; height: 3px; margin-top: 8px; border-radius: 3px; background: var(--sys-primary); }
+.page-head p { max-width: 62ch; line-height: 1.7; }
+.card { box-shadow: var(--sys-shadow-raised), inset 0 1px 0 color-mix(in srgb, var(--sys-heading) 6%, transparent); }
+.card[role='list'] { padding-block: 6px; }
+.card[role='list'] > .rowitem { padding-inline: 10px; border-radius: 12px; }
+.btn-primary { box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--sys-primary) 70%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent); }
+.btn-danger:hover { background: color-mix(in srgb, var(--sys-destructive-soft) 70%, var(--sys-destructive) 12%); }
+.chip-ok::before, .chip-warn::before, .chip-bad::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.empty { background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--sys-primary) 7%, transparent), transparent 70%); }
+:where(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--sys-focus); outline-offset: 2px; border-radius: 10px; }
+.chipbtn { transition: background .15s, border-color .15s; }
+.chipbtn:hover { border-color: var(--sys-border-strong); }
+@media (prefers-reduced-motion: no-preference) {
+  .page > .card, .page > section, .page > .empty { animation: rise .35s var(--zk-ease-standard) both; }
+  .page > :nth-child(3) { animation-delay: .04s; }
+  .page > :nth-child(4) { animation-delay: .08s; }
+  .page > :nth-child(n+5) { animation-delay: .12s; }
+  .card[role='list'] > .rowitem { transition: background .15s; }
+  .card[role='list'] > .rowitem:active { background: var(--sys-primary-soft); }
+}
+/* a square button that only holds an icon (the up/down of an ordered list): 44 px, no side padding, so a row of them and a name and a chip fit 360 px */
+.btn-icon { min-width: 44px; min-height: 44px; padding: 0; flex: none; }
