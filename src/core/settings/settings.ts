@@ -121,6 +121,13 @@ export const SETTING_DEFAULTS = {
   'workspace.countEveryDays': 14,
   'restock.on': false,
   'restock.leadDays': 3,
+  /** The assistant (S19). The red switch stops every execution while proposals keep arriving; a question, a step count and an answer are bounded; the version header of the provider's API is the owner's to change when its documentation changes. */
+  'ai.executionStopped': false,
+  'ai.maxSteps': 6,
+  'ai.maxAnswerTokens': 1024,
+  'ai.maxQuestionChars': 600,
+  'ai.timeoutSeconds': 60,
+  'ai.anthropicVersion': '2026-10-21',
   /** The expense types of the order system's payouts (a role, never a person). */
   'payout.type.commission': 'عمولات موظفين',
   'payout.type.payslip': 'رواتب',

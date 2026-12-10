@@ -43,5 +43,13 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 30_000,
     },
+    {
+      // The stand-in for a model provider (tools/fake-ai): scripted, made-up, refuses to start without FAKE_AI=yes.
+      command: 'npx tsx tools/fake-ai/server.ts',
+      url: 'http://127.0.0.1:4012/__fake/state',
+      env: { FAKE_AI: 'yes', FAKE_AI_KEY: 'test-fake-ai-key', FAKE_AI_PORT: '4012' },
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
   ],
 });

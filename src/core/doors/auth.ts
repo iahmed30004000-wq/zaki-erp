@@ -17,6 +17,7 @@ export const DOOR_SCOPES: { scope: string; label: string; money: boolean }[] = [
   { scope: 'command.read', label: 'يقرا لقطة الأرقام (رأس المال والربح)', money: true },
   { scope: 'mediabuyer.read', label: 'يقرا اقتصاد كل منتج للإعلانات', money: true },
   { scope: 'workspace.read', label: 'يقرا المخزون وأوامر التجميع', money: false },
+  { scope: 'mcp.use', label: 'موصِّل المساعد: يقرا الأرقام ويقترح فقط', money: true },
 ];
 /** The mark inside `scopes` that lets a key see prices and costs. */
 export const COST_MARK = 'costs';
