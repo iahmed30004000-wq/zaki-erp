@@ -130,7 +130,7 @@ export async function listDamage(client: Client, f: { tab: 'pending' | 'done'; c
   return out;
 }
 
-export interface ReceivableRow { id: string; number: string; debtorKind: string; debtorLabel: string; debtorRef: string; amount: string; currencyCode: string; status: string; openedOn: string; settledOn: string | null; docNumber: string | null }
+export interface ReceivableRow { id: string; number: string; kind: string; debtorKind: string; debtorLabel: string; debtorRef: string; amount: string; currencyCode: string; status: string; openedOn: string; settledOn: string | null; docNumber: string | null }
 
 export async function listReceivables(client: Client, f: { tab: 'OPEN' | 'DONE'; kind?: string }): Promise<{ rows: ReceivableRow[]; total: string }> {
   const rows = await client.receivable.findMany({ where: { status: f.tab === 'OPEN' ? 'OPEN' : { not: 'OPEN' }, ...(f.kind ? { debtorKind: f.kind } : {}) }, orderBy: { openedOn: 'desc' }, take: 200 });
@@ -138,7 +138,7 @@ export async function listReceivables(client: Client, f: { tab: 'OPEN' | 'DONE';
   const dm = new Map(docs.map((d) => [d.id, d.number]));
   return {
     rows: rows.map((r) => ({
-      id: r.id, number: r.number, debtorKind: r.debtorKind, debtorLabel: DEBTOR_LABEL[r.debtorKind] ?? r.debtorKind, debtorRef: r.debtorRef, amount: r.amount.toString(), currencyCode: r.currencyCode, status: r.status,
+      id: r.id, number: r.number, kind: r.kind, debtorKind: r.debtorKind, debtorLabel: DEBTOR_LABEL[r.debtorKind] ?? r.debtorKind, debtorRef: r.debtorRef, amount: r.amount.toString(), currencyCode: r.currencyCode, status: r.status,
       openedOn: r.openedOn.toISOString().slice(0, 10), settledOn: r.settledOn ? r.settledOn.toISOString().slice(0, 10) : null, docNumber: dm.get(r.docId) ?? null,
     })),
     total: fixed(sum(rows.map((r) => D(r.amount))), 3),

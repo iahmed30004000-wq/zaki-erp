@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "store-summary.response.json",
+  "title": "GET /api/v1/store-summary",
+  "allOf": [
+    {
+      "$ref": "common.json#/definitions/envelope"
+    },
+    {
+      "properties": {
+        "data": {
+          "type": "object",
+          "required": [
+            "store_id",
+            "month",
+            "currency",
+            "income",
+            "cogs",
+            "expenses",
+            "net",
+            "formula",
+            "tag"
+          ],
+          "properties": {
+            "store_id": {
+              "$ref": "common.json#/definitions/id"
+            },
+            "month": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}$"
+            },
+            "currency": {
+              "$ref": "common.json#/definitions/currency"
+            },
+            "income": {
+              "$ref": "common.json#/definitions/decimal"
+            },
+            "cogs": {
+              "$ref": "common.json#/definitions/decimal"
+            },
+            "expenses": {
+              "$ref": "common.json#/definitions/decimal"
+            },
+            "net": {
+              "$ref": "common.json#/definitions/decimal"
+            },
+            "formula": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tag": {
+              "enum": [
+                "real",
+                "estimate"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

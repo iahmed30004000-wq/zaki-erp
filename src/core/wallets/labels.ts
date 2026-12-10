@@ -28,6 +28,8 @@ export function docLabel(docType: string, net: 'IN' | 'OUT'): string {
     case 'EXPENSE': return 'مصروف';
     case 'PARTNER_DRAW': return 'سحب شريك';
     case 'PARTNER_INJECTION': return 'إيداع شريك';
+    case 'STATEMENT': return 'تحصيل طلبات';
+    case 'RECEIVABLE': return 'مستحق انقبض';
     case 'REVERSAL': return 'عكس';
     default: return 'حركة';
   }

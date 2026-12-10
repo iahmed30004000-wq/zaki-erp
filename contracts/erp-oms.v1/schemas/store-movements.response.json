@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "store-movements.response.json",
+  "title": "GET /api/v1/store-movements",
+  "type": "object",
+  "required": [
+    "items",
+    "next_cursor"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "wallet_id",
+          "direction",
+          "amount",
+          "currency",
+          "type",
+          "occurred_on"
+        ],
+        "properties": {
+          "number": {
+            "type": "string",
+            "minLength": 1
+          },
+          "wallet_id": {
+            "$ref": "common.json#/definitions/id"
+          },
+          "direction": {
+            "enum": [
+              "IN",
+              "OUT"
+            ]
+          },
+          "amount": {
+            "$ref": "common.json#/definitions/decimal"
+          },
+          "currency": {
+            "$ref": "common.json#/definitions/currency"
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "occurred_on": {
+            "$ref": "common.json#/definitions/day"
+          }
+        }
+      }
+    },
+    "next_cursor": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

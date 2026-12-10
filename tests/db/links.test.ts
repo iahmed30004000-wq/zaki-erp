@@ -9,6 +9,7 @@ import { backoffSeconds, deliverOutbox, enqueue } from '@/core/links/outbox';
 import { pullEvents, pullRegistry, testConnection } from '@/core/links/pull';
 import { sign } from '@/core/links/signature';
 import { linkCards, saveLink } from '@/core/links/state';
+import { setManualRate, todayOf } from '@/core/rates/rates';
 import { createRow } from '@/core/registry/service';
 import { hasDb, makeDb } from '../helpers/tempdb';
 
@@ -39,6 +40,11 @@ describe.runIf(hasDb)('the link to the order system (real Postgres, stand-in ord
     await h.client.warehouse.create({ data: { id: 'wh-a1', countryId: country.id, name: 'مخزن تجريبي أ' } });
     await h.client.item.create({ data: { id: 'item-1', sku: 'S-1', name: 'منتج تجريبي', kind: 'PRODUCT', sourcing: 'READY', unitId: (await h.client.unit.findFirstOrThrow()).id, hasVariants: true } });
     await h.client.itemVariant.create({ data: { id: 'var-1a', itemId: 'item-1', label: 'أ', optionKey: 'a' } });
+    // and its money days (S14): a wallet, an expense type and a rate for the stand-in's currency
+    const walletCountry = await h.client.country.create({ data: { code: 'XW', name: 'بلد المحفظة', currencyCode: 'USD', minorUnit: 2, timezone: 'UTC' } });
+    await h.client.wallet.create({ data: { id: 'wal-1', name: 'محفظة المحاكي', currencyCode: 'XAA', kind: 'BANK', countryId: walletCountry.id } });
+    await h.client.expenseType.create({ data: { id: 'type-1', name: 'مصروف المحاكي', group: 'عام', defaultLevel: 'STORE', defaultSplit: 'EQUAL' } });
+    await setManualRate(h.client, { code: 'XAA', day: await todayOf(h.client), rate: '1', userId: 'test' });
   }, 60_000);
   afterAll(async () => h?.drop());
 
@@ -93,13 +99,13 @@ describe.runIf(hasDb)('the link to the order system (real Postgres, stand-in ord
   });
 
   it('an unknown type is stored and skipped; a type whose step is not built yet is held, then replayed in order when its handler arrives', async () => {
-    await receive(c(), 'D', [ev(1, 'never.heard.of', { x: 1 }), ev(2, 'statement.matched', { n: 1 }), ev(3, 'store.changed', store('e-3')), ev(4, 'statement.matched', { n: 2 })]);
+    await receive(c(), 'D', [ev(1, 'never.heard.of', { x: 1 }), ev(2, 'ads.manual_spend', { n: 1 }), ev(3, 'store.changed', store('e-3')), ev(4, 'ads.manual_spend', { n: 2 })]);
     const r = await processInbox(c(), 'D');
     expect(r.stopped).toBe('NOTHING');
     const rows = await c().inbox.findMany({ where: { source: 'D' }, orderBy: { seq: 'asc' } });
     expect(rows.map((x) => x.status)).toEqual(['SKIPPED', 'HELD', 'DONE', 'HELD']);
     const seen: number[] = [];
-    registerHandler('statement.matched', async (_tx, e) => void seen.push((e.data as { n: number }).n));
+    registerHandler('ads.manual_spend', async (_tx, e) => void seen.push((e.data as { n: number }).n));
     expect(await releaseHeld(c(), 'D')).toBe(2);
     expect((await processInbox(c(), 'D')).processed).toBe(2);
     expect(seen).toEqual([1, 2]);

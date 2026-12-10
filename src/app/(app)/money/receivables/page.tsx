@@ -25,14 +25,14 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
   return (
     <div className="page">
       <div className="page-head">
-        <h1>تعويضات مستحقة</h1>
-        <p>قطع ضاعت أو تلفت وحدا لازم يعوّضنا عنها. لما يوصل المبلغ بنسجّله بمحفظة وبينسدّ.</p>
+        <h1>المستحقات</h1>
+        <p>اللي لسا ما وصلنا: كشوف شركات الشحن، وتعويض قطع ضاعت أو تلفت. أول ما يوصل المبلغ بينسجّل بمحفظة وبينسدّ.</p>
       </div>
       <div className="chips" role="group" aria-label="الحالة">
         <Link className="chipbtn" aria-pressed={!done} href={href('open', kind)}>مفتوحة</Link>
         <Link className="chipbtn" aria-pressed={done} href={href('done', kind)}>انسدّت</Link>
       </div>
-      <div className="chips" role="group" aria-label="على مين">{chip('الكل', '')}{chip('الشحن', 'COURIER')}{chip('موردين', 'SUPPLIER')}{chip('غيرهم', 'OTHER')}</div>
+      <div className="chips" role="group" aria-label="على مين">{chip('الكل', '')}{chip('مستحق على شركات الشحن', 'COURIER')}{chip('موردين', 'SUPPLIER')}{chip('غيرهم', 'OTHER')}</div>
       <ReceivablesScreen rows={rows} total={total} baseCurrency={base.toUpperCase()} done={done} today={today} canSettle={canSettle} wallets={wallets.map((w) => ({ id: w.id, label: `${w.name} (${w.currencyCode})`, currencyCode: w.currencyCode }))} settle={settleAction} />
     </div>
   );

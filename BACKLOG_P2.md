@@ -131,3 +131,12 @@ Each line: what · where it was seen · why it was not done now.
 - No separate `jobs/deliver-outbox.ts`: S03's runner already delivers; `retryCounterWaits` runs just before it.
 - The setting `links.oms.pushCounters` ('auto' / 'on' / 'off') has no screen yet; it is read by the code and edited as data.
 - The S03 test of held event types now uses `statement.matched` (stock events have handlers since S13); S14 gives statements handlers, so that test must pick another held type then.
+
+## From S14 (money link)
+- **The door key has no screen yet.** `erp-oms.v1` answers a Bearer key stored sealed as `door.oms.read`; the screen that makes, shows once and rotates keys comes with the doors of S18 (tests write the secret directly).
+- **Rates at clearing:** a receipt clears the receivable at the day's rate of its own day, not at the rate it was booked at; with a rate that moved between «مطابق» and «معتمد» a small FX residue stays on the courier receivable. A clearing at the booked rate with an explicit `FX_DIFF` line is the exact fix.
+- **A receipt's currency must be the wallet's and the statement's;** a mixed one stops the line with a sentence (no guessed conversion).
+- **Corrections after approval** open a receivable of their own (negative = owed back to the courier). There is no screen action to settle or offset one yet (a negative one is shown, not closed); the natural close is against the courier's next statement.
+- **`order.facts`** is still held: the delivered-pieces basis comes from the statements' shares, which is what BY_SALES and BY_ORDERS need. Its handler (order states for the alerts) belongs with S17.
+- **The expense allocations of the current month are rebuilt nightly** (and when an expense is typed), not at every statement; BY_SALES / BY_ORDERS therefore see a new statement at the next rebuild.
+- The stand-in's `playStatement` uses its own ids (`item-1`, `item-2`, `wal-1`, `wal-2`, `store-a1`); on `erp-test` those must exist for the scripted statement to be booked, otherwise the line stops and says which id is unknown.

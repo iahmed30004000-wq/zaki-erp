@@ -30,18 +30,18 @@ export function ReceivablesScreen({ rows, total, baseCurrency, done, today, canS
         </section>
       )}
       {rows.length === 0 ? (
-        <div className="empty"><h2>{done ? 'ما في شي انسدّ' : 'ما في تعويضات مستحقة'}</h2><p>{done ? 'أول ما ينسدّ مستحق بيظهر هون.' : 'لما قطع تنعتمد «معوَّض» بيفتح مستحق هون.'}</p></div>
+        <div className="empty"><h2>{done ? 'ما في شي انسدّ' : 'ما في مستحقات'}</h2><p>{done ? 'أول ما ينسدّ مستحق بيظهر هون.' : 'لما قطع تنعتمد «معوَّض» أو كشف شركة شحن ينعلن مطابق، بيفتح مستحق هون.'}</p></div>
       ) : (
         <div className="order-list" role="list" aria-label="المستحقات">
           {rows.map((r) => (
             <div key={r.id} role="listitem" className="order-row">
               <span className="grow">
                 <b>{r.debtorRef}</b>
-                <small className="note">{r.debtorLabel} · {ltr(r.number)}{r.docNumber ? <> · {ltr(r.docNumber)}</> : null} · {ltr(r.openedOn)}</small>
+                <small className="note">{r.kind === 'COURIER_STATEMENT' ? (r.amount.startsWith('-') ? 'تصحيح كشف — علينا للشركة' : 'كشف شركة شحن') : r.debtorLabel} · {ltr(r.number)}{r.docNumber ? <> · {ltr(r.docNumber)}</> : null} · {ltr(r.openedOn)}</small>
               </span>
               <span className="side-fig">
                 <b>{ltr(fig(r.amount))}</b>
-                {done ? <span className="chip chip-dot chip-ok">وصل {r.settledOn ? ltr(r.settledOn) : null}</span> : canSettle ? <button type="button" className="btn" onClick={() => setOpen(r)}>استلمت التعويض</button> : <small className="note">مفتوح</small>}
+                {done ? <span className="chip chip-dot chip-ok">وصل {r.settledOn ? ltr(r.settledOn) : null}</span> : r.kind === 'COURIER_STATEMENT' ? <span className="chip chip-dot chip-warn">بانتظار كشف الشحن</span> : canSettle ? <button type="button" className="btn" onClick={() => setOpen(r)}>استلمت التعويض</button> : <small className="note">مفتوح</small>}
               </span>
             </div>
           ))}

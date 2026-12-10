@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "number": "E-42",
+      "wallet_id": "wal-1",
+      "direction": "OUT",
+      "amount": "12.750",
+      "currency": "XAA",
+      "type": "مصروف",
+      "occurred_on": "2026-12-10"
+    },
+    {
+      "number": "E-41",
+      "wallet_id": "wal-1",
+      "direction": "IN",
+      "amount": "23.000",
+      "currency": "XAA",
+      "type": "تحصيل طلبات",
+      "occurred_on": "2026-12-09"
+    }
+  ],
+  "next_cursor": null
+}

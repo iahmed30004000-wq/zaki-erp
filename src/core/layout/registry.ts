@@ -48,7 +48,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'g-stores', href: '/general/stores', label: 'المتاجر', icon: 'cloud', permission: 'links.manage', group: 'general' },
   { id: 'wallets', href: '/money/wallets', label: 'المحافظ', icon: 'inbox', permission: 'wallets.view', group: 'money' },
   { id: 'transfers', href: '/money/transfers', label: 'التحويلات', icon: 'arrow-left', permission: 'wallets.view', group: 'money' },
-  { id: 'receivables', href: '/money/receivables', label: 'تعويضات مستحقة', short: 'المستحقات', icon: 'inbox', permission: 'receivables.view', group: 'money' },
+  { id: 'receivables', href: '/money/receivables', label: 'المستحقات', short: 'المستحقات', icon: 'inbox', permission: 'receivables.view', group: 'money' },
   { id: 'closing', href: '/money/closing', label: 'الإغلاق اليومي', short: 'الإغلاق', icon: 'check', permission: 'wallets.view', group: 'money' },
   { id: 'expenses', href: '/money/expenses', label: 'المصاريف', icon: 'arrow-up', permission: 'wallets.view', group: 'money' },
   { id: 'partners', href: '/money/partners', label: 'الشركاء', icon: 'group', permission: 'partners.draw', group: 'money' },
