@@ -15,7 +15,7 @@ import { baseCurrency, dayToDate, isCode, knownCurrencies, manualOnlyCodes, norm
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
-export const PROVIDER_SECRET = 'rates.providerUrl';
+export const PROVIDER_LINK_KEY = 'rates.providerUrl';
 export const REFRESH_EVERY_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8000;
 const MAX_BODY_CHARS = 1_000_000;
@@ -71,7 +71,7 @@ export async function refreshRates(
   opts: { now?: Date; force?: boolean; fetcher?: typeof fetch; userId?: string | null } = {}
 ): Promise<RefreshResult> {
   const now = opts.now ?? new Date();
-  const url = await readSecret(client, PROVIDER_SECRET);
+  const url = await readSecret(client, PROVIDER_LINK_KEY);
   if (!url) return { status: 'NO_PROVIDER' };
 
   if (!opts.force) {

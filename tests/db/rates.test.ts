@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { putSecret, setSetting } from '@/core/settings/settings';
 import { RateInputError, rateFor, rateRows, setManualRate } from '@/core/rates/rates';
-import { PROVIDER_SECRET, refreshRates } from '@/core/rates/refresh-job';
+import { PROVIDER_LINK_KEY, refreshRates } from '@/core/rates/refresh-job';
 import { hasDb, makeDb } from '../helpers/tempdb';
 
 vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32));
@@ -37,7 +37,7 @@ describe.runIf(hasDb)('exchange rates (real Postgres)', () => {
 
   it('without a provider link the job does nothing; with one it writes today’s automatic rates and never SYP', async () => {
     expect(await refreshRates(h.client, { now: NOW })).toEqual({ status: 'NO_PROVIDER' });
-    await putSecret(h.client, PROVIDER_SECRET, 'https://rates.example.test/latest?key=abcd1234', null);
+    await putSecret(h.client, PROVIDER_LINK_KEY, 'https://rates.example.test/latest?key=abcd1234', null);
     const r = await refreshRates(h.client, { now: NOW, fetcher: answer({ JOD: 0.709, SYP: 13000, EUR: 0.9 }) });
     expect(r).toEqual({ status: 'OK', written: ['JOD'], skipped: ['SYP'] });
     const auto = await h.client.exchangeRate.findFirstOrThrow({ where: { currencyCode: 'JOD', kind: 'AUTO' } });
@@ -72,7 +72,7 @@ describe.runIf(hasDb)('exchange rates (real Postgres)', () => {
     expect(await refreshRates(h.client, { now: t(0), fetcher: bad('{"hello":1}') })).toMatchObject({ status: 'FAILED' });
     expect(await refreshRates(h.client, { now: t(1), fetcher: bad('nope') })).toMatchObject({ status: 'FAILED' });
     expect(await refreshRates(h.client, { now: t(2), fetcher: bad('{}', 500) })).toMatchObject({ status: 'FAILED' });
-    await putSecret(h.client, PROVIDER_SECRET, 'http://rates.example.test/latest', null);
+    await putSecret(h.client, PROVIDER_LINK_KEY, 'http://rates.example.test/latest', null);
     expect(await refreshRates(h.client, { now: t(3), fetcher: answer({ JOD: 0.7 }) })).toMatchObject({ status: 'FAILED', reason: expect.stringContaining('https') });
     expect(await h.client.exchangeRate.count({ where: { date: { gt: new Date('2026-12-11T00:00:00Z') } } })).toBe(0);
   });

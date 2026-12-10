@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
 import { RateInputError, baseCurrency, isCode, normCode, parseList, setManualRate } from '@/core/rates/rates';
-import { PROVIDER_SECRET, refreshRates } from '@/core/rates/refresh-job';
+import { PROVIDER_LINK_KEY, refreshRates } from '@/core/rates/refresh-job';
 import { getSetting, putSecret, setSetting } from '@/core/settings/settings';
 
 export interface RateState {
@@ -45,7 +45,7 @@ export async function saveProvider(_prev: RateState, formData: FormData): Promis
   const me = await requirePermission('rates.manage');
   const url = String(formData.get('url') ?? '').trim();
   if (!z.string().url().safeParse(url).success || !url.startsWith('https://')) return { error: 'الرابط لازم يبدأ بـ https://' };
-  await putSecret(db, PROVIDER_SECRET, url, me.id);
+  await putSecret(db, PROVIDER_LINK_KEY, url, me.id);
   revalidatePath('/admin/rates');
   return { ok: true };
 }
