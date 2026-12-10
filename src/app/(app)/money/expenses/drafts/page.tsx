@@ -2,7 +2,7 @@ import { DraftsScreen } from '@/components/screens/DraftsScreen';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
 import { loadTree } from '@/core/expenses/tree';
-import { openDrafts } from '@/core/links/workspace/approved-request';
+import { openDrafts, purposeLabel } from '@/core/links/workspace/approved-request';
 import { baseCurrency, todayOf } from '@/core/rates/rates';
 import { dismissDraftAction, previewDraftAction, saveDraftAction } from './actions';
 
@@ -24,7 +24,7 @@ export default async function DraftsPage() {
         <p>طلبات مصروف اعتمدها مدير المهمات. ما تحرّكت فلوس: المصروف بينحسب بس لما تسجّله إنت.</p>
       </div>
       <DraftsScreen
-        rows={drafts.map((d) => ({ id: d.id, purpose: d.purpose, box: d.box, currency: d.currencyCode, amount: d.amount, walletId: d.walletId, day: d.decidedAt.toISOString().slice(0, 10) }))}
+        rows={drafts.map((d) => ({ id: d.id, purpose: purposeLabel(d.purpose), isExpense: d.purpose === 'expense', box: d.box, currency: d.currencyCode, amount: d.amount, walletId: d.walletId, day: d.decidedAt.toISOString().slice(0, 10) }))}
         wallets={wallets.map((w) => ({ id: w.id, label: w.name, currencyCode: w.currencyCode }))}
         types={types}
         tree={tree}

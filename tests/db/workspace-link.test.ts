@@ -39,7 +39,7 @@ describe.runIf(hasDb)('the task-system link and the restock date, from the ERP\'
     const ts = o.ts ?? String(Math.floor(Date.now() / 1000));
     return route.POST(new Request('http://erp.test/api/hooks/workspace', { method: 'POST', headers: { 'x-zaki-timestamp': ts, 'x-zaki-signature': sign(o.secret ?? WS_SIGNING, ts, raw) }, body: raw }));
   };
-  const approval = (id: string, extra: Record<string, unknown> = {}) => JSON.stringify({ event: 'approval.approved', data: { request_id: id, purpose: 'شحن بضاعة', amount_minor: 12500, currency: 'USD', box: 'الصندوق الأول', decided_at: Math.floor(Date.now() / 1000), ...extra } });
+  const approval = (id: string, extra: Record<string, unknown> = {}) => JSON.stringify({ event: 'approval.approved', data: { request_id: id, purpose: 'expense', amount_minor: 12500, currency: 'USD', box: 'الصندوق الأول', decided_at: Math.floor(Date.now() / 1000), ...extra } });
 
   beforeAll(async () => {
     h = (await makeDb())!;
@@ -144,7 +144,7 @@ describe.runIf(hasDb)('the task-system link and the restock date, from the ERP\'
     expect(await c().expenseDraft.count()).toBe(1);
     expect(await books()).toEqual(before); // no wallet moved, no entry
     const d = await c().expenseDraft.findUniqueOrThrow({ where: { requestId: 'req-1' } });
-    expect(d).toMatchObject({ status: 'OPEN', walletId: usd, currencyCode: 'USD', purpose: 'شحن بضاعة' });
+    expect(d).toMatchObject({ status: 'OPEN', walletId: usd, currencyCode: 'USD', purpose: 'expense' });
     expect(await draftAmount(c(), d)).toBe('125.00');
     // a box with no wallet waits with none; a timestamp in milliseconds is as good as seconds; a bad body is refused
     expect((await post(approval('req-2', { box: 'صندوق بلا محفظة' }), { ts: String(Date.now()) })).status).toBe(201);
@@ -152,6 +152,13 @@ describe.runIf(hasDb)('the task-system link and the restock date, from the ERP\'
     expect((await post(approval('req-3', { amount_minor: -5 }))).status).toBe(422);
     expect((await post(approval('req-4'), { ts: String(Math.floor(Date.now() / 1000) - 3600) })).status).toBe(401); // a stale one
     expect(() => readApproval({ event: 'approval.approved', data: {} })).toThrow(ApprovalError);
+    expect((await post(approval('req-5', { purpose: 'free text from somebody' }))).status).toBe(422); // a word of the contract, never free text
+    // a request for a transfer is a draft that only reminds; it cannot be saved as an expense
+    expect((await post(approval('req-tr', { purpose: 'transfer' }))).status).toBe(201);
+    const tr = await c().expenseDraft.findUniqueOrThrow({ where: { requestId: 'req-tr' } });
+    const type0 = await c().expenseType.findUniqueOrThrow({ where: { name: 'مصروف المهام' } });
+    await expect(saveDraft(c(), tr.id, { expenseTypeId: type0.id, amount: '1', walletId: usd, level: 'GENERAL', method: 'EQUAL', day: today }, user)).rejects.toMatchObject({ code: 'draft.not_expense' });
+    await dismissDraft(c(), tr.id, user);
   });
 
   it('the switch off answers «not found» even to a good signature', async () => {
@@ -168,7 +175,7 @@ describe.runIf(hasDb)('the task-system link and the restock date, from the ERP\'
     const before = await c().expense.count();
     const e = await saveDraft(c(), d.id, input, user);
     expect(e).toMatchObject({ source: 'TEAM', sourceRef: 'req-1' });
-    expect(e.note).toContain('من طلب بتيم ذكي');
+    expect(e.note).toContain('من طلب بتيم ذكي — طلب مصروف');
     const again = await saveDraft(c(), d.id, input, user);
     expect(again.id).toBe(e.id);
     expect(await c().expense.count()).toBe(before + 1);

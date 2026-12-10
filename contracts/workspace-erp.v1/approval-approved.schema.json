@@ -13,6 +13,7 @@
       "type": "object",
       "required": [
         "request_id",
+        "purpose",
         "amount_minor",
         "currency",
         "decided_at"
@@ -23,7 +24,10 @@
           "type": "string"
         },
         "purpose": {
-          "type": "string"
+          "enum": [
+            "expense",
+            "transfer"
+          ]
         },
         "amount_minor": {
           "type": "integer",

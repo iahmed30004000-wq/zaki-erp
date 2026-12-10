@@ -1279,14 +1279,14 @@ test('S18: keys of the systems are made once and revoked; the task link opens on
   expect(second.tasks.length).toBe(first.tasks.length);
 
   // an approved request: the stand-in delivers it signed; it waits as a draft, and only saving it posts the expense
-  const sent = await page.request.post(`${WS}/__fake/approve?request_id=req-e2e-1&purpose=${encodeURIComponent('شراء أكياس تغليف')}&amount_minor=500&currency=USD&box=${encodeURIComponent('الصندوق الأول')}`, wsKey);
+  const sent = await page.request.post(`${WS}/__fake/approve?request_id=req-e2e-1&purpose=expense&amount_minor=500&currency=USD&box=${encodeURIComponent('الصندوق الأول')}`, wsKey);
   expect((await sent.json()).delivered).toBe(201);
-  const repeat = await page.request.post(`${WS}/__fake/approve?request_id=req-e2e-1&purpose=${encodeURIComponent('شراء أكياس تغليف')}&amount_minor=500&currency=USD&box=${encodeURIComponent('الصندوق الأول')}`, wsKey);
+  const repeat = await page.request.post(`${WS}/__fake/approve?request_id=req-e2e-1&purpose=expense&amount_minor=500&currency=USD&box=${encodeURIComponent('الصندوق الأول')}`, wsKey);
   expect((await repeat.json()).delivered).toBe(200);
   await page.goto('/money/expenses');
   await page.getByRole('link', { name: /مصاريف بانتظار التسجيل \(1\)/ }).click();
   await expect(page.getByRole('heading', { name: 'مصاريف بانتظار التسجيل', level: 1 })).toBeVisible();
-  await expect(page.getByText('شراء أكياس تغليف')).toHaveCount(1);
+  await expect(page.getByText('طلب مصروف', { exact: true })).toHaveCount(1);
   await expect(page.getByText(/اختر المحفظة/)).toBeVisible();
   await checkLook(page, 'drafts', 's18');
   await page.getByRole('button', { name: 'سجّله مصروف' }).click();

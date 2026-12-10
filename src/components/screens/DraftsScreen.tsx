@@ -7,7 +7,7 @@ import type { Preview } from '@/core/expenses/expenses';
 import { formatDecimalString } from '@/core/money/format';
 import { ExpenseSheet, type TypeDefaults, type WalletChoice } from './ExpenseSheet';
 
-export interface DraftView { id: string; purpose: string; box: string; currency: string; amount: string | null; walletId: string | null; day: string }
+export interface DraftView { id: string; purpose: string; isExpense: boolean; box: string; currency: string; amount: string | null; walletId: string | null; day: string }
 
 export function DraftsScreen({ rows, wallets, types, tree, today, baseCurrency, save, dismiss, preview }: {
   rows: DraftView[];
@@ -33,13 +33,13 @@ export function DraftsScreen({ rows, wallets, types, tree, today, baseCurrency, 
           return (
             <div key={d.id} className="rowitem" role="listitem" style={{ display: 'grid', gap: 6 }}>
               <div className="rowitem" style={{ borderBottom: 0, padding: 0 }}>
-                <b className="grow">{d.purpose || 'طلب مصروف'}</b>
+                <b className="grow">{d.purpose}</b>
                 <b><bdi dir="ltr">{d.amount ? formatDecimalString(d.amount, 2) : '—'}</bdi> <bdi dir="ltr" className="nw">{d.currency}</bdi></b>
               </div>
-              <p className="note">{d.box ? `من ${d.box} · ` : ''}{wallet ? `المحفظة: ${wallet.label}` : 'اختر المحفظة'} · {d.day}</p>
+              <p className="note">{d.box ? `من ${d.box} · ` : ''}{d.isExpense ? (wallet ? `المحفظة: ${wallet.label}` : 'اختر المحفظة') : 'سجّله من شاشة التحويلات'} · {d.day}</p>
               <div className="btn-row">
-                <button type="button" className="btn" onClick={() => setOpen(d)}>سجّله مصروف</button>
-                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => start(async () => { const r = await dismiss(d.id); setErr(r.error ?? ''); })}>تجاهله</button>
+                {d.isExpense && <button type="button" className="btn" onClick={() => setOpen(d)}>سجّله مصروف</button>}
+                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => start(async () => { const r = await dismiss(d.id); setErr(r.error ?? ''); })}>{d.isExpense ? 'تجاهله' : 'سجّلته من التحويلات'}</button>
               </div>
             </div>
           );

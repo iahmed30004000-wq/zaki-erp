@@ -36,7 +36,7 @@ export function createFakeWorkspace(opts: FakeWorkspaceOptions) {
       if (what === 'reset') { reset(); return json(200, { ok: true }); }
       if (what === 'outage') { outage = url.searchParams.get('on') === '1'; return json(200, { outage }); }
       if (what === 'approve' && opts.approval) {
-        const raw = JSON.stringify({ event: 'approval.approved', data: { request_id: url.searchParams.get('request_id') ?? `req-${++n}`, purpose: url.searchParams.get('purpose') ?? 'مصروف تجريبي', amount_minor: Number.parseInt(url.searchParams.get('amount_minor') ?? '1250', 10), currency: url.searchParams.get('currency') ?? 'USD', box: url.searchParams.get('box') ?? 'الصندوق الأول', decided_at: Math.floor(Date.now() / 1000) } });
+        const raw = JSON.stringify({ event: 'approval.approved', data: { request_id: url.searchParams.get('request_id') ?? `req-${++n}`, purpose: url.searchParams.get('purpose') ?? 'expense', amount_minor: Number.parseInt(url.searchParams.get('amount_minor') ?? '1250', 10), currency: url.searchParams.get('currency') ?? 'USD', box: url.searchParams.get('box') ?? 'الصندوق الأول', decided_at: Math.floor(Date.now() / 1000) } });
         const ts = String(Math.floor(Date.now() / 1000));
         const res = await (opts.fetcher ?? fetch)(opts.approval.url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-zaki-timestamp': ts, 'x-zaki-signature': opts.approval.sign(opts.approval.secret, ts, raw) }, body: raw });
         return json(200, { delivered: res.status });
