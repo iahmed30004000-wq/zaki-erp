@@ -12,7 +12,7 @@ const OWNER = { name: 'مالك تجريبي', email: 'owner@example.test', pass
 const KEEPER = { name: 'أمينة تجريبية', email: 'keeper@example.test', password: 'test-keeper-password-1' };
 const shots = process.env.SCREENSHOTS === '1';
 
-async function checkLook(page: Page, name: string) {
+async function checkLook(page: Page, name: string, step = 's00') {
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, `${name}: sideways scroll`).toBeLessThanOrEqual(0);
@@ -38,7 +38,7 @@ async function checkLook(page: Page, name: string) {
     [...document.querySelectorAll<HTMLElement>('input:not([type=hidden]):not([type=checkbox]), select, textarea')].filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16).length,
   );
   expect(input16, `${name}: inputs under 16 px`).toBe(0);
-  if (shots) await page.screenshot({ path: `docs/screens/s00-${name}.png`, fullPage: false });
+  if (shots) await page.screenshot({ path: `docs/screens/${step}-${name}.png`, fullPage: false });
 }
 
 async function login(page: Page, who: { email: string; password: string }) {
@@ -148,6 +148,35 @@ test('owner day one: arranges the keeper role, adds a keeper; she sees it and ch
     await page.goto(path);
     await checkLook(page, name);
   }
+});
+
+test('S01: the owner types today’s rate and it shows as typed; the ledger screen is calm when empty', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/admin/rates');
+  await checkLook(page, 'rates-empty', 's01');
+  const jod = page.locator('tr', { hasText: 'JOD' });
+  await expect(jod.getByText('ما في سعر لليوم')).toBeVisible();
+  await expect(page.locator('tr', { hasText: 'SYP' }).getByText('اكتبه بإيدك')).toBeVisible();
+  await jod.getByRole('button', { name: 'اكتب السعر' }).click();
+  await page.getByLabel(/كم بتسوى/).fill('1,41');
+  await page.getByRole('button', { name: 'احفظ السعر' }).click();
+  await expect(page.getByText('اكتب السعر أرقام بس')).toBeVisible();
+  await page.getByLabel(/كم بتسوى/).fill('1.41');
+  await page.getByRole('button', { name: 'احفظ السعر' }).click();
+  await expect(jod.getByText('يدوي')).toBeVisible();
+  await expect(jod.getByText('1.41')).toBeVisible();
+  await checkLook(page, 'rates', 's01');
+  // the past days are one tap behind «عدّل سعر اليوم»
+  await jod.getByRole('button', { name: 'عدّل سعر اليوم' }).click();
+  await expect(page.getByRole('dialog').getByText('الأيام اللي فاتت')).toBeVisible();
+  await page.waitForTimeout(600); // the sheet finishes sliding in
+  if (shots) await page.screenshot({ path: 'docs/screens/s01-rates-sheet.png' });
+  await page.keyboard.press('Escape');
+
+  await page.goto('/money/ledger');
+  await expect(page.getByText('ما في قيود لسا')).toBeVisible();
+  await checkLook(page, 'ledger-empty', 's01');
 });
 
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {

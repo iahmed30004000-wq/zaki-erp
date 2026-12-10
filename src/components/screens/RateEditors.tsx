@@ -1,0 +1,136 @@
+'use client';
+
+import { useActionState, useState } from 'react';
+import { Sheet } from '@/components/ui/Sheet';
+import type { RateState } from '@/app/(app)/admin/rates/actions';
+
+type Act = (prev: RateState, fd: FormData) => Promise<RateState>;
+export interface HistoryRow {
+  day: string;
+  rate: string;
+  kind: 'AUTO' | 'MANUAL' | 'FIXED';
+}
+
+const kindWord = (k: HistoryRow['kind']) => (k === 'MANUAL' ? 'يدوي' : k === 'FIXED' ? 'ثابت' : 'تلقائي');
+
+/** «عدّل سعر اليوم» / «اكتب السعر»: one number for one day; the past days are behind it. */
+export function RateEditButton({ code, day, current, label, history, save }: {
+  code: string;
+  day: string;
+  current: string;
+  label: string;
+  history: HistoryRow[];
+  save: Act;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="btn" onClick={() => setOpen(true)}>{label}</button>
+      {open && (
+        <Sheet title={`سعر ${code} لليوم`} onClose={() => setOpen(false)}>
+          <RateForm code={code} day={day} current={current} save={save} done={() => setOpen(false)} />
+          {history.length > 0 && (
+            <div style={{ borderTop: '1px solid var(--sys-border)', paddingTop: 12 }}>
+              <h3 style={{ fontSize: 15, marginBottom: 6 }}>الأيام اللي فاتت</h3>
+              {history.map((h) => (
+                <div className="rowitem" key={`${h.day}-${h.kind}`}>
+                  <span className="grow" dir="ltr" style={{ textAlign: 'start' }}>{h.day}</span>
+                  <b dir="ltr">{h.rate}</b>
+                  <span className="chip">{kindWord(h.kind)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function RateForm({ code, day, current, save, done }: { code: string; day: string; current: string; save: Act; done: () => void }) {
+  const [state, action, pending] = useActionState<RateState, FormData>(async (p, fd) => {
+    const r = await save(p, fd);
+    if (r.ok) done();
+    return r;
+  }, {});
+  return (
+    <form action={action} style={{ display: 'grid', gap: 14 }}>
+      <input type="hidden" name="code" value={code} />
+      <div className="field">
+        <label htmlFor={`r-day-${code}`}>اليوم</label>
+        <input id={`r-day-${code}`} name="day" type="date" className="input" defaultValue={day} required dir="ltr" />
+      </div>
+      <div className="field">
+        <label htmlFor={`r-rate-${code}`}>كم بتسوى وحدة وحدة من {code} بعملة الأساس؟</label>
+        <input id={`r-rate-${code}`} name="rate" className="input" inputMode="decimal" defaultValue={current} required dir="ltr" autoComplete="off" />
+      </div>
+      <p className="note">السعر اللي بتكتبه بيمشي على هاليوم وبيغلب السعر التلقائي. القيود اللي انسجلت قبل ما بتتغيّر.</p>
+      {state.error && <p className="err" role="alert">{state.error}</p>}
+      <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'احفظ السعر'}</button>
+    </form>
+  );
+}
+
+export function AddCurrencyButton({ add, primary }: { add: Act; primary: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={primary ? 'btn btn-primary' : 'btn'} onClick={() => setOpen(true)}>أضف عملة</button>
+      {open && (
+        <Sheet title="عملة جديدة" onClose={() => setOpen(false)}>
+          <AddForm add={add} done={() => setOpen(false)} />
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function AddForm({ add, done }: { add: Act; done: () => void }) {
+  const [state, action, pending] = useActionState<RateState, FormData>(async (p, fd) => {
+    const r = await add(p, fd);
+    if (r.ok) done();
+    return r;
+  }, {});
+  return (
+    <form action={action} style={{ display: 'grid', gap: 14 }}>
+      <div className="field">
+        <label htmlFor="c-code">رمز العملة (3 لـ5 أحرف)</label>
+        <input id="c-code" name="code" className="input" required dir="ltr" maxLength={5} autoCapitalize="characters" autoComplete="off" />
+      </div>
+      {state.error && <p className="err" role="alert">{state.error}</p>}
+      <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'أضف'}</button>
+    </form>
+  );
+}
+
+/** The provider's link: written once, never shown again — only its last four characters. */
+export function ProviderButton({ hint, save, refresh, lastError }: { hint: string | null; save: Act; refresh: Act; lastError: string }) {
+  const [open, setOpen] = useState(false);
+  const [sState, sAction, sPending] = useActionState<RateState, FormData>(save, {});
+  const [rState, rAction, rPending] = useActionState<RateState, FormData>(refresh, {});
+  return (
+    <>
+      <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>مصدر الأسعار التلقائي</button>
+      {open && (
+        <Sheet title="مصدر الأسعار التلقائي" onClose={() => setOpen(false)}>
+          <p className="note">{hint ? `الرابط محفوظ ومخفي (آخره ${hint}). اكتب رابط جديد إذا بدك تغيّره.` : 'ما في رابط مكتوب. الأسعار بتنكتب بإيدك.'}</p>
+          <form action={sAction} style={{ display: 'grid', gap: 14 }}>
+            <div className="field">
+              <label htmlFor="p-url">رابط المصدر</label>
+              <input id="p-url" name="url" className="input" type="password" dir="ltr" autoComplete="off" placeholder="https://" required />
+            </div>
+            {sState.error && <p className="err" role="alert">{sState.error}</p>}
+            {sState.ok && <p className="note" role="status">انحفظ</p>}
+            <button className="btn btn-primary" type="submit" disabled={sPending}>احفظ الرابط</button>
+          </form>
+          <form action={rAction} style={{ display: 'grid', gap: 10, borderTop: '1px solid var(--sys-border)', paddingTop: 14 }}>
+            {lastError && <p className="err">{`آخر محاولة: ${lastError}`}</p>}
+            {rState.error && <p className="err" role="alert">{rState.error}</p>}
+            {rState.ok && <p className="note" role="status">{rState.note ?? 'تم'}</p>}
+            <button className="btn" type="submit" disabled={rPending || !hint}>{rPending ? 'لحظة…' : 'جيب الأسعار هلق'}</button>
+          </form>
+        </Sheet>
+      )}
+    </>
+  );
+}

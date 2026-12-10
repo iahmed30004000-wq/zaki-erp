@@ -39,24 +39,24 @@ model RolePermission {
 }
 
 model User {
-  id             String        @id @default(uuid())
-  email          String        @unique
-  name           String
-  passwordHash   String
-  roleId         String
+  id           String        @id @default(uuid())
+  email        String        @unique
+  name         String
+  passwordHash String
+  roleId       String
   /// ACTIVE | STOPPED
-  status         String        @default("ACTIVE")
+  status       String        @default("ACTIVE")
   /// The TOTP secret, sealed (AES-256-GCM). Null = no second step.
-  totpSealed     String?
-  failedLogins   Int           @default(0)
-  lockedUntil    DateTime?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  role           Role          @relation(fields: [roleId], references: [id])
-  scopes         UserScope[]
-  sessions       Session[]
-  layouts        UserLayout[]
-  savedFilters   SavedFilter[]
+  totpSealed   String?
+  failedLogins Int           @default(0)
+  lockedUntil  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  role         Role          @relation(fields: [roleId], references: [id])
+  scopes       UserScope[]
+  sessions     Session[]
+  layouts      UserLayout[]
+  savedFilters SavedFilter[]
 
   @@map("app_user")
 }
@@ -121,8 +121,8 @@ model Secret {
 }
 
 model LayoutPreset {
-  id     String @id @default(uuid())
-  roleId String
+  id      String @id @default(uuid())
+  roleId  String
   /// SIDEBAR | DASHBOARD | TABLE:<key> | PANEL
   surface String
   layout  Json
@@ -168,4 +168,75 @@ model SystemToken {
   createdAt  DateTime  @default(now())
 
   @@map("system_token")
+}
+
+/// One document = one balanced entry (02 §5.1). Append-only: a correction is a reversing entry that points at the original.
+model JournalEntry {
+  id           String        @id @default(uuid())
+  seq          BigInt        @unique @default(autoincrement())
+  occurredOn   DateTime      @db.Date
+  postedAt     DateTime      @default(now())
+  docType      String
+  docId        String
+  number       String?
+  memo         String?
+  /// Idempotency: posting the same key twice returns the first entry.
+  key          String        @unique
+  reversalOfId String?       @unique
+  createdById  String?
+  lines        JournalLine[]
+  reversalOf   JournalEntry? @relation("Reversal", fields: [reversalOfId], references: [id])
+  reversedBy   JournalEntry? @relation("Reversal")
+
+  @@index([docType, docId])
+  @@index([occurredOn])
+  @@map("journal_entry")
+}
+
+/// `amount` is signed in its own currency (debit +, credit −); `rate` is frozen when the line is written; Σ amountBase of an entry is exactly 0.
+model JournalLine {
+  id            String       @id @default(uuid())
+  entryId       String
+  pos           Int
+  account       String
+  amount        Decimal      @db.Decimal(18, 3)
+  currencyCode  String
+  rate          Decimal      @db.Decimal(24, 12)
+  amountBase    Decimal      @db.Decimal(18, 6)
+  walletId      String?
+  warehouseId   String?
+  itemId        String?
+  batchId       String?
+  expenseTypeId String?
+  partnerId     String?
+  receivableId  String?
+  countryId     String?
+  storeId       String?
+  campaignRef   String?
+  orderRef      String?
+  isCommission  Boolean      @default(false)
+  entry         JournalEntry @relation(fields: [entryId], references: [id])
+
+  @@index([entryId])
+  @@index([account, walletId])
+  @@index([storeId, account])
+  @@index([itemId, account])
+  @@map("journal_line")
+}
+
+/// «How many units of the base currency one unit of this currency is worth» on one day. AUTO is fetched; MANUAL is typed and wins.
+model ExchangeRate {
+  id           String   @id @default(uuid())
+  date         DateTime @db.Date
+  currencyCode String
+  rate         Decimal  @db.Decimal(24, 12)
+  kind         String
+  source       String?
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([date, currencyCode, kind])
+  @@index([currencyCode, date])
+  @@map("exchange_rate")
 }
