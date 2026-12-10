@@ -1115,3 +1115,104 @@ model TransferCost {
   @@index([transferId])
   @@map("transfer_cost")
 }
+
+/// Why goods left without a sale (02 §4.7): a list the owner edits. Each reason has the outcome the approver is offered first.
+model DamageReason {
+  id             String   @id @default(uuid())
+  name           String   @unique
+  /// LOSS COMPENSATED EXPENSE SOLD_OUTSIDE PARTNER
+  defaultOutcome String
+  /// The expense type an EXPENSE outcome is booked under.
+  expenseTypeId  String?
+  /// «أخرى بجملة»: the request must carry a sentence.
+  needsNote      Boolean  @default(false)
+  sortOrder      Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  @@map("damage_reason")
+}
+
+/// One document for every way goods leave without a sale (02 §4.7). While PENDING its lots are held (nothing else can take them); the second person decides.
+model DamageOrder {
+  id              String      @id @default(uuid())
+  number          String      @unique
+  /// MATERIAL BATCH_WHOLE BATCH_PART BATCH_COMPONENT TRANSFER_SHORTFALL
+  targetKind      String
+  warehouseId     String
+  itemId          String
+  itemVariantId   String?
+  batchId         String?
+  componentItemId String?
+  transferLineId  String?
+  qty             Decimal     @db.Decimal(18, 3)
+  /// Frozen at the approval: what the units were worth at their own batch prices.
+  valueBase       Decimal?    @db.Decimal(18, 6)
+  reasonId        String
+  note            String?
+  /// LOSS COMPENSATED EXPENSE SOLD_OUTSIDE PARTNER — set by the approver.
+  outcome         String?
+  debtorKind      String?
+  debtorRef       String?
+  receivableId    String?
+  partnerId       String?
+  walletId        String?
+  soldAmount      Decimal?    @db.Decimal(18, 3)
+  expenseTypeId   String?
+  reworkOrderId   String?
+  journalEntryId  String?
+  /// PENDING APPROVED REJECTED
+  status          String      @default("PENDING")
+  requestedById   String
+  requestedAt     DateTime    @default(now())
+  decidedById     String?
+  decidedAt       DateTime?
+  decisionNote    String?
+  lots            DamageLot[]
+
+  @@index([status])
+  @@index([batchId])
+  @@map("damage_order")
+}
+
+/// The exact units a damage order holds (and takes at the approval): one batch, one colour or size, a quantity.
+model DamageLot {
+  id            String      @id @default(uuid())
+  damageOrderId String
+  batchId       String
+  itemVariantId String?
+  qty           Decimal     @db.Decimal(18, 3)
+  order         DamageOrder @relation(fields: [damageOrderId], references: [id])
+
+  @@index([damageOrderId])
+  @@index([batchId])
+  @@map("damage_lot")
+}
+
+/// Money owed to us. COMPENSATION: a courier or a supplier will pay for goods; COURIER_STATEMENT arrives with S14.
+model Receivable {
+  id              String    @id @default(uuid())
+  number          String    @unique
+  /// COURIER_STATEMENT COMPENSATION
+  kind            String
+  /// COURIER SUPPLIER OTHER
+  debtorKind      String
+  debtorRef       String
+  storeId         String?
+  currencyCode    String
+  amount          Decimal   @db.Decimal(18, 3)
+  amountBase      Decimal   @db.Decimal(18, 6)
+  /// OPEN SETTLED WRITTEN_OFF
+  status          String    @default("OPEN")
+  docType         String
+  docId           String
+  openedOn        DateTime  @db.Date
+  settledOn       DateTime? @db.Date
+  settledWalletId String?
+  settledAmount   Decimal?  @db.Decimal(18, 3)
+  settleEntryId   String?
+  createdAt       DateTime  @default(now())
+
+  @@index([status, kind])
+  @@map("receivable")
+}

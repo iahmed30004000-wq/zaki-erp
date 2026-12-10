@@ -8,6 +8,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { D, ZERO, fixed, sum } from '../money/decimal';
 import { inTx } from '../tx';
 import { StockError } from './errors';
+import { freeQty, heldIn } from '../damage/holds';
 import { allocate, type Piece } from './fifo';
 import { writeMove } from './moves';
 
@@ -49,9 +50,11 @@ export function issueFifo(client: Client, input: IssueInput) {
 
     await tx.$queryRaw`SELECT id FROM batch WHERE "warehouseId" = ${input.warehouseId} AND "itemId" = ${input.itemId} AND "qtyOnHand" > 0 ORDER BY "fifoAt", "receivedAt", id FOR UPDATE`;
     const batches = await tx.batch.findMany({ where: { warehouseId: input.warehouseId, itemId: input.itemId, qtyOnHand: { gt: 0 } }, include: { variants: true } });
+    // units a pending damage holds are not free to take (02 §4.7)
+    const held = await heldIn(tx, batches.map((b) => b.id));
     const facts = batches.map((b) => ({
       id: b.id, fifoAt: b.fifoAt, receivedAt: b.receivedAt, qtyOnHand: b.qtyOnHand.toString(), valueBase: b.valueBase.toString(), costPending: b.costPending,
-      avail: variantId ? (b.variants.find((v) => v.itemVariantId === variantId)?.qtyOnHand.toString() ?? '0') : b.qtyOnHand.toString(),
+      avail: freeQty(b, variantId, held).toString(),
     }));
     const { pieces, shortfall } = allocate(facts, qty);
     if (shortfall.greaterThan(ZERO) && !input.allowShort) {

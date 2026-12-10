@@ -342,3 +342,20 @@ section.card[aria-label='المجموع'] .bigfig { font-size: 34px; }
   .route[data-state='SENT'] .rail::after { animation: drive 2.4s var(--zk-ease-standard) infinite alternate; }
   @keyframes drive { from { inset-inline-start: 0; } to { inset-inline-start: calc(100% - 12px); } }
 }
+
+/* ── damage (S11): the four big choices, a waiting card ── */
+.pick4 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pick4 button { display: grid; gap: 4px; justify-items: start; text-align: start; min-height: 88px; padding: 14px; border-radius: var(--zk-radius-lg, 16px); border: 1px solid var(--sys-border); background: var(--sys-surface); color: var(--sys-foreground); cursor: pointer; box-shadow: var(--zk-shadow-1, 0 1px 2px rgba(0,0,0,.06)); }
+.pick4 button b { color: var(--sys-heading); font-size: 16px; }
+.pick4 button small { color: var(--sys-muted, var(--sys-foreground)); font-size: 13px; }
+.pick4 button[aria-pressed='true'] { border-color: var(--sys-primary); background: var(--sys-primary-soft); }
+.effect { padding: 10px 12px; border-radius: 12px; background: var(--sys-primary-soft); color: var(--sys-heading); font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .pick4 button { transition: transform .15s var(--zk-ease-standard), border-color .15s; }
+  .pick4 button:active { transform: scale(.98); }
+}
+.kv { display: grid; gap: 0; margin: 0; }
+.kv > div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--sys-border); }
+.kv > div:last-child { border-bottom: 0; }
+.kv dt { color: var(--sys-muted, var(--sys-foreground)); flex: none; }
+.kv dd { margin: 0; text-align: end; color: var(--sys-heading); min-width: 0; overflow-wrap: anywhere; }

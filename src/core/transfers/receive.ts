@@ -6,10 +6,11 @@
  *     unit cost in = (value out × received ÷ sent + costs) ÷ received
  *
  * Journal `STOCK_* ← TRANSIT` for exactly what each arrival batch holds. A shortfall leaves the value of the missing units in TRANSIT («بالطريق») until the
- * damage document of S11 decides what it was; the line keeps both numbers. More than was sent is refused.
+ * damage document of S11 (opened here, waiting for a second person) decides what it was; the line keeps both numbers. More than was sent is refused.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
+import { openShortfalls } from '../damage/shortfall';
 import { valueLine } from '../assembly/common';
 import { post } from '../ledger/post';
 import { type Dec, D, ZERO, fixed, sum } from '../money/decimal';
@@ -145,6 +146,7 @@ export function receiveTransfer(client: Client, input: ReceiveCounts, userId: st
     }
     const status = different ? 'RECEIVED_WITH_DIFFERENCE' : 'RECEIVED';
     await tx.transfer.update({ where: { id: t.id }, data: { status, receivedAt: at, receivedById: userId } });
+    await openShortfalls(tx, { id: t.id, number: t.number, toWarehouseId: t.toWarehouseId }, userId);
     await audit(tx, { userId, action: 'transfer.receive', entity: 'Transfer', entityId: t.id, after: { number: t.number, status, batches: groups.size } });
     return { id: t.id, number: t.number, status };
   });
