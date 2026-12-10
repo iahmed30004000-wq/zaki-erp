@@ -595,7 +595,7 @@ test('S07: the owner types the partners and their shares (100 exactly), records 
   await expect(sh.getByText(/المجموع: 100/)).toBeVisible();
   await sh.getByRole('button', { name: 'احفظ' }).click();
   await expect(page.getByRole('listitem', { name: 'شريك تجريبي أ' })).toBeVisible();
-  await expect(page.getByText(/نصيب كل شريك بيظهر لما يتحسب الربح الحقيقي/)).toBeVisible();
+  await expect(page.getByText(/نصيب كل شريك بيظهر لما يتحسب الربح الحقيقي/)).toHaveCount(0); // since S16 the real profit is known, so the share is a number
   await checkLook(page, 'partners', 's07');
 
   // a draw: the wallet moves, the card shows it, and «بعد هالحركة» is drawn before it is saved
@@ -609,8 +609,10 @@ test('S07: the owner types the partners and their shares (100 exactly), records 
   if (shots) await page.screenshot({ path: 'docs/screens/s07-draw-new.png' });
   await dr.getByRole('button', { name: 'سجّل السحب' }).click();
   const card = page.getByRole('listitem', { name: 'شريك تجريبي أ' });
-  await expect(card.getByText('100.00')).toBeVisible();
-  await expect(card.getByText('—').first()).toBeVisible();
+  await expect(card.getByText('100.00').first()).toBeVisible();
+  await expect(card.getByText('مكسور عليه')).toBeVisible(); // his share of a profit that is not there yet is 0, so the draw is over it — shown, never refused
+  await expect(card.getByText('نصيبه')).toBeVisible();
+  await expect(card.getByText('—')).toHaveCount(0);
 
   // a mistake is not deleted: it is reversed with a reason, stays on the list marked, and the card goes back
   await page.getByText(/السحوبات والإيداعات/).click();
@@ -1127,6 +1129,41 @@ test('S15: «الإعلانات» says plainly it waits for a day of spend, open
   await page.goto('/money/ads?tab=approved');
   await expect(page.getByText('ما في معتمد لسا')).toBeVisible();
   await checkLook(page, 'approved', 's15');
+});
+
+test('S16: the owner reads the capital and opens a row, taps «كيف انحسب؟», reads the real profit by store and by product, and sees both on the home screen', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'رأس المال' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'الربح الحقيقي هالشهر' })).toBeVisible();
+  await expect(page.getByRole('alert', { name: 'تنبيه الدفاتر' })).toHaveCount(0); // the books close
+  await checkLook(page, 'home', 's16');
+
+  await page.goto('/money/capital');
+  await expect(page.getByRole('heading', { name: 'رأس المال', level: 1 })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'مكوّنات رأس المال' }).getByRole('listitem')).toHaveCount(6);
+  await expect(page.getByText('تحت الرقم، ما بينضاف عليه')).toBeVisible();
+  await checkLook(page, 'capital', 's16');
+  await page.getByRole('listitem').filter({ hasText: 'المحافظ' }).first().click();
+  await expect(page).toHaveURL(/open=wallets/);
+  await expect(page.getByRole('region', { name: 'صفوف البند' })).toBeVisible();
+  await checkLook(page, 'capital-open', 's16');
+  await page.getByRole('button', { name: 'كيف انحسب؟' }).first().click();
+  const how = page.getByRole('dialog', { name: 'كيف انحسب؟' });
+  await expect(how.getByText(/رأس المال = المحافظ/)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.goto('/money/profit');
+  await expect(page.getByRole('heading', { name: 'الأرباح', level: 1 })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'من شو انحسب' })).toBeVisible();
+  await checkLook(page, 'profit', 's16');
+  await page.getByRole('link', { name: 'حسب المنتج' }).click();
+  await expect(page).toHaveURL(/by=ITEM/);
+  await page.getByRole('link', { name: 'من البداية' }).click();
+  await expect(page.getByRole('region', { name: 'الربح الحقيقي' })).toBeVisible();
+  await checkLook(page, 'profit-all', 's16');
+  await page.getByRole('button', { name: 'كيف انحسب؟' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'كيف انحسب؟' }).getByText(/الربح الحقيقي =/)).toBeVisible();
 });
 
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {

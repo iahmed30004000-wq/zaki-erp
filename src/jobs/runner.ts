@@ -5,6 +5,7 @@
  */
 import { db } from '@/core/db';
 import { getSetting } from '@/core/settings/settings';
+import { capitalOncePerDay } from './capital-nightly';
 import { pullAdsOncePerDay } from './pull-ad-spend';
 import { runLinkPass } from './pass';
 import { rebuildOncePerDay } from './rebuild-allocations';
@@ -41,6 +42,11 @@ export function startRunner(): void {
       await pullAdsOncePerDay(db);
     } catch (e) {
       console.error('ad spend pass failed:', e instanceof Error ? e.message : 'unknown');
+    }
+    try {
+      await capitalOncePerDay(db);
+    } catch (e) {
+      console.error('capital night failed:', e instanceof Error ? e.message : 'unknown');
     }
     setTimeout(loop, wait * 1000).unref();
   };

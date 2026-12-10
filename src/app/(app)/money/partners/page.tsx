@@ -2,19 +2,20 @@ import { PartnersScreen } from '@/components/screens/PartnersScreen';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
 import { listMoves, statementOf } from '@/core/partners/partners';
+import { profitSinceLaunch } from '@/core/profit/real';
 import { todayOf } from '@/core/rates/rates';
 import { previewMoveAction, recordMoveAction, reverseMoveAction, saveSharesAction } from './actions';
 
 // Clarity check. Seen first: a card per partner (share, نصيبه, سحوباته, الرصيد or red «مكسور عليه») and «سحب جديد» · Behind a tap: «عدّل الشركاء» (names, shares, stop), the list of draws with «عكس», the store and the note of a draw.
 export default async function PartnersPage() {
   const me = await requirePermission('partners.draw');
-  const [statement, moves, wallets, stores, today] = await Promise.all([
-    // the real profit since the launch is computed by the profit step (S16); until then it is not known and nothing is invented
-    statementOf(db, null),
+  const today = await todayOf(db);
+  const [statement, moves, wallets, stores] = await Promise.all([
+    // a partner's share is of the real profit since the launch (02 §7)
+    profitSinceLaunch(db, today).then((p) => statementOf(db, p.real)),
     listMoves(db),
     db.wallet.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, currencyCode: true } }),
     db.storeMirror.findMany({ where: { isTest: false }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
-    todayOf(db),
   ]);
   return (
     <div className="page">

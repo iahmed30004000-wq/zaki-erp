@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createFakeOms } from '../../tools/fake-oms/oms';
 import { OMS } from '@/core/links/contract';
 import { registerLinkHandlers } from '@/core/links/handlers';
-import { acceptGap, inboxStatus, processInbox, receive, registerHandler, releaseHeld, skipStuck } from '@/core/links/inbox';
+import { acceptGap, forgetHandler, inboxStatus, processInbox, receive, registerHandler, releaseHeld, skipStuck } from '@/core/links/inbox';
 import { importRegistry } from '@/core/links/mirror';
 import { connOf, omsSend } from '@/core/links/oms-client';
 import { backoffSeconds, deliverOutbox, enqueue } from '@/core/links/outbox';
@@ -99,6 +99,7 @@ describe.runIf(hasDb)('the link to the order system (real Postgres, stand-in ord
   });
 
   it('an unknown type is stored and skipped; a type whose step is not built yet is held, then replayed in order when its handler arrives', async () => {
+    forgetHandler('order.facts'); // «known, step not built yet» is the state under test
     await receive(c(), 'D', [ev(1, 'never.heard.of', { x: 1 }), ev(2, 'order.facts', { n: 1 }), ev(3, 'store.changed', store('e-3')), ev(4, 'order.facts', { n: 2 })]);
     const r = await processInbox(c(), 'D');
     expect(r.stopped).toBe('NOTHING');

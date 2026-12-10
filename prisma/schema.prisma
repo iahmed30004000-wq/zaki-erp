@@ -1301,28 +1301,33 @@ model ReconDiff {
 
 /// An order of the order system, as the ERP sees it: ids, a number, the store. Never a customer field (02 §8).
 model OrderRef {
-  id          String         @id
-  orderNumber String?
-  storeId     String
-  state       String         @default("CONFIRMED")
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-  lines       OrderLineRef[]
-  lots        ShipLot[]
+  id           String         @id
+  orderNumber  String?
+  storeId      String
+  state        String         @default("CONFIRMED")
+  /// From `order.facts` (S16): what the customer pays, and the currency — only to expect the money of a delivered order; never a customer field.
+  total        Decimal?       @db.Decimal(18, 3)
+  deliveryFee  Decimal?       @db.Decimal(18, 3)
+  currencyCode String?
+  countryId    String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  lines        OrderLineRef[]
+  lots         ShipLot[]
 
   @@index([storeId])
   @@map("order_ref")
 }
 
 model OrderLineRef {
-  id            String   @id
-  orderId       String
-  itemId        String
-  itemVariantId String?
-  warehouseId   String
-  pieces        Int
+  id              String   @id
+  orderId         String
+  itemId          String
+  itemVariantId   String?
+  warehouseId     String
+  pieces          Int
   deliveredPieces Int?
-  order         OrderRef @relation(fields: [orderId], references: [id])
+  order           OrderRef @relation(fields: [orderId], references: [id])
 
   @@index([orderId])
   @@map("order_line_ref")
@@ -1440,15 +1445,15 @@ model StatementShare {
 
 /// A receipt of the order system's statement approval, into the wallet its user picked. One row per receipt id: a replay posts nothing.
 model StatementReceipt {
-  id            String           @id @default(uuid())
-  postingId     String
-  omsReceiptId  String           @unique
-  walletId      String
-  amount        Decimal          @db.Decimal(18, 3)
-  currencyCode  String
-  occurredOn    DateTime         @db.Date
-  entryId       String
-  posting       StatementPosting @relation(fields: [postingId], references: [id])
+  id           String           @id @default(uuid())
+  postingId    String
+  omsReceiptId String           @unique
+  walletId     String
+  amount       Decimal          @db.Decimal(18, 3)
+  currencyCode String
+  occurredOn   DateTime         @db.Date
+  entryId      String
+  posting      StatementPosting @relation(fields: [postingId], references: [id])
 
   @@index([postingId])
   @@map("statement_receipt")
@@ -1528,16 +1533,46 @@ model AdAccountLink {
 
 /// Derived: the commissions of an ad account's top-ups in a month, spread over that account's approved spend of the month by amount (02 §5.8). Rebuilt, never typed.
 model AdCommissionShare {
-  id          String   @id @default(uuid())
-  month       String
-  adWalletId  String
-  spendDayId  String
-  itemId      String?
-  storeId     String?
-  countryId   String?
-  amountBase  Decimal  @db.Decimal(18, 6)
-  createdAt   DateTime @default(now())
+  id         String   @id @default(uuid())
+  month      String
+  adWalletId String
+  spendDayId String
+  itemId     String?
+  storeId    String?
+  countryId  String?
+  amountBase Decimal  @db.Decimal(18, 6)
+  createdAt  DateTime @default(now())
 
   @@index([month, adWalletId])
   @@map("ad_commission_share")
+}
+
+/// The capital of one night, kept (02 §7): `capital` at that day's rates (what the screen shows), `ledgerBase` at the rates frozen on each line (what the nightly
+/// proof compares), and the six rows. Written once per day; a day is never rewritten.
+model CapitalSnapshot {
+  id         String   @id @default(uuid())
+  day        DateTime @unique @db.Date
+  capital    Decimal  @db.Decimal(18, 6)
+  ledgerBase Decimal  @db.Decimal(18, 6)
+  /// {wallets, finished, materials, wip, transit, receivables}
+  rows       Json
+  /// {shippedOut, deliveredNoStatement}
+  outside    Json
+  createdAt  DateTime @default(now())
+
+  @@map("capital_snapshot")
+}
+
+/// The nightly proof that the books close (job `ledger-integrity`): one row per run. A failed one is a red alert on the home screen until a later run passes.
+model IntegrityCheck {
+  id        String   @id @default(uuid())
+  day       DateTime @db.Date
+  ok        Boolean
+  /// [{code, message}] — empty when ok.
+  problems  Json
+  figures   Json
+  createdAt DateTime @default(now())
+
+  @@index([day])
+  @@map("integrity_check")
 }

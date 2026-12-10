@@ -46,6 +46,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'g-damage-reasons', href: '/general/damage-reasons', label: 'أسباب الإتلاف', short: 'الإتلاف', icon: 'close', permission: 'admin.damage_reasons', group: 'general' },
   { id: 'g-links', href: '/general/links', label: 'ربط المتاجر بالمخازن', short: 'ربط المخازن', icon: 'refresh', permission: 'admin.warehouses', group: 'general' },
   { id: 'g-stores', href: '/general/stores', label: 'المتاجر', icon: 'cloud', permission: 'links.manage', group: 'general' },
+  { id: 'capital', href: '/money/capital', label: 'رأس المال', icon: 'database', permission: 'capital.view', group: 'money' },
+  { id: 'profit', href: '/money/profit', label: 'الأرباح', icon: 'bar-chart', permission: 'profit.view', group: 'money' },
   { id: 'wallets', href: '/money/wallets', label: 'المحافظ', icon: 'inbox', permission: 'wallets.view', group: 'money' },
   { id: 'transfers', href: '/money/transfers', label: 'التحويلات', icon: 'arrow-left', permission: 'wallets.view', group: 'money' },
   { id: 'receivables', href: '/money/receivables', label: 'المستحقات', short: 'المستحقات', icon: 'inbox', permission: 'receivables.view', group: 'money' },
@@ -72,7 +74,11 @@ export interface SurfaceDef {
   entries: { id: string; label: string }[];
 }
 
-export const DASHBOARD_CARDS = [{ id: 'start', label: 'ابدأ من هون' }];
+export const DASHBOARD_CARDS = [
+  { id: 'start', label: 'ابدأ من هون' },
+  { id: 'capital', label: 'رأس المال' },
+  { id: 'profit', label: 'الربح الحقيقي هالشهر' },
+];
 export const USERS_COLUMNS = [
   { id: 'name', label: 'الاسم' },
   { id: 'email', label: 'الإيميل' },
