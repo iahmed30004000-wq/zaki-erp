@@ -44,3 +44,10 @@ export async function saveUserLayout(client: Client, userId: string, surface: st
 export async function resetUserLayout(client: Client, userId: string, surface: string): Promise<void> {
   await client.userLayout.deleteMany({ where: { userId, surface } });
 }
+
+/** The view (عجلة · شبكة · قائمة) this person last chose for a screen; the list view until they choose. */
+export async function viewOf(client: Client, userId: string, screen: string): Promise<'wheel' | 'grid' | 'list'> {
+  const row = await client.userLayout.findUnique({ where: { userId_surface: { userId, surface: `VIEW:${screen}` } } });
+  const v = (row?.layout as { view?: unknown } | null)?.view;
+  return v === 'wheel' || v === 'grid' || v === 'list' ? v : 'list';
+}

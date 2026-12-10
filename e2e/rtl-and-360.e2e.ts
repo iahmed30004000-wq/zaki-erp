@@ -179,6 +179,102 @@ test('S01: the owner types today’s rate and it shows as typed; the ledger scre
   await checkLook(page, 'ledger-empty', 's01');
 });
 
+test('S02: the owner builds the registry — a warehouse with its keeper and place, a country added from inside it, a unit, a supplier', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+
+  // countries start empty and calm
+  await page.goto('/general/countries');
+  await expect(page.getByText('ما في بلدان')).toBeVisible();
+  await checkLook(page, 'countries-empty', 's02');
+  await page.getByRole('button', { name: 'بلد جديد' }).click();
+  const country = page.getByRole('dialog', { name: 'بلد جديد' });
+  await country.getByLabel('اسم البلد').fill('الأردن');
+  await country.getByLabel('الرمز (حرفين أو ثلاثة)').fill('jo');
+  await country.getByLabel('رمز العملة').fill('jod');
+  await country.getByLabel('كم خانة بعد الفاصلة بعملته؟').fill('3');
+  await country.getByRole('button', { name: 'أضف', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'الأردن' })).toHaveCount(0); // list view shows rows, not headings
+  await expect(page.getByText('الأردن')).toBeVisible();
+
+  // a warehouse; the second country is created from inside the warehouse form
+  await page.goto('/general/warehouses');
+  await page.getByRole('button', { name: 'مخزن جديد' }).click();
+  const w = page.getByRole('dialog', { name: 'مخزن جديد' });
+  await w.getByLabel('اسم المخزن', { exact: true }).fill('مخزن عين ترما');
+  await w.getByLabel('المكان').fill('ريف دمشق');
+  await w.getByLabel('أو اسم الأمين مكتوب').fill('أبو أحمد');
+  await w.getByRole('combobox', { name: 'البلد' }).click();
+  await w.getByRole('combobox', { name: 'البلد' }).fill('سوريا');
+  await w.getByRole('button', { name: '+ جديد: سوريا' }).click();
+  const inline = page.getByRole('dialog', { name: 'جديد: سوريا' });
+  await inline.getByLabel('الرمز (حرفين أو ثلاثة)').fill('SY');
+  await inline.getByLabel('رمز العملة').fill('SYP');
+  await inline.getByLabel('كم خانة بعد الفاصلة بعملته؟').fill('0');
+  await inline.getByRole('button', { name: 'أضف' }).click();
+  await expect(w.getByRole('combobox', { name: 'البلد' })).toHaveValue('سوريا');
+  await w.getByRole('button', { name: 'أضف', exact: true }).click();
+  await expect(page.getByText('مخزن عين ترما')).toBeVisible();
+  await expect(page.getByText('سوريا · ريف دمشق')).toBeVisible();
+  await checkLook(page, 'warehouses', 's02');
+
+  // the same list as a grid, and the choice is remembered
+  const saved = page.waitForResponse((r) => r.url().includes('/api/me/view') && r.request().method() === 'PUT');
+  await page.getByRole('button', { name: 'شبكة' }).click();
+  await expect(page.locator('.grid')).toBeVisible();
+  expect((await saved).ok()).toBe(true);
+  await page.reload();
+  await expect(page.locator('.grid')).toBeVisible();
+  await checkLook(page, 'warehouses-grid', 's02');
+
+  // a duplicate name in the same country is refused with a sentence
+  await page.getByRole('button', { name: 'مخزن جديد' }).click();
+  const dup = page.getByRole('dialog', { name: 'مخزن جديد' });
+  await dup.getByLabel('اسم المخزن', { exact: true }).fill('مخزن عين ترما');
+  await dup.getByRole('combobox', { name: 'البلد' }).click();
+  await dup.getByRole('option', { name: 'سوريا' }).click();
+  await dup.getByRole('button', { name: 'أضف', exact: true }).click();
+  await expect(dup.getByText('فيه مخزن بهالاسم بنفس البلد')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // a unit that converts, a supplier
+  await page.goto('/general/units');
+  await page.getByRole('button', { name: 'وحدة جديدة' }).click();
+  const u = page.getByRole('dialog', { name: 'وحدة جديدة' });
+  await u.getByLabel('اسم الوحدة').fill('علبة');
+  await u.getByRole('combobox', { name: 'بتتحول لأي وحدة أصغر؟' }).click();
+  await u.getByRole('option', { name: 'مل' }).click();
+  await u.getByLabel('كم وحدة صغيرة بالواحدة؟').fill('30');
+  await u.getByRole('button', { name: 'أضف', exact: true }).click();
+  await expect(page.getByText('30 مل')).toBeVisible();
+  await expect(page.getByText('1000 مل')).toBeVisible(); // the seeded لتر
+  await checkLook(page, 'units', 's02');
+
+  await page.goto('/general/suppliers');
+  await page.getByRole('button', { name: 'مورّد جديد' }).click();
+  const sup = page.getByRole('dialog', { name: 'مورّد جديد' });
+  await sup.getByLabel('الاسم', { exact: true }).fill('مصنع النور');
+  await sup.getByLabel('نوعه').selectOption('FACTORY');
+  await sup.getByRole('button', { name: 'أضف', exact: true }).click();
+  await expect(page.getByText('مصنع النور')).toBeVisible();
+
+  // the seeded lists are there, editable
+  await page.goto('/general/expense-types');
+  await expect(page.getByText('إيجار مخزن')).toBeVisible();
+  await checkLook(page, 'expense-types', 's02');
+
+  // stopping: a country with a working warehouse is refused, naming the count; the empty warehouse stops and says «موقوف»
+  await page.goto('/general/countries');
+  await page.getByRole('button', { name: 'عدّل' }).last().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'وقّفه' }).click();
+  await expect(page.getByText('فيه 1 مخزن شغّال')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.goto('/general/warehouses');
+  await page.getByRole('button', { name: 'عدّل' }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'وقّفه' }).click();
+  await expect(page.getByText('موقوف').first()).toBeVisible();
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();

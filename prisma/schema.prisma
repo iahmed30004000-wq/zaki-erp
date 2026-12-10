@@ -240,3 +240,102 @@ model ExchangeRate {
   @@index([currencyCode, date])
   @@map("exchange_rate")
 }
+
+/// الإدارة العامة (02 §6): the lists every form names. Nothing here is ever deleted: a row is stopped (`isActive = false`).
+model Country {
+  id           String      @id @default(uuid())
+  code         String      @unique
+  name         String      @unique
+  currencyCode String
+  /// Places after the decimal point of this country's currency (a fact of the currency, typed by the owner).
+  minorUnit    Int
+  timezone     String
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  warehouses   Warehouse[]
+  suppliers    Supplier[]
+
+  @@map("country")
+}
+
+model Warehouse {
+  id           String   @id @default(uuid())
+  countryId    String
+  name         String
+  place        String?
+  /// The keeper is a person with a login, or just a typed name.
+  keeperUserId String?
+  keeperName   String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  country      Country  @relation(fields: [countryId], references: [id])
+
+  @@unique([countryId, name])
+  @@map("warehouse")
+}
+
+/// «لتر = 1000 مل»: `baseUnitId` + `factor` (how many base units one of this is). One level only.
+model Unit {
+  id         String   @id @default(uuid())
+  name       String   @unique
+  baseUnitId String?
+  factor     Decimal? @db.Decimal(18, 6)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  baseUnit   Unit?    @relation("UnitBase", fields: [baseUnitId], references: [id])
+  derived    Unit[]   @relation("UnitBase")
+
+  @@map("unit")
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String
+  /// MATERIAL PRODUCT BOTH
+  kind      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@unique([name, kind])
+  @@map("category")
+}
+
+model Supplier {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  /// SUPPLIER FACTORY
+  kind      String
+  /// How to reach them: free text the owner types (a business contact, never a customer).
+  contact   String?
+  countryId String?
+  note      String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  country   Country? @relation(fields: [countryId], references: [id])
+
+  @@map("supplier")
+}
+
+/// The lines of a batch's cost (02 §6): خام، تصنيع، تغليف…
+model CostType {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  sortOrder Int
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@map("cost_type")
+}
+
+/// An expense's type with its default level (GENERAL COUNTRY WAREHOUSE STORE) and split (EQUAL BY_ORDERS BY_SALES PERCENT).
+model ExpenseType {
+  id           String   @id @default(uuid())
+  name         String   @unique
+  group        String
+  defaultLevel String
+  defaultSplit String
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  @@map("expense_type")
+}

@@ -4,7 +4,12 @@ import { stripComments } from './files';
 /** Every route handler asks who is calling first: it is wrapped in `withAuth(`, or it is on the explicit public list. */
 export function routeAsksWho(source: string, path: string, publicRoutes: readonly string[]): boolean {
   if (publicRoutes.some((p) => path.includes(p))) return true;
-  return /\bwithAuth\s*\(/.test(stripComments(source));
+  const code = stripComments(source);
+  // a handler written as a plain function has no wrapper at all
+  if (/export\s+(?:async\s+)?function\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/.test(code)) return false;
+  const handlers = (code.match(/export\s+const\s+(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/g) ?? []).length;
+  const wrapped = (code.match(/\bwithAuth\s*(?:<[^>()]*>)?\s*\(/g) ?? []).length;
+  return handlers > 0 && wrapped >= handlers;
 }
 
 /** Every exported server action starts with a question to the guard, unless it is one of the named public ones. */
