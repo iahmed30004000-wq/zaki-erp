@@ -16,6 +16,7 @@ export interface NavItem {
 
 export const NAV_GROUPS: { key: string; label: string }[] = [
   { key: 'home', label: 'الرئيسية' },
+  { key: 'general', label: 'الإدارة العامة' },
   { key: 'money', label: 'المال' },
   { key: 'me', label: 'أنا' },
   { key: 'admin', label: 'الإعدادات' },
@@ -23,6 +24,13 @@ export const NAV_GROUPS: { key: string; label: string }[] = [
 
 export const NAV_ITEMS: NavItem[] = [
   { id: 'home', href: '/', label: 'الرئيسية', icon: 'bar-chart', permission: 'dashboard.view', group: 'home' },
+  { id: 'g-countries', href: '/general/countries', label: 'البلدان', icon: 'cloud', permission: 'admin.countries', group: 'general' },
+  { id: 'g-warehouses', href: '/general/warehouses', label: 'المخازن', icon: 'inbox', permission: 'admin.warehouses', group: 'general' },
+  { id: 'g-units', href: '/general/units', label: 'الوحدات', icon: 'filter', permission: 'admin.units', group: 'general' },
+  { id: 'g-categories', href: '/general/categories', label: 'التصنيفات', icon: 'database', permission: 'admin.units', group: 'general' },
+  { id: 'g-suppliers', href: '/general/suppliers', label: 'الموردون والمصانع', short: 'الموردون', icon: 'user', permission: 'admin.suppliers', group: 'general' },
+  { id: 'g-cost-types', href: '/general/cost-types', label: 'أنواع تكاليف الدفعة', short: 'التكاليف', icon: 'bar-chart', permission: 'admin.cost_types', group: 'general' },
+  { id: 'g-expense-types', href: '/general/expense-types', label: 'أنواع المصاريف', short: 'المصاريف', icon: 'time', permission: 'admin.expense_types', group: 'general' },
   { id: 'rates', href: '/admin/rates', label: 'أسعار الصرف', short: 'الصرف', icon: 'refresh', permission: 'rates.view', group: 'money' },
   { id: 'ledger', href: '/money/ledger', label: 'دفتر القيود', short: 'القيود', icon: 'database', permission: 'ledger.view', group: 'money' },
   { id: 'mine', href: '/me/layout', label: 'ترتيبي', icon: 'user', permission: null, group: 'me' },

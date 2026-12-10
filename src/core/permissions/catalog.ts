@@ -20,6 +20,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: 'admin.units', label: 'الوحدات والتصنيفات' },
       { key: 'admin.suppliers', label: 'الموردين والمصانع' },
       { key: 'admin.expense_types', label: 'أنواع المصاريف' },
+      { key: 'admin.cost_types', label: 'أنواع تكاليف الدفعة' },
     ],
   },
   {
@@ -133,7 +134,7 @@ export const SYSTEM_ROLE_SEEDS: SystemRoleSeed[] = [
     name: 'محاسب',
     keys: [
       ...READ, 'costs.view', 'wallets.view', 'wallets.manage', 'wallets.move', 'wallets.transfer', 'closing.record', 'closing.approve',
-      'expenses.create', 'expenses.void', 'ads.topup', 'ads.approve', 'receivables.view', 'receivables.settle', 'partners.manage',
+      'admin.expense_types', 'admin.cost_types', 'expenses.create', 'expenses.void', 'ads.topup', 'ads.approve', 'receivables.view', 'receivables.settle', 'partners.manage',
       'partners.draw', 'rates.view', 'rates.manage', 'capital.view', 'profit.view', 'analytics.view', 'ledger.view', 'audit.view',
     ],
   },

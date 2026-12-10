@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Sheet } from './Sheet';
 
 export interface Option {
@@ -28,6 +28,8 @@ export function CreatableSelect({ label, options, value, onChange, onCreate, cre
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // closing the sheet hands focus back to the box; that must not reopen the list over the row just chosen
+  const quiet = useRef(false);
   const q = text.trim();
   const matches = useMemo(() => options.filter((o) => o.label.includes(q)), [options, q]);
   const exact = options.some((o) => o.label === q);
@@ -37,6 +39,8 @@ export function CreatableSelect({ label, options, value, onChange, onCreate, cre
     try {
       const row = await onCreate(name, extra);
       onChange(row.id);
+      quiet.current = true;
+      setTimeout(() => { quiet.current = false; }, 100);
       setCreating(null);
       setText('');
       setOpen(false);
@@ -57,7 +61,7 @@ export function CreatableSelect({ label, options, value, onChange, onCreate, cre
         autoComplete="off"
         placeholder={placeholder}
         value={open ? text : current?.label ?? text}
-        onFocus={() => { setOpen(true); setText(''); }}
+        onFocus={() => { if (quiet.current) return; setOpen(true); setText(''); }}
         onChange={(e) => { setText(e.target.value); setOpen(true); }}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
       />

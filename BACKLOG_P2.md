@@ -15,3 +15,10 @@ Each line: what · where it was seen · why it was not done now.
 - **«دفتر القيود» shows the document type as its identifier** (`docType`) until each document step (S05 onwards) gives its documents an Arabic name; the lines already show Arabic account names.
 - **A stale/yesterday rate is never used to post.** `post()` refuses a day with no rate (`RATE_REQUIRED`), as the plan says; if the owner finds that too strict on weekends, the choice «use the last known rate» must be his, as a setting.
 - **Money in the ledger is limited to three decimal places per line** (the column type); a caller with more places must round first (the refusal says so). Check against any currency with a smaller minor unit when wallets arrive (S05).
+
+## From S02 (the registry)
+- **S08 must register the warehouse stock counter** (`registerStockCounter` in `src/core/registry/holds.ts`). Until then a warehouse is protected from being stopped by the ledger value of its stock accounts only; units come with the batch tables. The test «a warehouse that holds units cannot be stopped» already proves the seam.
+- **The seven list pages share one route `/general/[list]`** (the plan names seven page files; one dynamic page with the lists described as data serves them all and a new field is one edit).
+- **Supplier contact is a free-text `contact` field**, not `phone`: the plan's model had `phone`, but the public-repo rule «no phone anywhere» is simpler to keep with one text field the owner fills in his own database.
+- **Stores, store↔warehouse links and a keeper's scope (`UserScope` screen)** belong to S03 (the link) and are not in S02: no store exists in the ERP before the order system is linked.
+- **Seeds are in the migration** (`0003_registry`) rather than a TypeScript seed file, so every database — including ones set up before S02 — gets the labelled defaults once, and nothing re-creates a row the owner renamed or stopped. Expense-type default levels and splits are labelled samples for the owner to confirm.

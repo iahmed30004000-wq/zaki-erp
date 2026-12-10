@@ -32,6 +32,10 @@ describe('every door asks «who are you and what may you do»', () => {
     expect(routeAsksWho('export async function GET() { return Response.json({}) }', 'src/app/api/x/route.ts', PUBLIC_ROUTES)).toBe(false);
     expect(routeAsksWho('export const GET = withAuth(null, async () => Response.json({}))', 'src/app/api/x/route.ts', PUBLIC_ROUTES)).toBe(true);
     expect(routeAsksWho('// withAuth( is mentioned only in a comment\nexport async function GET() {}', 'src/app/api/x/route.ts', PUBLIC_ROUTES)).toBe(false);
+    // one wrapped handler does not excuse an unwrapped one in the same file; a generic wrapper still counts
+    expect(routeAsksWho('export const GET = withAuth(null, async () => Response.json({}))\nexport async function POST() { return Response.json({}) }', 'src/app/api/x/route.ts', PUBLIC_ROUTES)).toBe(false);
+    expect(routeAsksWho('export const GET = withAuth(null, async () => Response.json({}))\nexport const POST = async () => Response.json({})', 'src/app/api/x/route.ts', PUBLIC_ROUTES)).toBe(false);
+    expect(routeAsksWho('export const GET = withAuth<Ctx>(null, async () => Response.json({}))\nexport const POST = withAuth<Ctx>(null, async () => Response.json({}))', 'src/app/api/x/route.ts', PUBLIC_ROUTES)).toBe(true);
     expect(unguardedActions("'use server'\nexport async function drop(id: string) {\n  await db.user.delete({ where: { id } })\n}", PUBLIC_ACTIONS)).toEqual(['drop']);
     expect(unguardedActions("export async function ok() {\n  await requirePermission('x')\n}", PUBLIC_ACTIONS)).toEqual([]);
     expect(pageAsksWho('export default async function P() { return null }')).toBe(false);
