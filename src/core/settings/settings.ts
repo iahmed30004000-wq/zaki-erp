@@ -102,6 +102,10 @@ export const SETTING_DEFAULTS = {
   'capital.snapshotAt': '23:30',
   'capital.drillTake': 60,
   'profit.listTake': 30,
+  /** Analytics (02 §7, 04-ui): a figure on fewer orders than `minSample` says «عيّنة صغيرة»; the age buckets (days) of the stock tab; how many rows a table shows first. */
+  'analytics.minSample': 30,
+  'analytics.agingBuckets': '30,60,90',
+  'analytics.topRows': 25,
   /** The expense types of the order system's payouts (a role, never a person). */
   'payout.type.commission': 'عمولات موظفين',
   'payout.type.payslip': 'رواتب',

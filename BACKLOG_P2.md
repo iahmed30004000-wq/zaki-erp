@@ -153,3 +153,9 @@ Each line: what · where it was seen · why it was not done now.
 - The profit screen's by-store / by-product / by-country rows are the day-to-day profit (income at the statement, cost at delivery); the real profit above differs from them by goods shipped and not yet paid for. A bridge row «بضاعة مشحونة» between the two would make that visible.
 - Profit has no country/store filter on the three-term real profit yet (the period is the only filter); the by-node rows cover those.
 - A warehouse filter on capital attributes goods on the road to the warehouse they left from.
+
+## From S17 (analytics)
+- «مواد قرّبت تخلص» (the Workspace's low-stock report) is not ported: an item has no low-stock threshold in the ERP yet. It needs one field on the item (and its edit sheet) — a P2 step of its own.
+- A store linked to two warehouses is read at the warehouse level through the store's whole expense (the split between its warehouses is not apportioned back); exact for the usual one-warehouse-per-store case.
+- Profit per product leaves out damage losses (the plan's formula has none); they show on the waste tab. A bridge line on the product table would show both.
+- The tables are lists of rows (one per line, phone first); a CSV export of each tab is not built.

@@ -1166,6 +1166,41 @@ test('S16: the owner reads the capital and opens a row, taps «كيف انحسب
   await expect(page.getByRole('dialog', { name: 'كيف انحسب؟' }).getByText(/الربح الحقيقي =/)).toBeVisible();
 });
 
+test('S17: «التحليلات» has five tabs, a level chip and a period; each tab says its finding (or that there is nothing yet) and keeps the table and the formula behind a tap', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/analytics');
+  await expect(page).toHaveURL(/\/analytics\/products/);
+  await expect(page.getByRole('heading', { name: 'التحليلات', level: 1 })).toBeVisible();
+  const tabs = page.getByRole('group', { name: 'التبويب' });
+  for (const name of ['المنتجات', 'الإعلانات', 'المخزون والعمر', 'الهدر', 'المصاريف']) await expect(tabs.getByRole('link', { name })).toBeVisible();
+  const findingOrEmpty = page.getByRole('region', { name: 'الخلاصة' }).or(page.getByRole('heading', { name: /ما في/ }));
+  await expect(findingOrEmpty.first()).toBeVisible();
+  await checkLook(page, 'products', 's17');
+
+  // the level chip: بلد shows the countries of the registry; the page keeps its tab
+  await page.getByRole('group', { name: 'المستوى' }).getByRole('link', { name: 'بلد' }).click();
+  await expect(page).toHaveURL(/level=COUNTRY/);
+  await expect(page.getByRole('group', { name: 'بلد' }).getByRole('link').first()).toBeVisible();
+  await checkLook(page, 'level', 's17');
+
+  // the stock tab always has buckets once something was received; the formula is one tap away
+  await page.goto('/analytics/stock');
+  await expect(page.getByRole('region', { name: 'الخلاصة' }).or(page.getByRole('heading', { name: /ما في/ })).first()).toBeVisible();
+  const behind = page.getByText('الجداول والمعادلة');
+  if (await behind.count()) {
+    await behind.click();
+    await expect(page.getByLabel('المعادلة')).toContainText('عمر التخزين');
+  }
+  await checkLook(page, 'stock', 's17');
+
+  for (const [path, shot] of [['ads', 'ads'], ['waste', 'waste'], ['expenses', 'expenses']] as const) {
+    await page.goto(`/analytics/${path}`);
+    await expect(page.getByRole('region', { name: 'الخلاصة' }).or(page.getByRole('heading', { name: /ما في/ })).first()).toBeVisible();
+    await checkLook(page, shot, 's17');
+  }
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();

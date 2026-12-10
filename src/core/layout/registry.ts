@@ -36,6 +36,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'moves', href: '/stock/moves', label: 'حركات المخزون', short: 'الحركات', icon: 'history', permission: 'items.view', group: 'stock' },
   { id: 'items', href: '/stock/items', label: 'الأصناف', icon: 'database', permission: 'items.view', group: 'stock' },
   { id: 'unlinked', href: '/stock/unlinked', label: 'منتجات بلا ربط', short: 'بلا ربط', icon: 'refresh', permission: 'items.manage', group: 'stock' },
+  { id: 'analytics', href: '/analytics', label: 'التحليلات', icon: 'bar-chart', permission: 'analytics.view', group: 'general' },
   { id: 'g-countries', href: '/general/countries', label: 'البلدان', icon: 'cloud', permission: 'admin.countries', group: 'general' },
   { id: 'g-warehouses', href: '/general/warehouses', label: 'المخازن', icon: 'inbox', permission: 'admin.warehouses', group: 'general' },
   { id: 'g-units', href: '/general/units', label: 'الوحدات', icon: 'filter', permission: 'admin.units', group: 'general' },
