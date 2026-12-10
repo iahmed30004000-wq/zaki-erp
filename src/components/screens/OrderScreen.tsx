@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { ListPicker } from '@/components/screens/ListPicker';
 import { ComponentLines, usePull } from '@/components/screens/NewAssembly';
+import { ProductTile } from '@/components/ui/ProductTile';
 import { Sheet } from '@/components/ui/Sheet';
 import { formatDecimalString } from '@/core/money/format';
 import type { ComponentsAnswer, PullPreview } from '@/core/assembly/suggest';
@@ -50,19 +51,27 @@ export function OrderScreen({ order, wallets, today, can, components, preview, p
   const empty = order.materials.length === 0 && (order.costs?.length ?? 0) === 0;
   return (
     <div style={{ display: 'grid', gap: 14 }}>
-      <div className="btn-row">
-        <span className={`chip ${open ? 'chip-warn' : order.status === 'DONE' ? 'chip-ok' : ''}`}>{STATUS[order.status]}</span>
-        {order.incompleteCost && <span className="chip chip-warn">كلفة ناقصة</span>}
-      </div>
-
-      {order.wip !== null && (
-        <div className="card" style={{ display: 'grid', gap: 6 }}>
-          <span className="note">{open ? 'قيمة اللي انسحب لهلّق' : order.unitCost ? 'كلفة القطعة' : 'القيمة'}</span>
-          <span className="bigfig">{ltr(fig(open ? order.wip : order.unitCost ?? order.wip, open ? 3 : 4))}</span>
-          {!open && order.producedQty && <span className="note">{ltr(fig(order.producedQty))} قطعة</span>}
+      <section className="hero" aria-label="ملخّص الأمر">
+        <div className="hero-top">
+          <ProductTile name={order.productName} size="lg" />
+          <div className="grow">
+            <span className="note">{order.wip !== null ? (open ? 'قيمة اللي انسحب لهلّق' : order.unitCost ? 'كلفة القطعة' : 'القيمة') : 'القطع اللي طلعت'}</span>
+            {order.wip !== null
+              ? <span className="hero-fig">{ltr(fig(open ? order.wip : order.unitCost ?? order.wip, open ? 3 : 4))}</span>
+              : <span className="hero-fig">{ltr(fig(order.producedQty ?? '0'))}<small>قطعة</small></span>}
+          </div>
         </div>
-      )}
-      {!open && order.producedQty && order.wip === null && <div className="card"><span className="bigfig">{ltr(fig(order.producedQty))}</span><span className="note"> قطعة طلعت</span></div>}
+        <div className="hero-sub">
+          <span className={`chip chip-big chip-dot ${open ? 'chip-warn' : order.status === 'DONE' ? 'chip-ok' : 'chip-bad'}`}>{STATUS[order.status]}</span>
+          {order.incompleteCost && <span className="chip chip-big chip-warn">كلفة ناقصة</span>}
+          {!open && order.producedQty && order.wip !== null && <span className="chip chip-big">{ltr(fig(order.producedQty))} قطعة</span>}
+        </div>
+        <div className="steps" aria-label="مراحل الأمر">
+          <span className="step" data-done={order.materials.length > 0}><i />سحب المواد</span>
+          <span className="step" data-done={(order.costs?.length ?? 0) > 0}><i />الكلف</span>
+          <span className="step" data-done={order.status === 'DONE'}><i />جاهز</span>
+        </div>
+      </section>
 
       <details className="card" open={open && order.materials.length > 0}>
         <summary>المواد المسحوبة ({order.materials.length})</summary>
@@ -70,7 +79,11 @@ export function OrderScreen({ order, wallets, today, can, components, preview, p
           {order.materials.length === 0 && <p className="note">ما انسحب شي لسا.</p>}
           {order.materials.map((m) => (
             <div key={m.materialItemId} className="mv-row">
-              <div className="mv-main"><span className="grow"><b>{m.name}</b><br /><small className="note">{ltr(fig(m.qty))} {m.unitName}{m.value !== null ? <> · {ltr(fig(m.value))}</> : null}</small></span></div>
+              <div className="mat">
+                <ProductTile name={m.name} size="sm" />
+                <span className="grow"><b>{m.name}</b>{m.value !== null && <small className="note">{ltr(fig(m.value))}</small>}</span>
+                <span className="mat-qty">{ltr(fig(m.qty))}<small>{m.unitName}</small></span>
+              </div>
               <details>
                 <summary>من وين؟</summary>
                 <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>

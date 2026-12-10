@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
+import { ProductTile } from '@/components/ui/ProductTile';
 import { Viewable, type View } from '@/components/ui/ViewSwitch';
 import { formatDecimalString } from '@/core/money/format';
 import type { ComponentLine, ComponentsAnswer, PullPreview } from '@/core/assembly/suggest';
@@ -15,13 +16,14 @@ const ltr = (s: string) => <bdi dir="ltr">{s}</bdi>;
 export function ProductPicker({ products, initialView, onPick }: { products: ProductChoice[]; initialView: View; onPick: (id: string) => void }) {
   const card = (p: ProductChoice) => (
     <button type="button" className="card item-card" style={{ display: 'grid', gap: 8, textAlign: 'start', width: '100%' }} onClick={() => onPick(p.id)}>
+      <ProductTile name={p.name} size="lg" />
       <h2>{p.name}</h2>
       <p className="note">{ltr(p.sku)}</p>
       <span className="chip chip-ok">اختار هالمنتج</span>
     </button>
   );
   const row = (p: ProductChoice) => (
-    <button type="button" className="grow btn btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => onPick(p.id)}><b>{p.name}</b> <small className="note">{ltr(p.sku)}</small></button>
+    <button type="button" className="grow btn btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => onPick(p.id)}><ProductTile name={p.name} size="sm" /><b>{p.name}</b> <small className="note">{ltr(p.sku)}</small></button>
   );
   if (products.length === 0) return <div className="empty"><h2>ما في منتجات</h2><p>اربط مدير الطلبات أو أضف منتج من «الأصناف».</p></div>;
   return <Viewable screen="stock/assembly-new" initial={initialView} items={products} id={(p) => p.id} card={card} row={row} title={(p) => p.name} label="المنتجات" />;
@@ -50,6 +52,7 @@ export function ComponentLines({ lines, qty, ticked, problems, canLink, productN
             <div className="mv-main">
               <label className="check grow" style={{ opacity: out ? 0.5 : 1 }}>
                 <input type="checkbox" checked={!!ticked[l.itemId]} disabled={out} onChange={(e) => onTick(l.itemId, e.target.checked)} aria-label={`علّم ${l.name}`} />
+                <ProductTile name={l.name} size="sm" />
                 <span><b>{l.name}</b></span>
               </label>
               {out ? <span className="chip chip-bad">خالص</span> : (

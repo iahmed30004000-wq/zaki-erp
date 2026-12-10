@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { listOrders } from '@/core/assembly/view';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
+import { ProductTile } from '@/components/ui/ProductTile';
 import { formatDecimalString } from '@/core/money/format';
 
 const fig = (v: string) => formatDecimalString(v, 3).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
@@ -43,14 +44,16 @@ export default async function AssemblyPage({ searchParams }: { searchParams: Pro
       {rows.length === 0 ? (
         <div className="empty"><h2>{done ? 'ما في أوامر خلصت' : 'ما في أوامر قيد التجميع'}</h2><p>{done ? 'أول ما تخلّص أمر بيظهر هون.' : 'ابدأ بـ«أمر تجميع جديد».'}</p></div>
       ) : (
-        <div className="card" role="list" aria-label="الأوامر">
+        <div className="order-list" role="list" aria-label="الأوامر">
           {rows.map((r) => (
-            <Link key={r.id} href={`/stock/assembly/${r.id}`} className="mv-row" role="listitem" aria-label={`أمر ${r.number}`} style={{ display: 'grid', gap: 4 }}>
-              <div className="mv-main">
-                <span className="grow"><b>{r.productName}</b><br /><small className="note"><bdi dir="ltr">{r.number}</bdi> · {r.warehouseName}{r.producedQty ? <> · <bdi dir="ltr">{fig(r.producedQty)}</bdi> قطعة</> : null}</small></span>
-                <span className={`chip ${r.status === 'OPEN' ? 'chip-warn' : r.status === 'DONE' ? 'chip-ok' : ''}`}>{STATUS[r.status]}</span>
-              </div>
-              {r.incompleteCost && <span className="chip chip-warn">كلفة ناقصة</span>}
+            <Link key={r.id} href={`/stock/assembly/${r.id}`} className="order-row" role="listitem" aria-label={`أمر ${r.number}`}>
+              <ProductTile name={r.productName} size="md" />
+              <span className="grow"><b>{r.productName}</b><small className="note"><bdi dir="ltr">{r.number}</bdi> · {r.warehouseName}</small></span>
+              <span className="side-fig">
+                {r.producedQty ? <b><bdi dir="ltr">{fig(r.producedQty)}</bdi></b> : r.wip ? <b><bdi dir="ltr">{fig(r.wip)}</bdi></b> : null}
+                <span className={`chip chip-dot ${r.status === 'OPEN' ? 'chip-warn' : r.status === 'DONE' ? 'chip-ok' : 'chip-bad'}`}>{STATUS[r.status]}</span>
+                {r.incompleteCost && <span className="chip chip-warn">كلفة ناقصة</span>}
+              </span>
             </Link>
           ))}
         </div>
