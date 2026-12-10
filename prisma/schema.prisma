@@ -1,0 +1,171 @@
+// The ERP «الإدارة العامة» — platform models (S00). Domain models arrive step by step, each in its own
+// hand-written migration. Rows are stopped, never deleted; the audit log is append-only (a trigger guards it).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Role {
+  id           String           @id @default(uuid())
+  name         String           @unique
+  isSystem     Boolean          @default(false)
+  /// A seeded system role keeps its code even when the owner renames it («إرجاع للافتراضي» uses it). Null for roles the owner made.
+  systemCode   String?          @unique
+  /// The theme new users of this role start with; null = «تلقائي».
+  defaultTheme String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  permissions  RolePermission[]
+  users        User[]
+  presets      LayoutPreset[]
+  savedFilters SavedFilter[]
+
+  @@map("role")
+}
+
+model RolePermission {
+  id         String @id @default(uuid())
+  roleId     String
+  permission String
+  role       Role   @relation(fields: [roleId], references: [id])
+
+  @@unique([roleId, permission])
+  @@map("role_permission")
+}
+
+model User {
+  id             String        @id @default(uuid())
+  email          String        @unique
+  name           String
+  passwordHash   String
+  roleId         String
+  /// ACTIVE | STOPPED
+  status         String        @default("ACTIVE")
+  /// The TOTP secret, sealed (AES-256-GCM). Null = no second step.
+  totpSealed     String?
+  failedLogins   Int           @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  role           Role          @relation(fields: [roleId], references: [id])
+  scopes         UserScope[]
+  sessions       Session[]
+  layouts        UserLayout[]
+  savedFilters   SavedFilter[]
+
+  @@map("app_user")
+}
+
+model UserScope {
+  id          String  @id @default(uuid())
+  userId      String
+  countryId   String?
+  warehouseId String?
+  user        User    @relation(fields: [userId], references: [id])
+
+  @@map("user_scope")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("session")
+}
+
+model AuditLog {
+  id       String   @id @default(uuid())
+  at       DateTime @default(now())
+  userId   String?
+  action   String
+  entity   String
+  entityId String
+  before   Json?
+  after    Json?
+
+  @@index([entity, entityId])
+  @@index([at])
+  @@map("audit_log")
+}
+
+model Setting {
+  id        String   @id @default(uuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("setting")
+}
+
+model Secret {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  /// AES-256-GCM, never returned by any route.
+  sealed      String
+  /// The last four characters, the only part ever shown.
+  hint        String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("secret")
+}
+
+model LayoutPreset {
+  id     String @id @default(uuid())
+  roleId String
+  /// SIDEBAR | DASHBOARD | TABLE:<key> | PANEL
+  surface String
+  layout  Json
+  role    Role   @relation(fields: [roleId], references: [id])
+
+  @@unique([roleId, surface])
+  @@map("layout_preset")
+}
+
+model UserLayout {
+  id      String @id @default(uuid())
+  userId  String
+  surface String
+  layout  Json
+  user    User   @relation(fields: [userId], references: [id])
+
+  @@unique([userId, surface])
+  @@map("user_layout")
+}
+
+model SavedFilter {
+  id          String  @id @default(uuid())
+  ownerUserId String?
+  roleId      String?
+  screen      String
+  name        String
+  filter      Json
+  owner       User?   @relation(fields: [ownerUserId], references: [id])
+  role        Role?   @relation(fields: [roleId], references: [id])
+
+  @@map("saved_filter")
+}
+
+model SystemToken {
+  id         String    @id @default(uuid())
+  name       String    @unique
+  system     String
+  tokenHash  String    @unique
+  prefix     String
+  scopes     String[]
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@map("system_token")
+}

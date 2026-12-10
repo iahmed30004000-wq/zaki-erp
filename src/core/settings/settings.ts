@@ -1,0 +1,67 @@
+import type { Prisma, PrismaClient } from '@prisma/client';
+import { hintOf, seal, unseal } from '../crypto/seal';
+import { audit } from '../audit/log';
+
+type Client = PrismaClient | Prisma.TransactionClient;
+
+/**
+ * Every number, label, list and threshold of the business is a row here (or in a table the owner edits) —
+ * never a constant in code. The defaults below are only what a screen shows before the owner has typed one.
+ */
+export const SETTING_DEFAULTS = {
+  'auth.sessionDays': 14,
+  'auth.maxFailures': 5,
+  'auth.lockSeconds': 300,
+} as const;
+
+export type SettingKey = keyof typeof SETTING_DEFAULTS;
+
+export async function getSetting<K extends SettingKey>(client: Client, key: K): Promise<(typeof SETTING_DEFAULTS)[K]> {
+  const row = await client.setting.findUnique({ where: { key } });
+  const fallback = SETTING_DEFAULTS[key];
+  if (!row) return fallback;
+  return (typeof row.value === typeof fallback ? row.value : fallback) as (typeof SETTING_DEFAULTS)[K];
+}
+
+export async function setSetting(client: Client, key: SettingKey, value: number | string | boolean, userId: string | null): Promise<void> {
+  const before = await client.setting.findUnique({ where: { key } });
+  await client.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+  await audit(client, { userId, action: 'setting.set', entity: 'Setting', entityId: key, before: before?.value, after: value });
+}
+
+/* ── sealed secrets: write-only ── */
+
+export interface SecretStatus {
+  key: string;
+  isSet: boolean;
+  /** The last four characters, or null when nothing is stored. */
+  hint: string | null;
+}
+
+export async function putSecret(client: Client, key: string, plain: string, userId: string | null): Promise<void> {
+  const sealed = seal(plain);
+  const hint = hintOf(plain);
+  await client.secret.upsert({
+    where: { key },
+    create: { key, sealed, hint, updatedById: userId },
+    update: { sealed, hint, updatedById: userId },
+  });
+  // The audit row names the key and the hint — never the value.
+  await audit(client, { userId, action: 'secret.put', entity: 'Secret', entityId: key, after: { hintLast4: hint } });
+}
+
+export async function secretStatus(client: Client, key: string): Promise<SecretStatus> {
+  const row = await client.secret.findUnique({ where: { key }, select: { hint: true } });
+  return { key, isSet: !!row, hint: row?.hint ?? null };
+}
+
+export async function listSecretStatuses(client: Client): Promise<SecretStatus[]> {
+  const rows = await client.secret.findMany({ select: { key: true, hint: true }, orderBy: { key: 'asc' } });
+  return rows.map((r) => ({ key: r.key, isSet: true, hint: r.hint }));
+}
+
+/** Server-side use only (calling the system the key belongs to). Never put the result in a response. */
+export async function readSecret(client: Client, key: string): Promise<string | null> {
+  const row = await client.secret.findUnique({ where: { key }, select: { sealed: true } });
+  return row ? unseal(row.sealed) : null;
+}

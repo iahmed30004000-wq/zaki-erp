@@ -1,0 +1,24 @@
+import { PhoneBars, SideMenu } from '@/components/shell/ShellNav';
+import { requireUser } from '@/core/auth/guard';
+import { db } from '@/core/db';
+import { applyLayout, bottomBar } from '@/core/layout/arrangement';
+import { NAV_GROUPS, visibleNav } from '@/core/layout/registry';
+import { effectiveLayout } from '@/core/layout/store';
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const user = await requireUser();
+  const layout = await effectiveLayout(db, user, 'SIDEBAR');
+  const items = applyLayout(visibleNav(user.permissions), layout);
+  const bottom = bottomBar(items, layout);
+  const who = { name: user.name, role: user.roleName };
+  const strip = ({ id, href, label, short, icon, group }: (typeof items)[number]) => ({ id, href, label, short, icon, group });
+  return (
+    <div className="shell">
+      <SideMenu items={items.map(strip)} groups={NAV_GROUPS} who={who} />
+      <div style={{ minWidth: 0 }}>
+        <PhoneBars bottom={bottom.map(strip)} all={items.map(strip)} who={who} />
+        <main className="content">{children}</main>
+      </div>
+    </div>
+  );
+}

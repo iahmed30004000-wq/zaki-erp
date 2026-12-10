@@ -1,0 +1,70 @@
+# The gate every PR passes before it is merged (AGENTS.md §6): typecheck · lint · secrets scan · migration lint · unit tests ·
+# a fresh `prisma migrate deploy` on an empty database · build · the browser checks at 360 px.
+# Read-only: nothing here comments, labels, pushes or releases.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: erp
+          POSTGRES_PASSWORD: test-only-ci-password
+          POSTGRES_DB: erp_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U erp -d erp_ci" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # The three bootstrap variables, and only those. Values exist for this job only.
+      DATABASE_URL: postgresql://erp:test-only-ci-password@localhost:5432/erp_ci
+      BOOTSTRAP_TOKEN: test-bootstrap-token-for-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # A fresh key for this job only; nothing is written down.
+      - run: echo "ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      # This repository is public: a secret written into a file is published the moment the commit is.
+      - name: Secrets scan
+        run: npm run scan:secrets
+      - name: Migration lint (additive, each with a rollback)
+        run: npm run lint:migrations
+
+      # A fresh `migrate deploy` on an EMPTY database, the way the first deploy runs it.
+      - name: Migrations on an empty database
+        run: npx prisma migrate deploy
+
+      # Unit tests, the guard tests, and the tests that use a throw-away Postgres of their own (DATABASE_URL is set).
+      - name: Tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+        env:
+          NODE_ENV: production
+
+      # `npm test` used databases of its own (created and dropped by the tests), so the one migrated above is still empty:
+      # nobody has been set up in it, which is what the browser checks start from.
+      - run: npx playwright install --with-deps chromium
+      - name: Browser checks at 360 px (RTL, no sideways scroll, targets, one filled button, no English)
+        run: npm run test:e2e -- --trace off
+        env:
+          CI: 'true'
