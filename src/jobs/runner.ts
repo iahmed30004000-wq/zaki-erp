@@ -1,11 +1,12 @@
 /**
  * The background runner: one loop in the server process. Every `links.pullEverySeconds` it pulls the order system's events and delivers the ERP's outbox;
- * once an hour it re-reads the registry. A poke from the other system (the signed hook) calls `pullNow` and does not wait for the clock.
+ * once an hour it re-reads the registry; once a day it derives the month's expense shares again. A poke from the other system (the signed hook) calls `pullNow` and does not wait for the clock.
  * A failing pass only logs: the link card shows why.
  */
 import { db } from '@/core/db';
 import { getSetting } from '@/core/settings/settings';
 import { runLinkPass } from './pass';
+import { rebuildOncePerDay } from './rebuild-allocations';
 
 const g = globalThis as unknown as { __erpRunner?: boolean };
 
@@ -23,6 +24,11 @@ export function startRunner(): void {
       n++;
     } catch (e) {
       console.error('link pass failed:', e instanceof Error ? e.message : 'unknown');
+    }
+    try {
+      await rebuildOncePerDay(db);
+    } catch (e) {
+      console.error('expense shares pass failed:', e instanceof Error ? e.message : 'unknown');
     }
     setTimeout(loop, wait * 1000).unref();
   };

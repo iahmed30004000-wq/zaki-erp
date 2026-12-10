@@ -55,6 +55,10 @@ export const SETTING_DEFAULTS = {
   'closing.minExplanationChars': 3,
   /** How many movements a wallet page draws before «أقدم». */
   'wallets.pageSize': 40,
+  /** Expenses (02 §5.6). Every share of a split is rounded to this many places of the base currency; the leftover goes to the biggest share. */
+  'expenses.allocationPlaces': 2,
+  /** How many expenses the list draws before «أقدم». */
+  'expenses.pageSize': 40,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
