@@ -195,32 +195,34 @@ model JournalEntry {
 
 /// `amount` is signed in its own currency (debit +, credit −); `rate` is frozen when the line is written; Σ amountBase of an entry is exactly 0.
 model JournalLine {
-  id            String       @id @default(uuid())
-  entryId       String
-  pos           Int
-  account       String
-  amount        Decimal      @db.Decimal(18, 3)
-  currencyCode  String
-  rate          Decimal      @db.Decimal(24, 12)
-  amountBase    Decimal      @db.Decimal(18, 6)
-  walletId      String?
-  warehouseId   String?
-  itemId        String?
-  batchId       String?
-  expenseTypeId String?
-  partnerId     String?
-  receivableId  String?
-  countryId     String?
-  storeId       String?
-  campaignRef   String?
-  orderRef      String?
-  isCommission  Boolean      @default(false)
-  entry         JournalEntry @relation(fields: [entryId], references: [id])
+  id              String       @id @default(uuid())
+  entryId         String
+  pos             Int
+  account         String
+  amount          Decimal      @db.Decimal(18, 3)
+  currencyCode    String
+  rate            Decimal      @db.Decimal(24, 12)
+  amountBase      Decimal      @db.Decimal(18, 6)
+  walletId        String?
+  warehouseId     String?
+  itemId          String?
+  batchId         String?
+  expenseTypeId   String?
+  partnerId       String?
+  receivableId    String?
+  countryId       String?
+  storeId         String?
+  campaignRef     String?
+  orderRef        String?
+  assemblyOrderId String?
+  isCommission    Boolean      @default(false)
+  entry           JournalEntry @relation(fields: [entryId], references: [id])
 
   @@index([entryId])
   @@index([account, walletId])
   @@index([storeId, account])
   @@index([itemId, account])
+  @@index([assemblyOrderId, account])
   @@map("journal_line")
 }
 
@@ -260,16 +262,16 @@ model Country {
 }
 
 model Warehouse {
-  id           String   @id @default(uuid())
+  id           String               @id @default(uuid())
   countryId    String
   name         String
   place        String?
   /// The keeper is a person with a login, or just a typed name.
   keeperUserId String?
   keeperName   String?
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  country      Country  @relation(fields: [countryId], references: [id])
+  isActive     Boolean              @default(true)
+  createdAt    DateTime             @default(now())
+  country      Country              @relation(fields: [countryId], references: [id])
   storeLinks   StoreWarehouseLink[]
 
   @@unique([countryId, name])
@@ -725,19 +727,19 @@ model Expense {
 
 /// Where an expense lands, level by level, for one month: derived, rebuilt on change and nightly (02 §5.6). Never summed with the expense itself.
 model ExpenseAllocation {
-  id         String  @id @default(uuid())
+  id         String   @id @default(uuid())
   expenseId  String
   month      String
   /// COUNTRY WAREHOUSE STORE ITEM
   level      String
   nodeId     String
   parentId   String?
-  amountBase Decimal @db.Decimal(18, 6)
+  amountBase Decimal  @db.Decimal(18, 6)
   /// The method that split the parent into this node (EQUAL when a basis was missing, see `fellBack`).
   method     String
   basisValue Decimal? @db.Decimal(24, 6)
   basisTotal Decimal? @db.Decimal(24, 6)
-  fellBack   Boolean @default(false)
+  fellBack   Boolean  @default(false)
 
   @@index([expenseId])
   @@index([month, level, nodeId])
@@ -923,4 +925,101 @@ model ProofFile {
   createdAt   DateTime @default(now())
 
   @@map("proof_file")
+}
+
+/// «أمر تجميع» (02 §4.5): open → materials pulled FIFO into WIP, costs added from a wallet → «جاهز» turns the WIP into one finished batch.
+model AssemblyOrder {
+  id              String         @id @default(uuid())
+  number          String         @unique
+  /// BUILD REWORK
+  kind            String         @default("BUILD")
+  productItemId   String
+  warehouseId     String
+  /// The recipe version it was opened with; it keeps it when a newer one is saved.
+  recipeVersionId String?
+  /// OPEN DONE CANCELLED
+  status          String         @default("OPEN")
+  plannedQty      Decimal?       @db.Decimal(18, 3)
+  producedQty     Decimal?       @db.Decimal(18, 3)
+  wasteNote       String?
+  outputBatchId   String?
+  /// NONE (never offered) OFFERED_DONE: «احفظها وصفة» was answered once — SAVED or DISMISSED.
+  recipeOffer     String         @default("NONE")
+  openedById      String
+  openedAt        DateTime       @default(now())
+  finishedAt      DateTime?
+  pulls           AssemblyPull[]
+  costs           AssemblyCost[]
+
+  @@index([status, openedAt])
+  @@map("assembly_order")
+}
+
+/// One lot of one material taken by one «اسحب» (`pullNo`). A return is a row with negative quantity and value pointing at the row it reverses.
+model AssemblyPull {
+  id              String            @id @default(uuid())
+  assemblyOrderId String
+  pullNo          Int
+  materialItemId  String
+  batchId         String
+  qty             Decimal           @db.Decimal(18, 3)
+  valueBase       Decimal           @db.Decimal(18, 6)
+  /// The lot had no price when it was taken: the order's cost is incomplete («كلفة ناقصة») until the lot is priced.
+  unpriced        Boolean           @default(false)
+  reversalOfId    String?           @unique
+  createdById     String?
+  createdAt       DateTime          @default(now())
+  order           AssemblyOrder     @relation(fields: [assemblyOrderId], references: [id])
+  reprice         AssemblyReprice[]
+
+  @@index([assemblyOrderId, pullNo])
+  @@index([batchId])
+  @@map("assembly_pull")
+}
+
+/// A lot taken unpriced and priced afterwards: its share reaches the order (or its finished batch) by one of these rows.
+model AssemblyReprice {
+  id              String       @id @default(uuid())
+  assemblyOrderId String
+  pullId          String
+  valueBase       Decimal      @db.Decimal(18, 6)
+  journalEntryId  String?
+  createdAt       DateTime     @default(now())
+  pull            AssemblyPull @relation(fields: [pullId], references: [id])
+
+  @@index([assemblyOrderId])
+  @@map("assembly_reprice")
+}
+
+/// A cost added to an open order from a wallet (with its commission): it raises the WIP.
+model AssemblyCost {
+  id               String        @id @default(uuid())
+  assemblyOrderId  String
+  costTypeId       String
+  amount           Decimal       @db.Decimal(18, 3)
+  currencyCode     String
+  rate             Decimal       @db.Decimal(24, 12)
+  amountBase       Decimal       @db.Decimal(18, 6)
+  walletId         String
+  commissionAmount Decimal?      @db.Decimal(18, 3)
+  commissionBase   Decimal?      @db.Decimal(18, 6)
+  journalEntryId   String?
+  createdById      String?
+  createdAt        DateTime      @default(now())
+  order            AssemblyOrder @relation(fields: [assemblyOrderId], references: [id])
+
+  @@index([assemblyOrderId])
+  @@map("assembly_cost")
+}
+
+/// What went into a finished batch, per material (written at «جاهز»): a later component damage can be priced from it.
+model BatchComponent {
+  id             String  @id @default(uuid())
+  batchId        String
+  materialItemId String
+  qty            Decimal @db.Decimal(18, 3)
+  valueBase      Decimal @db.Decimal(18, 6)
+
+  @@unique([batchId, materialItemId])
+  @@map("batch_component")
 }

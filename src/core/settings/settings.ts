@@ -73,6 +73,8 @@ export const SETTING_DEFAULTS = {
   'stock.priceDifferenceType': 'فرق أسعار الدفعات',
   /** How many batches or moves a list draws before «أقدم». */
   'stock.pageSize': 40,
+  'assembly.numberPrefix': 'A-',
+  'assembly.pageSize': 40,
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

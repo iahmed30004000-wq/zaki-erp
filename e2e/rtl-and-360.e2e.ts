@@ -685,6 +685,102 @@ test('S08: the owner receives the same item twice at two prices, sees two batche
   await checkLook(page, 'moves', 's08');
 });
 
+test('S09: the owner opens an assembly order from a product, pulls with the recipe filling the quantity, adds a cost, finishes with the pieces he typed, and is offered «احفظها وصفة» for a product with none', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/stock/assembly');
+  await expect(page.getByText('ما في أوامر قيد التجميع')).toBeVisible();
+  await checkLook(page, 'assembly-empty', 's09');
+
+  // ① the product, with the same picker as the stock screen
+  await page.getByRole('link', { name: 'أمر تجميع جديد' }).click();
+  await expect(page.getByRole('heading', { name: 'أمر تجميع جديد' })).toBeVisible();
+  await page.getByRole('button', { name: 'قائمة' }).click();
+  if (shots) await page.screenshot({ path: 'docs/screens/s09-new-picker.png' });
+  await page.getByRole('button', { name: /منتج تجريبي ١/ }).click();
+  // ② its components with stock, the lot and the price; the recipe fills the quantity from «كم قطعة؟»
+  const line = page.getByRole('listitem', { name: 'علبة تجريبية' });
+  await expect(line.getByText(/متاح/)).toBeVisible();
+  await page.getByLabel(/^كم قطعة/).fill('10');
+  await page.getByLabel(/^كم قطعة/).blur();
+  await expect(page.getByLabel('كمية علبة تجريبية')).toHaveValue('5');
+  await expect(page.getByText(/قيمة اللي بتسحبه/)).toBeVisible();
+  await checkLook(page, 'new', 's09');
+  // a quantity above what is there blocks «اسحب» with the sentence
+  await page.getByLabel('كمية علبة تجريبية').fill('99999');
+  await expect(page.getByText(/المتاح .* بس/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'اسحب', exact: true })).toBeDisabled();
+  await page.getByLabel('كمية علبة تجريبية').fill('5');
+  await expect(page.getByRole('button', { name: 'اسحب', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'اسحب', exact: true }).click();
+
+  // the order page: «قيد التجميع», the value that left the shelf
+  await expect(page.getByText('قيد التجميع').first()).toBeVisible();
+  await expect(page.getByText('قيمة اللي انسحب لهلّق')).toBeVisible();
+  await checkLook(page, 'order', 's09');
+  await expect(page.getByText('علبة تجريبية').first()).toBeVisible(); // the pulled materials open by themselves while it is in progress
+  if (shots) await page.screenshot({ path: 'docs/screens/s09-order-pulled.png', fullPage: true });
+
+  // a cost from a wallet
+  await page.getByText(/^التكاليف/).click();
+  await page.getByRole('button', { name: 'أضف كلفة' }).click();
+  await page.waitForTimeout(500);
+  const ac = page.getByRole('dialog', { name: 'أضف كلفة' });
+  await ac.getByRole('combobox', { name: 'نوع الكلفة' }).click();
+  await ac.getByRole('option', { name: 'تصنيع' }).first().click();
+  await ac.getByLabel(/^المبلغ/).fill('1');
+  await ac.getByLabel('انحسب من محفظة').selectOption({ label: 'دولار تجريبي' });
+  await ac.getByRole('button', { name: 'أضف الكلفة' }).click();
+  await expect(page.getByText(/تصنيع: 1/)).toBeVisible();
+
+  // «جاهز»: the pieces typed by hand; the recipe only offers its figure
+  await page.getByRole('button', { name: 'جاهز', exact: true }).click();
+  await page.waitForTimeout(500);
+  const fin = page.getByRole('dialog', { name: 'جاهز' });
+  await expect(fin.getByRole('button', { name: /حسب الوصفة: 10/ })).toBeVisible();
+  await expect(fin.getByLabel('كم قطعة طلعت؟')).toHaveValue('');
+  await fin.getByLabel('كم قطعة طلعت؟').fill('8');
+  // the stand-in's product has colours: the split must add up to 8 (the sentence says so until it does)
+  await expect(fin.getByText(/المجموع 0 والدفعة 8 — الفرق 8/)).toBeVisible();
+  await expect(fin.getByRole('button', { name: 'خلّص الأمر' })).toBeDisabled();
+  await fin.getByLabel('أزرق').fill('5');
+  await fin.getByLabel('أحمر').fill('3');
+  await expect(fin.getByText(/كلفة القطعة =/)).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/s09-finish.png' });
+  await fin.getByRole('button', { name: 'خلّص الأمر' }).click();
+  await expect(page.getByText('خلص', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('كلفة القطعة', { exact: true })).toBeVisible();
+  await expect(page.getByText('احفظها وصفة')).toHaveCount(0); // this product already has a recipe
+  await checkLook(page, 'order-done', 's09');
+
+  // a product with no recipe: «كل المكوّنات», pull, finish, and the one-time offer
+  await page.goto('/stock/assembly/new');
+  await page.getByRole('button', { name: 'قائمة' }).click();
+  await page.getByRole('button', { name: /منتج تجريبي ٢/ }).click();
+  await page.getByRole('button', { name: 'كل المكوّنات' }).click();
+  await page.getByLabel('كمية علبة تجريبية').fill('4');
+  await page.getByRole('button', { name: 'اسحب', exact: true }).click();
+  await expect(page.getByText('قيد التجميع').first()).toBeVisible();
+  await page.getByRole('button', { name: 'جاهز', exact: true }).click();
+  await page.waitForTimeout(500);
+  const fin2 = page.getByRole('dialog', { name: 'جاهز' });
+  await fin2.getByLabel('كم قطعة طلعت؟').fill('4');
+  if (await fin2.getByLabel('أزرق').count()) await fin2.getByLabel('أزرق').fill('4');
+  await fin2.getByRole('button', { name: 'خلّص الأمر' }).click();
+  await expect(page.getByText('هالمنتج ما إله وصفة')).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/s09-recipe-offer.png' });
+  await page.getByRole('button', { name: 'احفظها وصفة' }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('dialog', { name: 'احفظها وصفة؟' }).getByRole('button', { name: 'احفظها وصفة' }).click();
+  await expect(page.getByRole('heading', { name: 'منتج تجريبي ٢' })).toBeVisible();
+  await expect(page.getByLabel('كم علبة تجريبية لكل قطعة')).toHaveValue('1');
+
+  // the list: nothing in progress, two finished
+  await page.goto('/stock/assembly?tab=done');
+  await expect(page.getByRole('listitem', { name: /^أمر/ })).toHaveCount(2);
+  await checkLook(page, 'list-done', 's09');
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();

@@ -27,6 +27,7 @@ export interface LineDims {
   storeId?: string;
   campaignRef?: string;
   orderRef?: string;
+  assemblyOrderId?: string;
   isCommission?: boolean;
 }
 
@@ -37,6 +38,11 @@ export interface LineInput extends LineDims {
   currencyCode: string;
   /** Typed by the caller (a transfer's own agreed rate). Without it the day's rate is read. */
   rate?: string;
+  /**
+   * Stock value moves between stock accounts at the six places the batches carry (a unit's share of a batch is not a whole number of thousandths).
+   * Only for a line in the base currency: `amount` stays the three-place figure (within 0.001 of it) and `amountBase` is exactly this.
+   */
+  baseAmount?: string;
 }
 
 export interface EntryInput {
@@ -62,7 +68,7 @@ export interface PostResult {
 }
 
 const DIM_KEYS = [
-  'walletId', 'warehouseId', 'itemId', 'batchId', 'expenseTypeId', 'partnerId', 'receivableId', 'countryId', 'storeId', 'campaignRef', 'orderRef',
+  'walletId', 'warehouseId', 'itemId', 'batchId', 'expenseTypeId', 'partnerId', 'receivableId', 'countryId', 'storeId', 'campaignRef', 'orderRef', 'assemblyOrderId',
 ] as const;
 
 export async function post(tx: Prisma.TransactionClient, input: EntryInput): Promise<PostResult> {
@@ -122,7 +128,20 @@ export async function post(tx: Prisma.TransactionClient, input: EntryInput): Pro
       }
     }
 
-    const amountBase = round6(amount.times(rate));
+    let amountBase = round6(amount.times(rate));
+    if (line.baseAmount !== undefined) {
+      let exact: Dec;
+      try {
+        exact = D(line.baseAmount);
+      } catch (e) {
+        if (e instanceof MoneyError) throw new LedgerError('BAD_AMOUNT', 'المبلغ لازم يكون رقم');
+        throw e;
+      }
+      if (code !== base) throw new LedgerError('BAD_AMOUNT', 'الستة منازل بس لعملة الأساس');
+      if (placesOf(exact) > 6) throw new LedgerError('BAD_AMOUNT', 'المبلغ أكتر من ست منازل عشرية');
+      if (exact.minus(amount).abs().greaterThanOrEqualTo(D('0.001'))) throw new LedgerError('BAD_AMOUNT', 'المبلغ والمبلغ الدقيق مو متقاربين');
+      amountBase = exact;
+    }
     bases.push(amountBase);
     const dims: Record<string, string | boolean> = {};
     for (const k of DIM_KEYS) if (line[k]) dims[k] = line[k] as string;
