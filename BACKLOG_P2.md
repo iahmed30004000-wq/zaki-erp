@@ -9,3 +9,9 @@ Each line: what · where it was seen · why it was not done now.
 - **User scopes (country / warehouse).** `UserScope` is in the schema; the screen that fills it needs countries and warehouses, which arrive in S02. · S00 → S02.
 - **«Remix Icon License 1.0» text.** Not in the npm package and never written from memory; `licences-travel.test.ts` carries a TODO until the supervisor supplies it as `packages/zaki-ui/REMIX-ICON-LICENSE.txt`. · S00.
 - **Standalone output and `next start`.** The e2e run uses `next start`, which warns that `output: 'standalone'` prefers `node .next/standalone/server.js`. It works; switching the e2e to the standalone server would also test the Docker path. · S00.
+
+## From S01 (money, rates, ledger)
+- **The daily rates fetch has no scheduler yet.** It runs once a day when the first person opens «أسعار الصرف» (`after()` on that page; the 24-hour gate lives in `rates.attemptedAt`), plus the «جيب الأسعار هلق» button. A real nightly runner arrives with the jobs of S16 (`src/jobs`), which should call `refreshRates` too.
+- **«دفتر القيود» shows the document type as its identifier** (`docType`) until each document step (S05 onwards) gives its documents an Arabic name; the lines already show Arabic account names.
+- **A stale/yesterday rate is never used to post.** `post()` refuses a day with no rate (`RATE_REQUIRED`), as the plan says; if the owner finds that too strict on weekends, the choice «use the last known rate» must be his, as a setting.
+- **Money in the ledger is limited to three decimal places per line** (the column type); a caller with more places must round first (the refusal says so). Check against any currency with a smaller minor unit when wallets arrive (S05).

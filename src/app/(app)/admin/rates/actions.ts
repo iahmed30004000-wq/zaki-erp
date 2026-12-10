@@ -1,0 +1,61 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { requirePermission } from '@/core/auth/guard';
+import { db } from '@/core/db';
+import { RateInputError, baseCurrency, isCode, normCode, parseList, setManualRate } from '@/core/rates/rates';
+import { PROVIDER_LINK_KEY, refreshRates } from '@/core/rates/refresh-job';
+import { getSetting, putSecret, setSetting } from '@/core/settings/settings';
+
+export interface RateState {
+  error?: string;
+  ok?: boolean;
+  note?: string;
+}
+
+const SetRate = z.object({ code: z.string(), day: z.string(), rate: z.string() });
+
+export async function setRate(_prev: RateState, formData: FormData): Promise<RateState> {
+  const me = await requirePermission('rates.manage');
+  const parsed = SetRate.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: 'اكتب السعر' };
+  try {
+    await setManualRate(db, { ...parsed.data, userId: me.id });
+  } catch (e) {
+    if (e instanceof RateInputError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath('/admin/rates');
+  return { ok: true };
+}
+
+export async function addCurrency(_prev: RateState, formData: FormData): Promise<RateState> {
+  const me = await requirePermission('rates.manage');
+  const code = normCode(String(formData.get('code') ?? ''));
+  if (!isCode(code)) return { error: 'رمز العملة 3 لـ5 أحرف إنجليزي، مثل EUR' };
+  if (code === (await baseCurrency(db))) return { error: 'هاي عملة الأساس' };
+  const list = parseList(await getSetting(db, 'rates.currencies'));
+  if (!list.includes(code)) await setSetting(db, 'rates.currencies', [...list, code].join(','), me.id);
+  revalidatePath('/admin/rates');
+  return { ok: true };
+}
+
+export async function saveProvider(_prev: RateState, formData: FormData): Promise<RateState> {
+  const me = await requirePermission('rates.manage');
+  const url = String(formData.get('url') ?? '').trim();
+  if (!z.string().url().safeParse(url).success || !url.startsWith('https://')) return { error: 'الرابط لازم يبدأ بـ https://' };
+  await putSecret(db, PROVIDER_LINK_KEY, url, me.id);
+  revalidatePath('/admin/rates');
+  return { ok: true };
+}
+
+export async function refreshNow(): Promise<RateState> {
+  const me = await requirePermission('rates.manage');
+  const r = await refreshRates(db, { force: true, userId: me.id });
+  revalidatePath('/admin/rates');
+  if (r.status === 'NO_PROVIDER') return { error: 'ما في مصدر مكتوب: اكتب رابط المصدر أول' };
+  if (r.status === 'FAILED') return { error: r.reason };
+  if (r.status === 'OK') return { ok: true, note: r.written.length ? 'انجابت الأسعار' : 'ما في عملة بتنجاب تلقائي' };
+  return { ok: true };
+}

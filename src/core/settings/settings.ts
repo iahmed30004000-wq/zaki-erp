@@ -12,6 +12,19 @@ export const SETTING_DEFAULTS = {
   'auth.sessionDays': 14,
   'auth.maxFailures': 5,
   'auth.lockSeconds': 300,
+  /** The currency every ledger line is also written in (02 §5.2). A labelled sample until the owner types his own. */
+  baseCurrency: 'USD',
+  /** The zone whose midnight starts a new day for rates and entries (a labelled sample). */
+  timezone: 'Asia/Amman',
+  /** Currencies the rates screen shows besides the base one, comma separated. The owner adds and removes from the screen. */
+  'rates.currencies': 'JOD,SYP',
+  /** Currencies that are never taken from the provider, only typed by the owner (a source's figure would be wrong for them). */
+  'rates.manualOnly': 'SYP',
+  /** An automatic rate older than this many days is flagged on the screen. */
+  'rates.staleDays': 3,
+  /** Bookkeeping of the daily fetch: when it was last tried, and the last failure (empty = none). Written by the job only. */
+  'rates.attemptedAt': '',
+  'rates.lastError': '',
 } as const;
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

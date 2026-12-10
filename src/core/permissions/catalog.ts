@@ -66,6 +66,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: 'receivables.settle', label: 'سوّي المستحقات' },
       { key: 'partners.manage', label: 'ادِر الشركاء' },
       { key: 'partners.draw', label: 'سحب شريك' },
+      { key: 'rates.view', label: 'شوف أسعار الصرف' },
+      { key: 'rates.manage', label: 'اكتب أسعار الصرف' },
     ],
   },
   {
@@ -75,6 +77,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: 'capital.view', label: 'شوف رأس المال' },
       { key: 'profit.view', label: 'شوف الربح' },
       { key: 'analytics.view', label: 'شوف التحليلات' },
+      { key: 'ledger.view', label: 'شوف دفتر القيود' },
     ],
   },
   {
@@ -131,7 +134,7 @@ export const SYSTEM_ROLE_SEEDS: SystemRoleSeed[] = [
     keys: [
       ...READ, 'costs.view', 'wallets.view', 'wallets.manage', 'wallets.move', 'wallets.transfer', 'closing.record', 'closing.approve',
       'expenses.create', 'expenses.void', 'ads.topup', 'ads.approve', 'receivables.view', 'receivables.settle', 'partners.manage',
-      'partners.draw', 'capital.view', 'profit.view', 'analytics.view', 'audit.view',
+      'partners.draw', 'rates.view', 'rates.manage', 'capital.view', 'profit.view', 'analytics.view', 'ledger.view', 'audit.view',
     ],
   },
   {

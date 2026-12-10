@@ -16,12 +16,15 @@ export interface NavItem {
 
 export const NAV_GROUPS: { key: string; label: string }[] = [
   { key: 'home', label: 'الرئيسية' },
+  { key: 'money', label: 'المال' },
   { key: 'me', label: 'أنا' },
   { key: 'admin', label: 'الإعدادات' },
 ];
 
 export const NAV_ITEMS: NavItem[] = [
   { id: 'home', href: '/', label: 'الرئيسية', icon: 'bar-chart', permission: 'dashboard.view', group: 'home' },
+  { id: 'rates', href: '/admin/rates', label: 'أسعار الصرف', short: 'الصرف', icon: 'refresh', permission: 'rates.view', group: 'money' },
+  { id: 'ledger', href: '/money/ledger', label: 'دفتر القيود', short: 'القيود', icon: 'database', permission: 'ledger.view', group: 'money' },
   { id: 'mine', href: '/me/layout', label: 'ترتيبي', icon: 'user', permission: null, group: 'me' },
   { id: 'users', href: '/admin/users', label: 'المستخدمين', icon: 'group', permission: 'users.manage', group: 'admin' },
   { id: 'roles', href: '/admin/roles', label: 'الأدوار والصلاحيات', short: 'الأدوار', icon: 'lock', permission: 'roles.manage', group: 'admin' },
