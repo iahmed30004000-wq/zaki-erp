@@ -114,3 +114,4 @@ Each line: what · where it was seen · why it was not done now.
 - A reworked batch's component breakdown (`BatchComponent`) covers only what is pulled into the rework order: the product itself (the old units) and the new pulls, not the original recipe parts.
 - Shortfalls of transfers received before S11 (S10 merged without the opening of a damage order) were not back-filled.
 - Receivables are only opened from damage («معوَّض»); a manual claim (a courier owing for something else) is for a later step.
+- (found in CI during S11) Outbox order was `(createdAt, id)`: two messages of one key written in the same millisecond could swap. `enqueue` now stamps a message after the newest of its key; a database sequence column would be the sturdier fix.

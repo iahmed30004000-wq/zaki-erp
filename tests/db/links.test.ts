@@ -243,6 +243,13 @@ describe.runIf(hasDb)('the link to the order system (real Postgres, stand-in ord
     expect(fake.received().mirror).toHaveLength(1);
   });
 
+  it('messages of one key written back to back keep their order, even inside one millisecond', async () => {
+    const keyName = `order-${Date.now()}`;
+    for (let n = 0; n < 30; n++) await enqueue(c(), { target: 'ORDER_TEST', method: 'PUT', path: 'api/v1/erp/mirror', orderingKey: keyName, body: { n } });
+    const rows = await c().outbox.findMany({ where: { orderingKey: keyName }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    expect(rows.map((r) => (r.body as { n: number }).n)).toEqual(Array.from({ length: 30 }, (_, n) => n));
+  });
+
   it('one message that keeps failing holds back only its own key, never the others, and never skips ahead', async () => {
     const calls: string[] = [];
     const flaky = (async (input: RequestInfo | URL, init?: RequestInit) => {

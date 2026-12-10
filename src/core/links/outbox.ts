@@ -21,8 +21,13 @@ export interface OutMessage {
 /** Call inside the transaction of the change that the message describes. */
 export async function enqueue(client: Client, m: OutMessage): Promise<string> {
   const key = m.key ?? randomUUID();
+  // Delivery order is (createdAt, id): two messages of one key written in the same millisecond must not swap, so a message is never stamped
+  // at or before the newest one of its key.
+  const last = await client.outbox.findFirst({ where: { target: m.target, orderingKey: m.orderingKey }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
+  const now = new Date();
+  const createdAt = last && last.createdAt.getTime() >= now.getTime() ? new Date(last.createdAt.getTime() + 1) : now;
   await client.outbox.create({
-    data: { target: m.target, key, method: m.method, path: m.path, body: m.body as Prisma.InputJsonValue, orderingKey: m.orderingKey },
+    data: { target: m.target, key, method: m.method, path: m.path, body: m.body as Prisma.InputJsonValue, orderingKey: m.orderingKey, createdAt },
   });
   return key;
 }
