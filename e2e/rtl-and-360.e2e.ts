@@ -621,6 +621,70 @@ test('S07: the owner types the partners and their shares (100 exactly), records 
   if (shots) await page.screenshot({ path: 'docs/screens/s07-draw-reversed.png' });
 });
 
+test('S08: the owner receives the same item twice at two prices, sees two batches and which one goes out first, adds a cost and reads the moves', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/stock/receive');
+  await expect(page.getByRole('heading', { name: 'استلام دفعة' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'احفظ الدفعة' })).toBeDisabled();
+  await expect(page.getByText('اختار أو صوّر')).toBeVisible();
+  await checkLook(page, 'receive-empty', 's08');
+
+  const receive = async (qty: string, amount: string, shot?: string) => {
+    await page.getByLabel('الصنف', { exact: true }).selectOption({ label: 'علبة تجريبية' });
+    await page.getByRole('combobox', { name: 'المخزن' }).click();
+    await page.getByRole('option', { name: 'مخزن الربط' }).click();
+    await page.getByLabel(/^العدد/).fill(qty);
+    await page.getByRole('combobox', { name: 'نوع الكلفة' }).click();
+    await page.getByRole('option', { name: 'مواد خام' }).click();
+    await page.getByLabel(/^المبلغ/).fill(amount);
+    await page.getByLabel('انحسب من محفظة').selectOption({ label: 'دولار تجريبي' });
+    // no photo and no reason: the button waits
+    await expect(page.getByText(/كلفة القطعة/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'احفظ الدفعة' })).toBeDisabled();
+    await page.getByLabel('أو اكتب ليش ما في صورة').fill('الفاتورة ورقية');
+    await expect(page.getByRole('button', { name: 'احفظ الدفعة' })).toBeEnabled();
+    if (shots && shot) await page.screenshot({ path: `docs/screens/${shot}.png`, fullPage: true });
+    await page.getByRole('button', { name: 'احفظ الدفعة' }).click();
+    await expect(page.getByRole('heading', { name: /انحفظت الدفعة/ })).toBeVisible();
+  };
+  await receive('1000', '100', 's08-receive-filled');
+  await page.getByRole('link', { name: 'استلام دفعة ثانية' }).click();
+  await page.reload();
+  await receive('500', '75');
+
+  // the item page: two batches, the older first, each with its own unit cost
+  await page.goto('/stock/items?tab=materials');
+  await page.getByText('علبة تجريبية').first().click();
+  await expect(page.getByRole('heading', { name: 'علبة تجريبية' })).toBeVisible();
+  const batches = page.getByRole('listitem', { name: /^دفعة/ });
+  await expect(batches).toHaveCount(2);
+  await expect(batches.nth(0).getByText('الجاي بالدور')).toBeVisible();
+  await expect(batches.nth(1).getByText('الجاي بالدور')).toHaveCount(0);
+  await expect(batches.nth(0).getByText('0.1', { exact: true })).toBeVisible();
+  await expect(batches.nth(1).getByText('0.15', { exact: true })).toBeVisible();
+  await checkLook(page, 'item-batches', 's08');
+
+  // a cost that came later rises the units left: 100 + 10 over 1000 = 0.11
+  await batches.nth(0).getByText('تفاصيل').click();
+  await batches.nth(0).getByRole('button', { name: 'أضف كلفة' }).click();
+  await page.waitForTimeout(500);
+  const ac = page.getByRole('dialog', { name: /أضف كلفة على/ });
+  await ac.getByRole('combobox', { name: 'نوع الكلفة' }).click();
+  await ac.getByRole('option', { name: 'مواد خام' }).click();
+  await ac.getByLabel(/^المبلغ/).fill('10');
+  await ac.getByLabel('انحسب من محفظة').selectOption({ label: 'دولار تجريبي' });
+  if (shots) await page.screenshot({ path: 'docs/screens/s08-add-cost.png' });
+  await ac.getByRole('button', { name: 'أضف الكلفة' }).click();
+  await expect(batches.nth(0).getByText('0.11', { exact: true })).toBeVisible();
+
+  // the moves: read-only, newest first
+  await page.goto('/stock/moves');
+  await expect(page.getByRole('heading', { name: 'حركات المخزون' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'استلام' }).first()).toBeVisible();
+  await checkLook(page, 'moves', 's08');
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();

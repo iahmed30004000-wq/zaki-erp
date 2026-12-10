@@ -33,7 +33,8 @@ const nextConfig: NextConfig = {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
   typescript: { ignoreBuildErrors: false },
-  experimental: { authInterrupts: true },
+  // a receipt's photo travels inside the form: a phone picture is a few MB (the ceiling that counts is the setting `stock.proofMaxKb`)
+  experimental: { authInterrupts: true, serverActions: { bodySizeLimit: '8mb' } },
 };
 
 export default nextConfig;

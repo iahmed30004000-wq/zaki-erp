@@ -71,3 +71,15 @@ Each line: what · where it was seen · why it was not done now.
 - **Part-moves of a draw** (the OMS had a «من متجر» split of one draw over several stores) are not built: one draw is one store and one country. Say if the owner splits one draw over stores.
 - **`PartnerMove.reversalOfId` of the plan is not a column:** a reversal is the ledger's own reversing entry, and «معكوس» is read from it, like an expense's.
 - **The wallet's page calls the new documents by name** («سحب شريك», «إيداع شريك», «مصروف») and offers no «عكس» for them there: they are reversed from their own screens.
+
+## From S08 (batches, FIFO, receiving)
+- **Only `PURCHASE` batches are received here.** The `OPENING` kind (counting the stock the owner already holds on the first day) belongs to the migration step, and the `ASSEMBLY` kind is made by S09–S10 when an order finishes; the table already holds `kind`, `sourceBatchId`, `assemblyOrderId` for them.
+- **A new item cannot be created inside the receive page.** The owner picks an existing item; «صنف جديد» is on the items screen. An inline «+ جديد» for items needs the item sheet to travel into a second sheet.
+- **A price written late reaches only what is left.** The first price and every correction give the units still in the batch their share; the share of units that already left is booked as `EXPENSE ← STOCK` under the expense type named by the setting `stock.priceDifferenceType` (a finished order keeps the cost it was frozen with). Open assembly orders are re-priced by S09, which reads the batch's value at the moment it pulls.
+- **FIFO order is `(fifoAt, receivedAt, id)`.** `fifoAt` equals the receipt day for a purchase; S10 sets it on an assembly batch to the oldest input's, so finished goods inherit the age of what they were made from.
+- **`issueFifo` posts no ledger entry.** It lowers the batch (count, variant count, value) and writes the negative moves; the document that calls it (assembly pull, damage, shipping) posts its own entry from the pieces it gets back, so that each taker chooses its accounts.
+- **The photo of a receipt lives in the database** (`proof_file`, `bytea`, capped by `stock.proofMaxKb`, default 4096 KB, served only to `items.view`). It is fine for the first months; a bucket and a thumbnail are P2 if the table grows. Body limit of server actions is 8 MB in `next.config.ts`.
+- **`CounterMirror` is created and unused** until S13 (the order system's counters).
+- **Commission and currency per line.** A cost line's currency is its wallet's; to pay one freight bill from two wallets, add two lines. A commission rides on the line and is part of the item's cost, flagged in the ledger.
+- **The «متاح» chip on the item is the same as «الكل» for now:** nothing is reserved until S09 (assembly orders reserve).
+- **The moves list is read-only and paged by sequence number** (`stock.pageSize`, default 40); an export is P2.

@@ -780,3 +780,147 @@ model PartnerMove {
   @@index([partnerId, occurredOn])
   @@map("partner_move")
 }
+
+// ── stock (02 §4, S08) ───────────────────────────────────────────────────────────────────────────────────────────
+
+/// Every entry of goods is a batch (02 §4.1): a purchase, an assembly output, a transfer arrival, a return, an opening count. It carries its own count and its own price; two purchases never blend.
+/// Its receipt fields are written once (a trigger refuses their change); only what is left (`qtyOnHand`, `valueBase`, `status`, `costPending`) moves. Never deleted.
+model Batch {
+  id              String                 @id @default(uuid())
+  number          String                 @unique
+  itemId          String
+  warehouseId     String
+  /// PURCHASE ASSEMBLY OPENING TRANSFER_IN RETURN ADJUSTMENT
+  kind            String
+  /// IN_ASSEMBLY OPEN CLOSED
+  status          String                 @default("OPEN")
+  supplierId      String?
+  receivedAt      DateTime
+  /// Its age for «oldest first»: a transfer or a return keeps the original, so moving goods never makes them new.
+  fifoAt          DateTime
+  qtyIn           Decimal                @db.Decimal(18, 3)
+  qtyOnHand       Decimal                @db.Decimal(18, 3)
+  /// The remaining value, the single truth of its cost: unit cost now = valueBase ÷ qtyOnHand.
+  valueBase       Decimal                @db.Decimal(18, 6)
+  sourceBatchId   String?
+  assemblyOrderId String?
+  note            String?
+  /// «استلام بدون سعر»: outside every cost figure until its price is written once.
+  costPending     Boolean                @default(false)
+  proofFileId     String?
+  proofNote       String?
+  createdById     String?
+  createdAt       DateTime               @default(now())
+  variants        BatchVariantQty[]
+  costLines       BatchCostLine[]
+  corrections     BatchPriceCorrection[]
+
+  @@index([warehouseId, itemId, fifoAt])
+  @@map("batch")
+}
+
+model BatchVariantQty {
+  id            String  @id @default(uuid())
+  batchId       String
+  itemVariantId String
+  qtyIn         Decimal @db.Decimal(18, 3)
+  qtyOnHand     Decimal @db.Decimal(18, 3)
+  batch         Batch   @relation(fields: [batchId], references: [id])
+
+  @@unique([batchId, itemVariantId])
+  @@map("batch_variant_qty")
+}
+
+/// A cost of a batch, paid from a wallet with an optional commission (02 §4.2). Written once; a wrong one is answered by a numbered price correction.
+model BatchCostLine {
+  id               String   @id @default(uuid())
+  batchId          String
+  costTypeId       String
+  amount           Decimal  @db.Decimal(18, 3)
+  currencyCode     String
+  rate             Decimal  @db.Decimal(24, 12)
+  amountBase       Decimal  @db.Decimal(18, 6)
+  walletId         String?
+  commissionAmount Decimal? @db.Decimal(18, 3)
+  commissionBase   Decimal? @db.Decimal(18, 6)
+  /// ALL_UNITS REMAINING_UNITS
+  appliesTo        String
+  journalEntryId   String?
+  createdById      String?
+  createdAt        DateTime @default(now())
+  batch            Batch    @relation(fields: [batchId], references: [id])
+
+  @@index([batchId])
+  @@map("batch_cost_line")
+}
+
+/// Row 1 is the first price of a batch received without one; every later row is a correction with its reason (02 §4.0). `totalBase` is the whole batch's cost after the row. Written once.
+model BatchPriceCorrection {
+  id          String   @id @default(uuid())
+  batchId     String
+  seq         Int
+  /// The cost of the whole batch after this row.
+  totalBase   Decimal  @db.Decimal(18, 6)
+  /// What this row added to the cost (0 for the first price, whose cost lines already are the total).
+  deltaBase   Decimal  @default(0) @db.Decimal(18, 6)
+  reason      String
+  createdById String?
+  createdAt   DateTime @default(now())
+  batch       Batch    @relation(fields: [batchId], references: [id])
+
+  @@unique([batchId, seq])
+  @@map("batch_price_correction")
+}
+
+/// The stock ledger: one row per change of what is in a warehouse, in order. Never updated, never deleted; a mistake is a reversing row.
+model StockMove {
+  id            String   @id @default(uuid())
+  seq           BigInt   @unique @default(autoincrement())
+  at            DateTime
+  warehouseId   String
+  itemId        String
+  itemVariantId String?
+  batchId       String?
+  /// RECEIPT COST_ADDED PRICED PRICE_CORRECTED ISSUE …
+  type          String
+  /// ON_HAND SHIPPED TRANSIT WIP
+  bucket        String
+  qty           Decimal  @db.Decimal(18, 3)
+  valueBase     Decimal  @db.Decimal(18, 6)
+  docType       String
+  docId         String
+  orderRef      String?
+  key           String   @unique
+  createdById   String?
+
+  @@index([warehouseId, itemId, at])
+  @@index([batchId])
+  @@map("stock_move")
+}
+
+/// What the order system's counter says, mirrored for the nightly check (S13). Empty until the link pushes counters.
+model CounterMirror {
+  id            String @id @default(uuid())
+  warehouseId   String
+  itemId        String
+  itemVariantId String @default("")
+  reserved      Int    @default(0)
+  shipped       Int    @default(0)
+  lastSeq       BigInt @default(0)
+
+  @@unique([warehouseId, itemId, itemVariantId])
+  @@map("counter_mirror")
+}
+
+/// A receipt's photo, kept as it was sent. Written once.
+model ProofFile {
+  id          String   @id @default(uuid())
+  name        String
+  mime        String
+  size        Int
+  data        Bytes
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@map("proof_file")
+}
