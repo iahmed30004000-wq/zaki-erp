@@ -151,6 +151,7 @@
         "product_a_id": "prod-1",
         "product_b_id": "prod-2"
       }
-    ]
+    ],
+    "next_products_after": null
   }
 }

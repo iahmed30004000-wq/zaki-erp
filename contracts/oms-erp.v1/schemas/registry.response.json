@@ -336,6 +336,17 @@
                   }
                 }
               }
+            },
+            "next_products_after": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Products are paged by id: the id to pass as `products_after` for the next page, or null on the last page. Optional so an older answer still validates."
             }
           },
           "required": [
