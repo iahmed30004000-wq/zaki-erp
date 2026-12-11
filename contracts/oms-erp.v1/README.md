@@ -95,6 +95,16 @@ All five: scope `erp.write`, header `Idempotency-Key` required (at most 120 char
 - **`compare-counters`** (hourly): for each country whose counter switch is `SHADOW` or `ON`, recomputes what the counters should hold from today's shelves (the backfill's own plan) and compares, in a READ ONLY repeatable-read transaction; a difference is a notice to the company admin (once per six hours). A country that is OFF is not looked at. Today every country is OFF: both jobs are no-ops that cost one read.
 - A transaction that releases and reserves again (a box reshape, an order edit) now takes the advisory locks of all its products first, in key order — the order the counters need (`product locks → counter rows → outbox`).
 
+## What S26c-3b changed — a returned parcel on the counters in SHADOW (no door, shape or schema changes)
+
+- In a country whose switch is `SHADOW`, the returns desk (the single door and «استلام الكل») and the write-off door now also write the counter ops for a parcel that did not reach the customer: the units the desk counted sound go back to a shelf (`RETURN_SOUND`: `shipped −= q` on the row the parcel left, `available += q` on the receiving warehouse's row), every other unit still owed back (damaged or missing) is lost (`RETURN_LOST`: `shipped −= q`); a write-off loses everything still owed back. A parcel the counter still held only as `reserved` is `SHIP`ped first in the same call. A receipt that completes a write-off (the parcel turned up) puts its sound units on the receiving shelf only. The return ops emit no event of their own here (`stock.return_received` carries the desk's figures and is S27's); the `stock.shipped` of a first SHIP is the contract's as always. With the switch `OFF` (the default) nothing is written. No switch is turned on.
+- What is owed back is the legacy's own rule (`returning-units`): a line's units less what the customer kept; an add-on whole when nothing was kept.
+
+## What S26c-3a changed — a delivery on the counters in SHADOW (no door, shape or schema changes)
+
+- In a country whose switch is `SHADOW`, recording a delivery (the manual status, the courier statement, a partial delivery at the door) now also writes the counter op `DELIVER` — the units that reached the customer leave `shipped`; a partial delivery takes only `deliveredQty`, the refused units stay on `shipped` until the returns desk (S26c-3b). One `stock.delivered` event per row, as S24 defined it. A parcel the courier gives up on (write-off) and the parcel swap are not deliveries: they are S26c-3b. With the switch `OFF` (the default) nothing is written. No switch is turned on.
+- A delivery of units that were not on `shipped` (a parcel delivered with no waybill) is first SHIPped by the shelf follower; if even that did not apply, DELIVER falls back to the hold and the counter event is marked `review` (the event the ERP reads has no such flag).
+
 ## Events
 
 `stock.reserved · stock.released · stock.shipped · stock.unshipped · stock.delivered · stock.return_received · order.facts · expense.recorded · expense.voided · statement.matched · statement.approved · statement.order_corrected · collection.recorded · payout.requested · ads.manual_spend · product.changed · store.changed · courier.changed`, and the poke `erp.events_available`.
