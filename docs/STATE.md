@@ -7,7 +7,8 @@ Kept current after every step. Read this first in a new session, then `AGENTS.md
 - **S20 (the gate):** the owner reviewed the stages built so far and said «كمّل» (10/12). The `gate-report` script was *not* built (the supervisor said not to).
 - **S21 (baseline and compare, read-only): done.** It lives in the order system's repository: [zaki-ai-OSM#709](https://github.com/iahmed30004000-wq/zaki-ai-OSM/pull/709), squash `dd3bda5`; `scripts/erp/{baseline,compare}.ts`, how to run: `docs/erp-plan/baseline.md` there. Two things the plan's rule 15 asks and S21 did not do: the `crm-oms-guard` skill was not loaded and the PR has no discovery table (read-only step, no route, no migration); both are done from S22 on.
 - **S22 (the test copy): done.** [zaki-ai-OSM#710](https://github.com/iahmed30004000-wq/zaki-ai-OSM/pull/710), squash `b3898dd` (merged by the coordinator after the written check). `scripts/erp/neutralise-test-copy.ts` + `docs/erp-plan/runbook-test-copy.md` there. The owner creates the marker table `_test_copy` on the copy by hand (ruled: stays his manual step); the copy gets its own encryption keys and staff 2FA is off on it. The DB tests (27) run only on a scratch Postgres with «test» in its name, not in CI (pure tests and the schema guard do).
-- **Next: S23** — `oms-erp.v1` part 1, the order system can be read (OMS repo, 🛑 migration `erp_outbox`: the PR waits for the supervisor's written check). Part two (S21–S38) changes live sites: each step is its own branch and PR in the order system's repository, never touching production by hand; a deploy is the owner's «Redeploy».
+- **S23 (the order system can be read): done.** [zaki-ai-OSM#711](https://github.com/iahmed30004000-wq/zaki-ai-OSM/pull/711), squash `bf9b535` (merged by the supervisor after the written check; the order system was redeployed by them). Three read doors `GET /api/v1/erp/{registry,events,counters}` (scope `erp.read`), the outbox `erp_outbox` + `erp_outbox_seq` (additive migration `20261211120000_erp_outbox`, `rollback.sql`), poke event `erp.events_available`, switch `erp.link:<companyId>` **off for every company, and turning it on is Ahmad's** (`scripts/erp/erp-link-switch.ts`). Ruled by the supervisor: `seq` is per company and gapless (locked counter row) instead of `bigserial`; revisit the lock with S24 (`BACKLOG_P2.md` of the order system, ERP-S23-2). `oms-erp.v1` is now owned by the order system; this repository holds a verbatim copy (PR 27, `3994219`). Counters answer an empty page until S24.
+- **Next: S24** — counters and the stock events (OMS repo, 🛑 migration: the PR waits for the supervisor's written check).
 
 ## Merged steps (this repository, squash PRs)
 | Step | PR |
@@ -38,6 +39,7 @@ Kept current after every step. Read this first in a new session, then `AGENTS.md
 | STATE.md + Compact instructions | 24 |
 | S21 (in `zaki-ai-OSM`) | OMS 709 |
 | S22 (in `zaki-ai-OSM`) | OMS 710 |
+| S23 (in `zaki-ai-OSM`) | OMS 711 (+ contract copy: 27) |
 
 ## Open items the owner or the supervisor should know
 - The OpenAI-compatible provider shape and the `/api/mcp` wire format are **not verified against the vendors' docs** (the sandbox could not reach those hosts); proven only against stand-ins. Listed in `BACKLOG_P2.md` («From S19»). The supervisor ruled: no new network hosts, keep the stand-ins.
