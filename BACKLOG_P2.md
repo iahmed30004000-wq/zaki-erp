@@ -179,3 +179,6 @@ Each line: what · where it was seen · why it was not done now.
 - «تسجيل دخول» instead of a key is only a sentence for now: no provider offers it officially for API use as far as this build could check; add a provider card for it when one does.
 - Budgets count tokens (thousands), not money: the price of a token differs per provider and is not hard-coded. A money view of AI spend needs a price per provider typed by the owner.
 - The proposal sentence of a kind uses names from the day it is read, not from the day it was made; an item renamed in between reads with the new name.
+
+## From S21 (noticed, not fixed)
+- Four DB tests read the wall clock (`tests/db/analytics.test.ts` storage time, `tests/db/links.test.ts` ×2, `tests/db/money-link.test.ts`): red when a run straddles midnight UTC. Inject the clock.
