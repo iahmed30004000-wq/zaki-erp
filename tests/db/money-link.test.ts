@@ -64,6 +64,9 @@ describe.runIf(hasDb)('the money link, from the ERP’s side (real Postgres, sta
     w3 = (await createWallet(c(), { name: 'بنك المتجر ب', currencyCode: 'USD', kind: 'BANK', countryId: country, storeIds: ['store-b1'] }, user)).id;
     await c().expenseType.create({ data: { name: 'مصروف المتجر التجريبي', group: 'عام', defaultLevel: 'STORE', defaultSplit: 'EQUAL' } });
     await setManualRate(c(), { code: 'XAA', day: today, rate: '1', userId: user });
+    // the stand-in dates its events by the UTC day, the business day follows the timezone setting: for a few hours each evening they differ, so the rate is there for both
+    const utcDay = new Date().toISOString().slice(0, 10);
+    if (utcDay !== today) await setManualRate(c(), { code: 'XAA', day: utcDay, rate: '1', userId: user });
   }, 60_000);
   afterAll(async () => h?.drop());
 
