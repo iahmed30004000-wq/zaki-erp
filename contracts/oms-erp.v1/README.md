@@ -41,11 +41,21 @@ The two scopes for the ERP key are `erp.read` and `erp.write`.
 - **Registry paging.** Products come in pages ordered by id (`products_limit`, default 500, max 1000). `data.next_products_after` is the id to pass as `products_after` for the next page, or `null` on the last. **Every page carries every other list**, so each page validates on its own.
 - **`seq` has no holes.** It is per company and comes from a counter row under a lock, in the transaction that made the fact, so a rolled-back fact gives its number back and commit order is seq order. (A plain `bigserial` would burn a number on every rollback, and the ERP stops at a hole by design.) `key` is unique per company, default `oms:<type>:<seq>`.
 - **Counters** answer an empty page (`{"items":[],"next_after_key":null}`) until S24.
-- **`erp_item_id` / `erp_variant_id`** are `null` until S24 stores them.
+- **`erp_item_id` / `erp_variant_id`** are `null` until S25 stores them (the columns exist from S24).
 - **A courier with no store** is listed once per country of the company; a product without a store is not listed.
 - **Removals are not announced.** Deleting or deactivating a product, store or courier writes no event, and the registry has no tombstones. The ERP reconciles by reading the whole registry (it does so on a schedule and on demand) and treating what is missing as gone; removal events can join the contract with S24 if that proves too slow.
 - **The switch.** Nothing is written to the outbox until the company's `system_settings` row `erp.link:<companyId>` says `{"on":true}` (off by default; unreadable = off). `scripts/erp/erp-link-switch.ts status|on|off` changes it. The three read doors work with the switch off (the outbox is simply empty).
 - **The key.** Made on the «رموز الأنظمة» screen: system «الإدارة العامة» (`erp`), scopes `erp.read` (+ `erp.write` for S24 on), 120 requests a minute. A key bound to one country or one store is refused.
+
+## What S24 added
+
+- **Counters are real.** `GET /api/v1/erp/counters` pages the counter rows in (warehouse, item, variant) order; `after_key` is an opaque cursor the door itself gave (`next_after_key`), anything else is `400 VALIDATION_FAILED`; `limit` default 200, max 1000; `warehouse_id` narrows to one warehouse. `last_seq` is the `seq` of the row's last counter event. A row exists only once a counter op or the backfill has written it; until then the page is empty. Read with the link switch off or on.
+- **One writer.** The counters are written only by the order system's `applyCounterOp` (the ops of §3.3). Nothing calls it before S25 (the ERP's write door) and S26 (the order system's shadow writers); the tables and the writer are built and tested in S24.
+- **The five order-system stock events** (`stock.reserved`, `stock.released`, `stock.shipped`, `stock.unshipped`, `stock.delivered`) are written by that writer into the outbox in the same transaction as the counter change, with `counter_seq` = the counter event's own `seq`; with the link switch off nothing is written. `stock.return_received` is not emitted by the writer: it carries the returns desk's figures and is written by the returns desk's own step (S27) beside its two counter steps.
+- **The backfill writes no event.** The initial counter rows (`scripts/erp/backfill-counters.ts`, key `backfill:<run>:<row>`) are not announced; the ERP learns them from the counters door when it reconciles.
+- **Bad filters are 400.** A `warehouse_id` that is not a plain id (over 80 characters, or with a NUL) is `400 VALIDATION_FAILED`; it is never widened to every warehouse.
+- **Keys.** An idempotency key is unique per company: the same key with the same steps replays the first answer; the same key with other steps is refused (`KEY_REUSED`) and writes nothing. Backfill events carry the source `BACKFILL`.
+- **A counter row is the sum of its events.** Each event carries the signed deltas of the three figures; DELIVER of a parcel that never got a waybill falls back to reserved, then to available, and is marked for review; a refusal (`NOT_ENOUGH_AVAILABLE`, `RESERVED_TOO_LOW`, `SHIPPED_TOO_LOW`) changes nothing.
 
 ## Events
 
