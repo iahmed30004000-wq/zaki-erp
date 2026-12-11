@@ -127,8 +127,8 @@ describe.runIf(hasDb)('analytics at every level, one assertion per formula (real
 
   it('storage time: the value of each age bucket; a batch moved keeps its age; the buckets are the owner’s', async () => {
     const aged = await c().batch.findFirstOrThrow({ where: { itemId: 'item-an-1' } });
-    await c().$executeRawUnsafe('ALTER TABLE batch DISABLE TRIGGER USER'); // a batch's age is never edited by the app; the test ages it by hand
-    await c().$executeRawUnsafe(`UPDATE batch SET "fifoAt" = now() - interval '40 days' WHERE id = '${aged.id}'`);
+    await c().$executeRawUnsafe('ALTER TABLE batch DISABLE TRIGGER USER'); // a batch's age is never edited by the app; the test ages it by hand, from the business day (not from the database clock: they differ for a few hours each evening)
+    await c().$executeRawUnsafe(`UPDATE batch SET "fifoAt" = '${today}T12:00:00Z'::timestamptz - interval '40 days' WHERE id = '${aged.id}'`);
     await c().$executeRawUnsafe('ALTER TABLE batch ENABLE TRIGGER USER');
     const r = await stockAging(c(), today, await scopeOf());
     const by = Object.fromEntries(r.buckets.map((b) => [b.label, b.value]));
