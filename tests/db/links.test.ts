@@ -45,6 +45,9 @@ describe.runIf(hasDb)('the link to the order system (real Postgres, stand-in ord
     await h.client.wallet.create({ data: { id: 'wal-1', name: 'محفظة المحاكي', currencyCode: 'XAA', kind: 'BANK', countryId: walletCountry.id } });
     await h.client.expenseType.create({ data: { id: 'type-1', name: 'مصروف المحاكي', group: 'عام', defaultLevel: 'STORE', defaultSplit: 'EQUAL' } });
     await setManualRate(h.client, { code: 'XAA', day: await todayOf(h.client), rate: '1', userId: 'test' });
+    // the stand-in dates its events by the UTC day, the business day follows the timezone setting: for a few hours each evening they differ, so the rate is there for both
+    const utcDay = new Date().toISOString().slice(0, 10);
+    if (utcDay !== (await todayOf(h.client))) await setManualRate(h.client, { code: 'XAA', day: utcDay, rate: '1', userId: 'test' });
   }, 60_000);
   afterAll(async () => h?.drop());
 

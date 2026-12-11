@@ -112,3 +112,12 @@ All five: scope `erp.write`, header `Idempotency-Key` required (at most 120 char
 ## Sample data
 
 The examples use made-up countries («بلد تجريبي أ»), made-up currency codes and made-up stores. They are not the owner's data and the stand-in tags what it serves as «عيّنة تجريبية».
+
+## What S26c-3c changed — the rest of the flows on the counters in SHADOW (no door, shape or schema changes)
+
+- A hold let go of while its parcel is off the shelf (cancel after handover, a swap's box, a reshaped box, a shipped line edited out) is now two ops in one call: UNSHIP then RELEASE. The ERP sees `stock.unshipped` then `stock.released` for the same order.
+- A line edit that rewrites the lines is RELEASE then RESERVE (net zero when the quantity is kept).
+- A swap: the box that goes away is UNSHIP + RELEASE, the order born delivered is RESERVE + SHIP + DELIVER; the available figure does not move, the shipped figure drops by the box.
+- Historical orders: an order imported as «Legacy import» holds nothing and emits nothing; a migrated order follows the legacy shelf like any other.
+- Nothing is on by default: the country switch stays OFF and `erp.link` stays off.
+
