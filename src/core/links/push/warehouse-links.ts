@@ -20,7 +20,8 @@ export async function pushWarehouseLinks(client: Client, storeId: string): Promi
 
 /** Everything again, for the button «ابعت الربط من جديد». */
 export async function pushAllWarehouseLinks(client: Client): Promise<number> {
-  const stores = await client.storeWarehouseLink.findMany({ distinct: ['storeId'], select: { storeId: true } });
+  const gone = new Set((await client.storeMirror.findMany({ where: { goneAt: { not: null } }, select: { id: true } })).map((x) => x.id)); // the order system no longer has them
+  const stores = (await client.storeWarehouseLink.findMany({ distinct: ['storeId'], select: { storeId: true } })).filter((l) => !gone.has(l.storeId));
   let n = 0;
   for (const s of stores) if (await pushWarehouseLinks(client, s.storeId)) n++;
   return n;

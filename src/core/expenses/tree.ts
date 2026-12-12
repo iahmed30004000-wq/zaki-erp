@@ -14,7 +14,7 @@ export async function loadTree(client: Client): Promise<Tree> {
     client.country.findMany({ where: { isActive: true }, select: { id: true, name: true } }),
     client.warehouse.findMany({ where: { isActive: true }, select: { id: true, name: true, countryId: true } }),
     client.storeWarehouseLink.findMany({ orderBy: [{ priority: 'asc' }] }),
-    client.storeMirror.findMany({ where: { isTest: false }, select: { id: true, name: true, countryId: true } }),
+    client.storeMirror.findMany({ where: { isTest: false, goneAt: null }, select: { id: true, name: true, countryId: true } }),
     client.productLink.findMany({ select: { itemId: true, omsStoreId: true } }),
     client.item.findMany({ where: { kind: 'PRODUCT', isActive: true }, select: { id: true, name: true } }),
   ]);

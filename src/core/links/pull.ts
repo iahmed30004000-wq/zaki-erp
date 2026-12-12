@@ -7,6 +7,7 @@ import { registerLinkHandlers, upsertStore } from './handlers';
 import { type InboxEvent, processInbox, receive, releaseHeld } from './inbox';
 import { type Conn, type Fetcher, LinkError, connOf, omsGet, readEnvelope, scrub } from './oms-client';
 import { markFailure, markSuccess } from './state';
+import { markGoneStores } from './stores';
 
 export type PullResult =
   | { status: 'OFF' }
@@ -76,11 +77,13 @@ export async function pullRegistry(db: PrismaClient, opts: { fetcher?: Fetcher; 
     await db.$transaction(async (tx) => {
       for (const s of stores) {
         if (!s || typeof s.id !== 'string' || typeof s.name !== 'string') throw new LinkError('BAD_ANSWER', 'متجر ناقص في الجواب');
-        await upsertStore(tx, OMS, { id: s.id, name: s.name, country_id: s.country_id ?? null, currency: s.currency, is_test: s.is_test, status: s.status }, ans.standIn);
+        await upsertStore(tx, OMS, { id: s.id, name: s.name, country_id: s.country_id ?? null, currency: s.currency, is_test: s.is_test, status: s.status }, ans.standIn, { clearGone: true });
       }
+      // a store the order system no longer lists leaves the lists (kept in history); only a full list is believed
+      if (Array.isArray(data.stores)) await markGoneStores(tx, OMS, stores.map((x) => x.id), now);
       const snap = data as Prisma.InputJsonValue;
       await tx.registrySnapshot.upsert({ where: { source: OMS }, create: { source: OMS, data: snap }, update: { data: snap, fetchedAt: now } });
-    });
+    }, { timeout: 30_000 }); // a few hundred stores and the marks are one read
     await markSuccess(db, OMS, { standIn: ans.standIn, now });
     // every product gets its item or its place in «منتجات بلا ربط»; a failure here leaves products unlinked, which that screen shows
     await applyAutoLink(db, null).catch(() => undefined);

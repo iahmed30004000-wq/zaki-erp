@@ -33,7 +33,7 @@ export async function resolveScope(client: Client, level: Level): Promise<Scope>
   if (level.kind === 'COUNTRY') {
     const [c, stores, wh] = await Promise.all([
       client.country.findUnique({ where: { id: level.id }, select: { name: true } }),
-      client.storeMirror.findMany({ where: { countryId: level.id }, select: { id: true } }),
+      client.storeMirror.findMany({ where: { countryId: level.id, goneAt: null }, select: { id: true } }),
       client.warehouse.findMany({ where: { countryId: level.id }, select: { id: true } }),
     ]);
     return { level, stores: stores.map((s) => s.id), warehouses: wh.map((w) => w.id), label: c?.name ?? '—' };
@@ -56,7 +56,7 @@ export async function resolveScope(client: Client, level: Level): Promise<Scope>
 export async function levelChoices(client: Client): Promise<Record<Exclude<LevelKind, 'ALL'>, { id: string; name: string }[]>> {
   const [c, s, w] = await Promise.all([
     client.country.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
-    client.storeMirror.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    client.storeMirror.findMany({ where: { goneAt: null }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
     client.warehouse.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
   ]);
   return { COUNTRY: c, STORE: s, WAREHOUSE: w };

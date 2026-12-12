@@ -20,7 +20,7 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
     db.wallet.findMany({ where: { kind: 'AD_ACCOUNT', isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, currencyCode: true } }),
     db.wallet.findMany({ where: { kind: { not: 'AD_ACCOUNT' }, isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, currencyCode: true } }),
     db.item.findMany({ where: { isActive: true, kind: 'PRODUCT' }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
-    db.storeMirror.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    db.storeMirror.findMany({ where: { goneAt: null }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
   ]);
   const href = (t: string) => `/money/ads${t === 'pending' ? '' : `?tab=${t}`}`;
   const chip = (label: string, t: string) => <Link className="chipbtn" aria-pressed={tab === t} href={href(t)}>{label}</Link>;

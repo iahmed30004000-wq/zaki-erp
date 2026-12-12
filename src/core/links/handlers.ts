@@ -25,7 +25,8 @@ const store = z.object({
 const courier = z.object({ code: z.string().min(1), name: z.string().min(1), country_id: z.string().nullable().optional() });
 const product = z.object({ id: z.string().min(1) }).passthrough();
 
-export async function upsertStore(tx: Prisma.TransactionClient, source: string, s: z.infer<typeof store>, sample: boolean): Promise<void> {
+/** `clearGone`: only the registry read (the authority on which stores exist) brings a gone store back; a late or replayed event never does. */
+export async function upsertStore(tx: Prisma.TransactionClient, source: string, s: z.infer<typeof store>, sample: boolean, opts: { clearGone?: boolean } = {}): Promise<void> {
   const data = {
     source,
     name: s.name,
@@ -35,6 +36,7 @@ export async function upsertStore(tx: Prisma.TransactionClient, source: string, 
     status: s.status,
     isSample: sample,
     lastSeenAt: new Date(),
+    ...(opts.clearGone ? { goneAt: null } : {}), // seen again by the registry: it is on the lists
   };
   await tx.storeMirror.upsert({ where: { id: s.id }, create: { id: s.id, ...data }, update: data });
 }

@@ -109,7 +109,7 @@ export function addManualSpend(client: Client, input: NewManualSpend, userId: st
   return inTx(client, async (tx) => {
     const day = await assertRealDay(tx, input.day);
     const amount = assertAmount(input.amount, 'المبلغ', { positive: true });
-    const [w, item, store] = await Promise.all([tx.wallet.findUnique({ where: { id: input.adWalletId } }), tx.item.findUnique({ where: { id: input.itemId } }), tx.storeMirror.findUnique({ where: { id: input.storeId } })]);
+    const [w, item, store] = await Promise.all([tx.wallet.findUnique({ where: { id: input.adWalletId } }), tx.item.findUnique({ where: { id: input.itemId } }), tx.storeMirror.findFirst({ where: { id: input.storeId, goneAt: null } })]);
     if (!w || w.kind !== 'AD_ACCOUNT') throw new WalletError('BAD_INPUT', 'اختار حساب إعلانات');
     if (!item) throw new WalletError('BAD_INPUT', 'اختار المنتج');
     if (!store) throw new WalletError('BAD_INPUT', 'اختار المتجر');

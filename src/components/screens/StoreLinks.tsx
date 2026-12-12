@@ -6,12 +6,14 @@ import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
 import type { StoreLinkRow } from '@/core/expenses/store-links';
 import type { LinksState } from '@/app/(app)/general/links/actions';
+import type { RemoveState } from '@/app/(app)/general/stores/actions';
+import { RemoveStoreButton } from './RemoveStoreButton';
 
 interface Warehouse { id: string; name: string }
 type SaveAction = (storeId: string, prev: LinksState, fd: FormData) => Promise<LinksState>;
 
 /** Which warehouses serve each store, in order: the first is tried first. A change only moves this month's shares. */
-export function StoreLinks({ rows, warehouses, canEdit, save }: { rows: StoreLinkRow[]; warehouses: Warehouse[]; canEdit: boolean; save: SaveAction }) {
+export function StoreLinks({ rows, warehouses, canEdit, save, canRemove = false, remove }: { rows: StoreLinkRow[]; warehouses: Warehouse[]; canEdit: boolean; save: SaveAction; canRemove?: boolean; remove?: (storeId: string, prev: RemoveState) => Promise<RemoveState> }) {
   const [editing, setEditing] = useState<StoreLinkRow | null>(null);
   if (rows.length === 0) return <EmptyState title="ما في متاجر" sentence="اربط مدير الطلبات من «الربط» وبتنجاب المتاجر لحالها." />;
   return (
@@ -24,6 +26,7 @@ export function StoreLinks({ rows, warehouses, canEdit, save }: { rows: StoreLin
                 <small className="note">{r.links.length ? r.links.map((l, i) => `${i + 1}. ${l.warehouseName}`).join(' · ') : 'مو مربوط بأي مخزن'}</small>
               </span>
               {canEdit && <button type="button" className="btn" onClick={() => setEditing(r)}>عدّل</button>}
+              {canRemove && remove && <RemoveStoreButton storeId={r.storeId} storeName={r.storeName} remove={remove} />}
             </div>
           </div>
         ))}

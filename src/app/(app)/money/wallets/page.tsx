@@ -30,7 +30,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
     }),
     viewOf(db, me.id, 'money/wallets'),
     db.country.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
-    db.storeMirror.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    db.storeMirror.findMany({ where: { goneAt: null }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
     knownCurrencies(db),
     baseCurrency(db),
     todayOf(db),
