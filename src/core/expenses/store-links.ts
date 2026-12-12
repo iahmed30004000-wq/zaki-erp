@@ -21,7 +21,7 @@ export interface StoreLinkRow {
 
 export async function listStoreLinks(client: Client): Promise<StoreLinkRow[]> {
   const [stores, links, warehouses] = await Promise.all([
-    client.storeMirror.findMany({ where: { isTest: false }, select: { id: true, name: true, countryId: true } }),
+    client.storeMirror.findMany({ where: { isTest: false, goneAt: null }, select: { id: true, name: true, countryId: true } }),
     client.storeWarehouseLink.findMany({ orderBy: [{ priority: 'asc' }] }),
     client.warehouse.findMany({ select: { id: true, name: true } }),
   ]);
@@ -37,7 +37,7 @@ export async function listStoreLinks(client: Client): Promise<StoreLinkRow[]> {
 /** Sets the warehouses of one store, in the order given (the first gets priority 1). Empty = the store serves from none. */
 export function setStoreWarehouses(client: Client, storeId: string, warehouseIds: string[], userId: string | null) {
   return inTx(client, async (tx) => {
-    const store = await tx.storeMirror.findFirst({ where: { id: storeId, isTest: false } });
+    const store = await tx.storeMirror.findFirst({ where: { id: storeId, isTest: false, goneAt: null } });
     if (!store) throw new ExpenseError('NOT_FOUND', 'المتجر مو موجود');
     const ids = [...new Set(warehouseIds)];
     if (ids.length !== warehouseIds.length) throw new ExpenseError('BAD_INPUT', 'المخزن انكتب مرتين');

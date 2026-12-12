@@ -15,7 +15,7 @@ export default async function PartnersPage() {
     profitSinceLaunch(db, today).then((p) => statementOf(db, p.real)),
     listMoves(db),
     db.wallet.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, currencyCode: true } }),
-    db.storeMirror.findMany({ where: { isTest: false }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    db.storeMirror.findMany({ where: { isTest: false, goneAt: null }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
   ]);
   return (
     <div className="page">

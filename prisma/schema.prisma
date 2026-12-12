@@ -434,6 +434,8 @@ model StoreMirror {
   /// True when it came from the stand-in: a sample.
   isSample     Boolean  @default(false)
   lastSeenAt   DateTime @default(now())
+  /// Set when the order system no longer lists the store (or it was taken off the list by hand). The row stays for history; every list and choice leaves it out. A store that comes back clears it.
+  goneAt       DateTime?
 
   @@index([source])
   @@map("store_mirror")

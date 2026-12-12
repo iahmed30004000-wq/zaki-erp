@@ -35,6 +35,7 @@ export async function upsertStore(tx: Prisma.TransactionClient, source: string, 
     status: s.status,
     isSample: sample,
     lastSeenAt: new Date(),
+    goneAt: null, // seen again: it is on the lists
   };
   await tx.storeMirror.upsert({ where: { id: s.id }, create: { id: s.id, ...data }, update: data });
 }

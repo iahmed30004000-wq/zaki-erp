@@ -106,7 +106,7 @@ export function recordMove(client: Client, input: NewPartnerMove, userId: string
 
     // The store: typed, else the wallet's only store, else none. The country: the store's when the ERP knows it, else the wallet's home.
     let storeId = input.storeId?.trim() || null;
-    if (storeId && !(await tx.storeMirror.findFirst({ where: { id: storeId, isTest: false } }))) throw new PartnerError('BAD_INPUT', 'المتجر مو موجود');
+    if (storeId && !(await tx.storeMirror.findFirst({ where: { id: storeId, isTest: false, goneAt: null } }))) throw new PartnerError('BAD_INPUT', 'المتجر مو موجود');
     if (!storeId && w.stores.length === 1) storeId = w.stores[0]!.storeId;
     let countryId = input.countryId?.trim() || null;
     if (!countryId && storeId) {
