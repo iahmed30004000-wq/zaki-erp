@@ -1,9 +1,7 @@
 /**
  * A store the order system no longer lists. The ERP's copy of the stores never drops one (history needs its name), so a store gone from the registry is MARKED gone —
- * the row stays, every list and choice leaves it out, its warehouse links go (a reversing step, audited). A store that appears again is cleared by the next read (`upsertStore`).
- *
- * Two ways in: the registry read marks them on its own (`markGoneStores`), and the owner may take one off by hand (`removeStoreFromList`, in `store-remove.ts`) — which first asks the order system again and is refused,
- * with the reason, while the order system still has the store.
+ * the row stays and every list and choice leaves it out. Its warehouse links are KEPT by the automatic mark (a wrong answer must be fully undone by the next good one: a store that
+ * appears again is cleared by the registry read, `upsertStore` with `clearGone`); only the owner's «احذف من القائمة» drops them (`store-remove.ts`).
  */
 import type { Prisma } from '@prisma/client';
 import { audit } from '../audit/log';
@@ -17,25 +15,21 @@ export class StoreError extends Error {
   }
 }
 
-/** Takes one store off the lists: marks it, drops its warehouse links, writes the audit row. Returns false when it was already gone. */
-async function retire(tx: Tx, storeId: string, userId: string | null, why: string, now: Date): Promise<boolean> {
-  const hit = await tx.storeMirror.updateMany({ where: { id: storeId, goneAt: null }, data: { goneAt: now } });
-  if (hit.count === 0) return false;
-  const links = await tx.storeWarehouseLink.findMany({ where: { storeId }, orderBy: { priority: 'asc' }, select: { warehouseId: true } });
-  if (links.length) await tx.storeWarehouseLink.deleteMany({ where: { storeId } });
-  await audit(tx, { userId, action: 'store.gone', entity: 'StoreMirror', entityId: storeId, before: { warehouses: links.map((l) => l.warehouseId) }, after: { gone: true, why } });
-  return true;
-}
-
 /**
- * After a full registry read: every live store of `source` that is not in the answer is marked gone. An answer that lists no store at all while we hold live ones
+ * After a full registry read: every live store of `source` that is not in the answer is marked gone, with one audit row each. An answer that lists no store at all
  * is not believed (a broken answer must not empty the lists) — nothing is marked, and the next good read does it.
  */
 export async function markGoneStores(tx: Tx, source: string, seenIds: string[], now: Date): Promise<string[]> {
-  const live = await tx.storeMirror.findMany({ where: { source, goneAt: null }, select: { id: true } });
   if (seenIds.length === 0) return [];
+  const live = await tx.storeMirror.findMany({ where: { source, goneAt: null }, select: { id: true } });
   const seen = new Set(seenIds);
   const gone: string[] = [];
-  for (const s of live) if (!seen.has(s.id) && (await retire(tx, s.id, null, 'registry', now))) gone.push(s.id);
+  for (const s of live) {
+    if (seen.has(s.id)) continue;
+    const hit = await tx.storeMirror.updateMany({ where: { id: s.id, goneAt: null }, data: { goneAt: now } });
+    if (hit.count === 0) continue;
+    await audit(tx, { userId: null, action: 'store.gone', entity: 'StoreMirror', entityId: s.id, after: { gone: true, why: 'registry' } });
+    gone.push(s.id);
+  }
   return gone;
 }

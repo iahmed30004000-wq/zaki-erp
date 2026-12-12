@@ -1,11 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createFakeOms } from '../../tools/fake-oms/oms';
 import { OMS } from '@/core/links/contract';
-import { registerLinkHandlers } from '@/core/links/handlers';
+import { registerLinkHandlers, upsertStore } from '@/core/links/handlers';
 import { pullRegistry } from '@/core/links/pull';
 import { saveLink } from '@/core/links/state';
 import { removeStoreFromList } from '@/core/links/store-remove';
 import { StoreError } from '@/core/links/stores';
+import { levelChoices } from '@/core/analytics/scope';
+import { setWalletStores } from '@/core/wallets/wallets';
 import { listStoreLinks, setStoreWarehouses } from '@/core/expenses/store-links';
 import { loadTree } from '@/core/expenses/tree';
 import { hasDb, makeDb } from '../helpers/tempdb';
@@ -63,16 +65,17 @@ describe.runIf(hasDb)('a store gone from the registry (real Postgres, stand-in o
     expect((await live()).sort()).toEqual(ids);
   });
 
-  it('a store the order system no longer lists is marked gone: kept in history, links removed, out of every list and choice, audited; the others stay', async () => {
+  it('a store the order system no longer lists is marked gone: kept in history, out of every list and choice, audited; its links are kept (a wrong answer is fully undone); the others stay', async () => {
     const gone = ids[0]!;
     hidden.add(gone);
     expect(await pullRegistry(c(), { fetcher, now: T0 })).toMatchObject({ status: 'OK' });
     const row = await c().storeMirror.findUniqueOrThrow({ where: { id: gone } });
     expect(row.goneAt).not.toBeNull(); // still there, for history
-    expect(await c().storeWarehouseLink.count({ where: { storeId: gone } })).toBe(0);
+    expect(await c().storeWarehouseLink.count({ where: { storeId: gone } })).toBe(2);
     expect(await live()).toEqual(ids.slice(1));
     const tree = await loadTree(c());
     expect(Object.values(tree.storesOfWarehouse).flat().map((s) => s.id)).not.toContain(gone);
+    expect(Object.values(await levelChoices(c())).flat().map((s) => s.id)).not.toContain(gone);
     expect(await c().auditLog.count({ where: { action: 'store.gone', entityId: gone } })).toBe(1);
     // a stale form cannot link it again
     await expect(setStoreWarehouses(c(), gone, ['wg-1'], null)).rejects.toThrow('المتجر مو موجود');
@@ -81,11 +84,30 @@ describe.runIf(hasDb)('a store gone from the registry (real Postgres, stand-in o
     expect(await c().auditLog.count({ where: { action: 'store.gone', entityId: gone } })).toBe(1);
   });
 
-  it('a store that comes back is on the lists again', async () => {
+  it('a late or replayed «store.changed» event does not bring a gone store back; only the registry read does', async () => {
+    const gone = ids[0]!;
+    // what the `store.changed` handler does with the event
+    await c().$transaction((tx) => upsertStore(tx, OMS, { id: gone, name: 'اسم قديم', country_id: null, currency: 'XAA', is_test: false, status: 'ACTIVE' }, false));
+    expect((await c().storeMirror.findUniqueOrThrow({ where: { id: gone } })).goneAt).not.toBeNull();
+  });
+
+  it('a wallet may keep a link to a gone store but cannot take a new one', async () => {
+    const [gone, other] = [ids[0]!, ids[1]!];
+    const country = await c().country.findFirstOrThrow({ where: { code: 'XG' } });
+    const w = await c().wallet.create({ data: { id: 'wal-g', name: 'محفظة', currencyCode: 'USD', kind: 'BANK', countryId: country.id } });
+    await c().walletStoreLink.create({ data: { walletId: w.id, storeId: gone } });
+    await setWalletStores(c(), w.id, [gone, other], null); // keeps the old link, adds a live store
+    expect((await c().walletStoreLink.findMany({ where: { walletId: w.id } })).map((l) => l.storeId).sort()).toEqual([gone, other].sort());
+    await c().walletStoreLink.deleteMany({ where: { walletId: w.id, storeId: gone } });
+    await expect(setWalletStores(c(), w.id, [gone], null)).rejects.toThrow('مو موجود');
+  });
+
+  it('a store that comes back is on the lists again, with its links as they were', async () => {
     hidden.clear();
     await pullRegistry(c(), { fetcher, now: T0 });
     expect((await c().storeMirror.findUniqueOrThrow({ where: { id: ids[0]! } })).goneAt).toBeNull();
-    expect((await live()).includes(ids[0]!)).toBe(true); // listed again (its links were dropped when it went, so it is listed with none)
+    const row = (await listStoreLinks(c())).find((r) => r.storeId === ids[0]!)!;
+    expect(row.links.map((l) => l.warehouseId)).toEqual(['wg-1', 'wg-2']);
   });
 
   it('a broken answer that lists no store at all is not believed: nothing is marked gone', async () => {
@@ -113,6 +135,8 @@ describe.runIf(hasDb)('a store gone from the registry (real Postgres, stand-in o
     expect((await c().storeMirror.findUniqueOrThrow({ where: { id } })).goneAt).not.toBeNull();
     expect(await c().storeWarehouseLink.count({ where: { storeId: id } })).toBe(0);
     expect((await live()).includes(id)).toBe(false);
+    // written down with who pressed
+    expect(await c().auditLog.findFirst({ where: { action: 'store.removed_by_hand', entityId: id, userId: 'u1' } })).not.toBeNull();
     await expect(removeStoreFromList(c(), id, 'u1', { fetcher, now: T0 })).rejects.toBeInstanceOf(StoreError);
   });
 });

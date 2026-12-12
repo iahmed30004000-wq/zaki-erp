@@ -26,7 +26,7 @@ function Ask({ storeId, storeName, remove, onClose }: { storeId: string; storeNa
   return (
     <Sheet title={`احذف «${storeName}» من القائمة؟`} onClose={onClose}>
       <form action={act} style={{ display: 'grid', gap: 14 }}>
-        <p className="note">بنسأل مدير الطلبات أول. إذا المتجر لسا عنده ما بينحذف. وإذا مش عنده، بيضل محفوظ بالسجل القديم، وبينشال ربطه بالمخازن، وبيختفي من كل القوائم والاختيارات.</p>
+        <p className="note">بنسأل مدير الطلبات أول. إذا المتجر لسا عنده ما بينحذف. وإذا مش عنده، بيضل محفوظ بالسجل القديم، وبينشال ربطه بالمخازن، وبيختفي من كل القوائم والاختيارات. وأي متجر تاني انحذف من مدير الطلبات بيطلع كمان من القوائم.</p>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <button className="btn btn-danger" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'احذفه من القائمة'}</button>
         <button className="btn" type="button" onClick={onClose}>تراجع</button>

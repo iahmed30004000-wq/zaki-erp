@@ -2,6 +2,7 @@
  * «احذف من القائمة» — the owner takes a store off the lists by hand (the registry read does the same on its own, `stores.ts`).
  */
 import type { PrismaClient } from '@prisma/client';
+import { audit } from '../audit/log';
 import { OMS } from './contract';
 import type { Fetcher } from './oms-client';
 import { pullRegistry } from './pull';
@@ -18,6 +19,14 @@ export async function removeStoreFromList(db: PrismaClient, storeId: string, use
   const read = await pullRegistry(db, { fetcher: opts.fetcher, now: opts.now });
   if (read.status !== 'OK') throw new StoreError('CANNOT_CHECK', 'ما قدرنا نسأل مدير الطلبات هسا، جرّب بعد شوي');
   const after = await db.storeMirror.findUnique({ where: { id: storeId } });
-  if (!after || after.goneAt) return; // the read itself took it off the list
+  if (!after || after.goneAt) {
+    // the read marked it gone: the owner's press drops its warehouse links and is written down with who pressed
+    await db.$transaction(async (tx) => {
+      const links = await tx.storeWarehouseLink.findMany({ where: { storeId }, orderBy: { priority: 'asc' }, select: { warehouseId: true } });
+      if (links.length) await tx.storeWarehouseLink.deleteMany({ where: { storeId } });
+      await audit(tx, { userId, action: 'store.removed_by_hand', entity: 'StoreMirror', entityId: storeId, before: { warehouses: links.map((l) => l.warehouseId) }, after: { gone: true } });
+    });
+    return;
+  }
   throw new StoreError('STILL_THERE', 'المتجر لسا موجود بمدير الطلبات. احذفه من عنده أول، وبعدها بيطلع من هون.');
 }

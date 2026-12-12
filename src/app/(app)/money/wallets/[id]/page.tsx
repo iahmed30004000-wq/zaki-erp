@@ -57,7 +57,7 @@ export default async function WalletPage({ params, searchParams }: { params: Pro
       </section>
       <WalletPanel
         wallet={{ id, name: wallet.name, kind: wallet.kind as WalletKind, countryId: wallet.countryId, currencyCode: wallet.currencyCode, isActive: wallet.isActive, storeIds: wallet.stores.map((s) => s.storeId) }}
-        stores={stores.filter((s) => !s.goneAt).map((s) => ({ id: s.id, label: s.name }))}
+        stores={stores.filter((s) => !s.goneAt || wallet.stores.some((l) => l.storeId === s.id)).map((s) => ({ id: s.id, label: s.goneAt ? `${s.name} (انحذف)` : s.name }))}
         countries={countries.map((c) => ({ id: c.id, label: c.name }))}
         today={today}
         canManage={can('wallets.manage')}

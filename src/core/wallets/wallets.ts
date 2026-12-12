@@ -23,10 +23,11 @@ export interface NewWallet {
   storeIds?: string[];
 }
 
-async function checkStores(tx: Prisma.TransactionClient, storeIds: string[]): Promise<string[]> {
+/** A store gone from the order system can no longer be newly linked; a link the wallet already holds may stay (`keep`). */
+async function checkStores(tx: Prisma.TransactionClient, storeIds: string[], keep: string[] = []): Promise<string[]> {
   const ids = [...new Set(storeIds.map((s) => s.trim()).filter(Boolean))];
   if (ids.length) {
-    const found = await tx.storeMirror.count({ where: { id: { in: ids } } });
+    const found = await tx.storeMirror.count({ where: { id: { in: ids }, OR: [{ goneAt: null }, { id: { in: keep } }] } });
     if (found !== ids.length) throw new WalletError('BAD_INPUT', 'في متجر مو موجود بقائمة المتاجر');
   }
   return ids;
@@ -83,8 +84,8 @@ export function setWalletStores(client: Client, id: string, storeIds: string[], 
   return inTx(client, async (tx) => {
     const w = await tx.wallet.findUnique({ where: { id }, include: { stores: true } });
     if (!w) throw new WalletError('NOT_FOUND', 'المحفظة مو موجودة');
-    const wanted = await checkStores(tx, storeIds);
     const have = w.stores.map((s) => s.storeId);
+    const wanted = await checkStores(tx, storeIds, have);
     const add = wanted.filter((s) => !have.includes(s));
     const drop = have.filter((s) => !wanted.includes(s));
     if (drop.length) await tx.walletStoreLink.deleteMany({ where: { walletId: id, storeId: { in: drop } } });
