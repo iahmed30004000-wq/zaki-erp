@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Prisma } from '@prisma/client';
 import { post, type EntryInput } from '@/core/ledger/post';
 import { reverse } from '@/core/ledger/reverse';
 import { ledgerIsBalanced, walletBalance } from '@/core/ledger/balance';
@@ -19,6 +20,8 @@ const DAY = '2026-12-14';
 describe.runIf(hasDb)('unrated ledger lines (real Postgres)', () => {
   let h: NonNullable<Awaited<ReturnType<typeof makeDb>>>;
   const c = () => h.client;
+  // interactive transactions under a loaded parallel run need more than Prisma's 5 s default
+  const tx = <T,>(fn: (t: Prisma.TransactionClient) => Promise<T>) => h.client.$transaction(fn, { timeout: 30_000, maxWait: 30_000 });
   beforeAll(async () => { h = (await makeDb())!; }, 60_000);
   afterAll(async () => h?.drop());
 
@@ -37,12 +40,12 @@ describe.runIf(hasDb)('unrated ledger lines (real Postgres)', () => {
   };
 
   it('OLD behaviour kept: with no rate and no `allowUnrated` the entry is refused, nothing written', async () => {
-    await refuse(c().$transaction((t) => post(t, jod('old-1'))), 'RATE_REQUIRED');
+    await refuse(tx((t) => post(t, jod('old-1'))), 'RATE_REQUIRED');
     expect(await c().journalEntry.count({ where: { key: 'old-1' } })).toBe(0);
   });
 
   it('NEW: with `allowUnrated` the JOD entry saves with no rate and no base figure — nothing invented, not even a zero', async () => {
-    const { entry } = await c().$transaction((t) => post(t, { ...jod('new-1'), allowUnrated: true }));
+    const { entry } = await tx((t) => post(t, { ...jod('new-1'), allowUnrated: true }));
     expect(entry.lines.map((l) => [l.account, l.amount.toString(), l.currencyCode, l.rate, l.amountBase])).toEqual([
       ['WALLET', '100', 'JOD', null, null],
       ['EQUITY_OPENING', '-100', 'JOD', null, null],
@@ -57,7 +60,7 @@ describe.runIf(hasDb)('unrated ledger lines (real Postgres)', () => {
 
   it('with `allowUnrated` but a rate that exists, the line is rated as always; a mixed entry balances per currency', async () => {
     await setManualRate(c(), { day: DAY, code: 'SYP', rate: '0.0001', userId: null });
-    const { entry } = await c().$transaction((t) => post(t, { ...jod('mixed-1', { lines: [
+    const { entry } = await tx((t) => post(t, { ...jod('mixed-1', { lines: [
       { account: 'WALLET', amount: '50.000', currencyCode: 'SYP', walletId: 'w-syp' },
       { account: 'EQUITY_OPENING', amount: '-50.000', currencyCode: 'SYP' },
       { account: 'WALLET', amount: '10.000', currencyCode: 'JOD', walletId: 'w-jod' },
@@ -67,17 +70,17 @@ describe.runIf(hasDb)('unrated ledger lines (real Postgres)', () => {
   });
 
   it('an unrated entry that does not balance in its own currency is refused by the code and by the database', async () => {
-    await refuse(c().$transaction((t) => post(t, { ...jod('bad-1', { lines: [
+    await refuse(tx((t) => post(t, { ...jod('bad-1', { lines: [
       { account: 'WALLET', amount: '100.000', currencyCode: 'JOD', walletId: 'w' },
       { account: 'EQUITY_OPENING', amount: '-99.000', currencyCode: 'JOD' },
     ] }), allowUnrated: true })), 'UNBALANCED');
     // a USD line cannot be used to «balance» a JOD line when one of them is unrated
-    await refuse(c().$transaction((t) => post(t, { ...jod('bad-2', { lines: [
+    await refuse(tx((t) => post(t, { ...jod('bad-2', { lines: [
       { account: 'WALLET', amount: '100.000', currencyCode: 'JOD', walletId: 'w' },
       { account: 'EQUITY_OPENING', amount: '-100.000', currencyCode: 'USD' },
     ] }), allowUnrated: true })), 'UNBALANCED');
     // the database repeats it at commit: raw lines that do not add up per currency
-    const raw = c().$transaction(async (t) => {
+    const raw = tx(async (t) => {
       const e = await t.journalEntry.create({ data: { occurredOn: new Date(`${DAY}T00:00:00Z`), docType: 'RAW', docId: 'raw-1', key: 'raw-1' } });
       await t.$executeRaw`INSERT INTO journal_line (id, "entryId", pos, account, amount, "currencyCode", "isCommission") VALUES (gen_random_uuid(), ${e.id}, 0, 'WALLET', 5, 'JOD', false)`;
       await t.$executeRaw`INSERT INTO journal_line (id, "entryId", pos, account, amount, "currencyCode", "isCommission") VALUES (gen_random_uuid(), ${e.id}, 1, 'EQUITY_OPENING', -4, 'JOD', false)`;
@@ -86,7 +89,7 @@ describe.runIf(hasDb)('unrated ledger lines (real Postgres)', () => {
   });
 
   it('the rated lines of an entry with an unrated line still add up to zero in the base currency', async () => {
-    await refuse(c().$transaction((t) => post(t, { ...jod('mixed-bad', { lines: [
+    await refuse(tx((t) => post(t, { ...jod('mixed-bad', { lines: [
       { account: 'WALLET', amount: '50.000', currencyCode: 'SYP', walletId: 'w-syp', rate: '0.0001' },
       { account: 'EQUITY_OPENING', amount: '-30.000', currencyCode: 'SYP', rate: '0.0001' },
       { account: 'EQUITY_OPENING', amount: '-20.000', currencyCode: 'SYP', rate: '0.0002' },
@@ -96,7 +99,7 @@ describe.runIf(hasDb)('unrated ledger lines (real Postgres)', () => {
   });
 
   it('the database keeps «rate and base figure together» and the rating is ONCE, and only that', async () => {
-    const { entry } = await c().$transaction((t) => post(t, { ...jod('rate-1'), allowUnrated: true }));
+    const { entry } = await tx((t) => post(t, { ...jod('rate-1'), allowUnrated: true }));
     const [a, b] = entry.lines;
     await expect(c().$executeRaw`UPDATE journal_line SET rate = 1.41 WHERE id = ${a!.id}`).rejects.toThrow(); // one of the two figures alone
     await expect(c().$executeRaw`UPDATE journal_line SET amount = 7, rate = 1.41, "amountBase" = 9.87 WHERE id = ${a!.id}`).rejects.toThrow(/append-only/); // another column moved
@@ -106,11 +109,11 @@ describe.runIf(hasDb)('unrated ledger lines (real Postgres)', () => {
     // a figure that is not amount × rate is refused by the guard itself
     await expect(c().$executeRaw`UPDATE journal_line SET rate = 1.41, "amountBase" = 140 WHERE id = ${a!.id}`).rejects.toThrow(/append-only/);
     // two lines of one entry rated at different rates would leave a base residue: refused at commit
-    await expect(c().$transaction(async (t) => {
+    await expect(tx(async (t) => {
       await t.$executeRaw`UPDATE journal_line SET rate = 1.41, "amountBase" = 141 WHERE id = ${a!.id}`;
       await t.$executeRaw`UPDATE journal_line SET rate = 1.5, "amountBase" = -150 WHERE id = ${b!.id}`;
     })).rejects.toThrow(/does not balance/);
-    await c().$transaction(async (t) => {
+    await tx(async (t) => {
       await t.$executeRaw`UPDATE journal_line SET rate = 1.41, "amountBase" = 141 WHERE id = ${a!.id}`;
       await t.$executeRaw`UPDATE journal_line SET rate = 1.41, "amountBase" = -141 WHERE id = ${b!.id}`;
     });
@@ -121,10 +124,10 @@ describe.runIf(hasDb)('unrated ledger lines (real Postgres)', () => {
   });
 
   it('reversing an unrated entry gives an unrated reversal that balances; a replay for a caller that did not ask for unrated is refused', async () => {
-    const { entry } = await c().$transaction((t) => post(t, { ...jod('rev-1'), allowUnrated: true }));
-    const r = await c().$transaction((t) => reverse(t, entry.id, 'سجلناه بالغلط'));
+    const { entry } = await tx((t) => post(t, { ...jod('rev-1'), allowUnrated: true }));
+    const r = await tx((t) => reverse(t, entry.id, 'سجلناه بالغلط'));
     expect(r.entry.lines.map((l) => [l.amount.toString(), l.rate, l.amountBase])).toEqual([['-100', null, null], ['100', null, null]]);
-    await refuse(c().$transaction((t) => post(t, jod('rev-1'))), 'UNRATED');
+    await refuse(tx((t) => post(t, jod('rev-1'))), 'UNRATED');
     expect((await ledgerIsBalanced(c())).ok).toBe(true);
   });
 });

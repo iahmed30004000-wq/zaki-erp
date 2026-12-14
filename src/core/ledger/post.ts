@@ -4,7 +4,8 @@
  *     unless the caller says `allowUnrated` (Fix 1a): then the line is written UNRATED (rate and base NULL, see `unrated.ts`) and the entry must balance per currency;
  *   · `amountBase = round6(amount × rate)`; the base amounts of an entry add up to EXACTLY zero — the caller balances with an explicit FX_DIFF
  *     line, this function never invents one;
- *   · the same `key` posted twice returns the first entry and writes nothing (a replayed event is harmless);
+ *   · the same `key` posted twice returns the first entry and writes nothing (a replayed event is harmless) — except that a caller who did not say `allowUnrated`
+ *     is refused (`UNRATED`) the replay of an entry that has an unrated line, never handed one;
  *   · nothing is ever edited or deleted — the database refuses it. A mistake is a reversing entry (`reverse.ts`).
  * Amounts are signed strings in the line's own currency: debit +, credit −.
  */
