@@ -18,7 +18,7 @@ import { rateFor, todayOf } from '../rates/rates';
 import { getSetting } from '../settings/settings';
 import { inTx } from '../tx';
 import { assertAmount, assertRealDay, momentInZone } from '../wallets/dates';
-import { type CostLineInput, postCostLine } from './cost-lines';
+import { type CostLineInput, checkOpeningLine, postCostLine, postOpeningCostLine } from './cost-lines';
 import { StockError } from './errors';
 import { afterReceipt } from './mirror/after';
 import { writeMove } from './moves';
@@ -38,6 +38,11 @@ export interface ReceiveInput {
   costLines?: CostLineInput[];
   /** «بدون سعر»: no cost lines on purpose. Without it, a receipt with no cost lines is refused. */
   noPrice?: boolean;
+  /**
+   * «رصيد افتتاحي»: the goods were paid for before the system. Every cost line is `STOCK ← EQUITY_OPENING` in the base currency — no wallet, no commission, nothing taken
+   * from any wallet; the stock and the capital rise by the price. It needs a price (it cannot go with «بدون سعر»).
+   */
+  opening?: boolean;
   proofFileId?: string | null;
   proofNote?: string;
   note?: string;
@@ -93,7 +98,9 @@ async function checkReceipt(tx: Prisma.TransactionClient, input: ReceiveInput) {
   if (!proofFileId && [...proofNote].length < minChars) throw new StockError('NO_PROOF', 'حط صورة الإيصال، أو اكتب ليش ما في صورة');
 
   const lines = input.costLines ?? [];
+  if (input.opening && input.noPrice) throw new StockError('BAD_INPUT', 'الرصيد الافتتاحي لازم يكون له سعر — اختار «بسعر» أو «بدون سعر»، مش الاتنين');
   if (lines.length === 0 && !input.noPrice) throw new StockError('BAD_INPUT', 'أضف كلفة للدفعة، أو اختار «بدون سعر»');
+  if (input.opening) for (const l of lines) await checkOpeningLine(tx, l);
   return { item, wh, supplierId, day, qty, variants, proofNote: proofNote || null, proofFileId, lines };
 }
 
@@ -114,7 +121,8 @@ export function receiveBatch(client: Client, input: ReceiveInput, userId: string
 
     let total: Dec = ZERO;
     for (const line of c.lines) {
-      const p = await postCostLine(tx, { batchId: id, itemKind: c.item.kind, itemId: c.item.id, warehouseId: c.wh.id, day: c.day, line, appliesTo: 'ALL_UNITS', userId, memo: `${number} — ${c.item.name}` });
+      const where = { batchId: id, itemKind: c.item.kind, itemId: c.item.id, warehouseId: c.wh.id, day: c.day, line, userId, memo: `${number} — ${c.item.name}` };
+      const p = input.opening ? await postOpeningCostLine(tx, where) : await postCostLine(tx, { ...where, appliesTo: 'ALL_UNITS' });
       total = total.plus(p.amountBase).plus(p.commissionBase);
     }
     if (c.lines.length > 0) await tx.batch.update({ where: { id }, data: { valueBase: fixed(total, 6) } });
@@ -126,7 +134,7 @@ export function receiveBatch(client: Client, input: ReceiveInput, userId: string
       await writeMove(tx, { at, warehouseId: c.wh.id, itemId: c.item.id, itemVariantId: r.variantId, batchId: id, type: 'RECEIPT', qty: r.qty, valueBase: r.value, docType: 'BATCH', docId: id, key: `receipt:${id}:${r.variantId ?? ''}`, userId });
     }
     await afterReceipt(tx, { op: 'RECEIPT', ops: rows.map((r) => ({ warehouseId: c.wh.id, itemId: c.item.id, variantId: r.variantId, qty: D(r.qty) })), doc: { type: 'BATCH', id, number }, idKey: id });
-    await audit(tx, { userId, action: 'batch.receive', entity: 'Batch', entityId: id, after: { number, itemId: c.item.id, warehouseId: c.wh.id, qty: c.qty, day: c.day, costPending: c.lines.length === 0, lines: c.lines.length } });
+    await audit(tx, { userId, action: 'batch.receive', entity: 'Batch', entityId: id, after: { number, itemId: c.item.id, warehouseId: c.wh.id, qty: c.qty, day: c.day, opening: !!input.opening, costPending: c.lines.length === 0, lines: c.lines.length } });
     return (await tx.batch.findUnique({ where: { id } }))!;
   });
 }
@@ -143,10 +151,19 @@ export interface ReceiptPreview {
 }
 
 /** «كلفة القطعة» before it is saved: the same arithmetic on the numbers typed so far, at the day's rates. Writes nothing. */
-export async function previewReceipt(client: Client, input: { qty: string; day: string; variants?: { qty: string }[]; hasVariants?: boolean; costLines?: CostLineInput[] }, base: string): Promise<ReceiptPreview> {
+export async function previewReceipt(client: Client, input: { qty: string; day: string; variants?: { qty: string }[]; hasVariants?: boolean; costLines?: CostLineInput[]; opening?: boolean }, base: string): Promise<ReceiptPreview> {
   const out: ReceiptPreview = { baseCurrency: base, lines: [], total: '0', qty: input.qty, unitCost: null, variantsProblem: null, missing: null };
   let total: Dec = ZERO;
   for (const l of input.costLines ?? []) {
+    if (input.opening) {
+      // an opening line is already in the base currency: no wallet, no rate, no commission
+      if (!l.amount.trim()) continue;
+      const type = l.costTypeId ? await client.costType.findUnique({ where: { id: l.costTypeId } }) : null;
+      const a = D(assertAmount(l.amount, 'مبلغ الكلفة', { positive: true }));
+      total = total.plus(a);
+      out.lines.push({ label: type?.name ?? 'كلفة', amountBase: fixed(a, 6), commissionBase: fixed(ZERO, 6) });
+      continue;
+    }
     if (!l.walletId || !l.amount.trim()) continue;
     const wallet = await client.wallet.findUnique({ where: { id: l.walletId } });
     const type = l.costTypeId ? await client.costType.findUnique({ where: { id: l.costTypeId } }) : null;
