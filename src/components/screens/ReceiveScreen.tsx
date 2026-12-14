@@ -94,7 +94,7 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
 
   const fdOf = () => {
     const fd = new FormData();
-    fd.set('qty', qty); fd.set('day', day); fd.set('lines', linesJson(lines)); fd.set('hasVariants', variants ? '1' : ''); fd.set('opening', opening ? '1' : '');
+    fd.set('qty', qty); fd.set('day', day); fd.set('lines', linesJson(opening ? lines.map((l) => ({ ...l, commission: '', walletId: '' })) : lines)); fd.set('hasVariants', variants ? '1' : ''); fd.set('opening', opening ? '1' : '');
     if (variants) for (const v of variants) fd.set(`variant:${v.id}`, vq[v.id] ?? '');
     return fd;
   };
@@ -205,7 +205,7 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
             )}
           </>
         )}
-        <input type="hidden" name="lines" value={noPrice || !canPrice ? '[]' : linesJson(lines)} />
+        <input type="hidden" name="lines" value={noPrice || !canPrice ? '[]' : linesJson(opening ? lines.map((l) => ({ ...l, commission: '', walletId: '' })) : lines)} />
         <input type="hidden" name="noPrice" value={noPrice || !canPrice ? '1' : ''} />
         <input type="hidden" name="opening" value={opening && !noPrice && canPrice && canOpening ? '1' : ''} />
       </section>

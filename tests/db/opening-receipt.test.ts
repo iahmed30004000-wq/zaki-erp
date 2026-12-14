@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ledgerIsBalanced, sumLines } from '@/core/ledger/balance';
-import { createItem } from '@/core/items/items';
+import { addVariant, createItem } from '@/core/items/items';
 import { todayOf } from '@/core/rates/rates';
 import { batchesOfItem } from '@/core/stock/figures';
 import { receiveBatch, previewReceipt } from '@/core/stock/receive';
@@ -73,11 +73,25 @@ describe.runIf(hasDb)('opening receipt: stock and capital rise by the price, no 
     expect(await c().batch.count({ where: { itemId: item } })).toBe(0); // every refusal rolled the whole receipt back
   });
 
+  it('an item with colours: the quantities per colour, the batch value and the RECEIPT moves add up', async () => {
+    const item = await createItem(c(), { name: 'قميص افتتاحي', kind: 'PRODUCT', hasVariants: true } as never, user);
+    const v = await Promise.all(['أحمر', 'أزرق'].map((l) => addVariant(c(), item.id, l, [l], user)));
+    const b = await open(item.id, '10', [{ costTypeId: goods, amount: '50', walletId: '' }], { variants: [{ itemVariantId: v[0]!.id, qty: '6' }, { itemVariantId: v[1]!.id, qty: '4' }] });
+    expect(b.valueBase.toString()).toBe('50');
+    expect((await c().batchVariantQty.findMany({ where: { batchId: b.id }, orderBy: { qtyIn: 'desc' } })).map((r) => r.qtyOnHand.toString())).toEqual(['6', '4']);
+    const moves = await c().stockMove.findMany({ where: { batchId: b.id, type: 'RECEIPT' } });
+    expect(moves.map((m) => m.valueBase.toString()).sort()).toEqual(['20', '30']);
+    expect((await ledgerIsBalanced(c())).ok).toBe(true);
+  });
+
   it('the preview of an opening receipt is the price itself, without a rate', async () => {
     const p = await previewReceipt(c(), { qty: '4', day: today, costLines: [{ costTypeId: goods, amount: '30', walletId: '' }], opening: true }, 'USD');
     expect(p.missing).toBeNull();
     expect(p.total).toBe('30.000000');
     expect(p.unitCost).toBe('7.500000');
+    // a stopped cost type or a commission is told in the preview, as the save would refuse it
+    await refuse(previewReceipt(c(), { qty: '4', day: today, costLines: [{ costTypeId: other, amount: '30', walletId: '' }], opening: true }, 'USD'), 'اختار نوع الكلفة');
+    await refuse(previewReceipt(c(), { qty: '4', day: today, costLines: [{ costTypeId: goods, amount: '30', walletId: '', commission: '2' }], opening: true }, 'USD'), 'بلا عمولة');
   });
 
   it('the audit says it was an opening receipt', async () => {

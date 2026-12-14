@@ -15,7 +15,7 @@ export default async function ReceivePage() {
     canPrice ? db.wallet.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, currencyCode: true } }) : Promise.resolve([]),
     todayOf(db),
     getSetting(db, 'stock.minProofNoteChars'),
-    baseCurrency(db),
+    canOpening ? baseCurrency(db) : Promise.resolve(''),
   ]);
   return (
     <div className="page">

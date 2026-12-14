@@ -29,7 +29,8 @@ function sentence(e: unknown): string | null {
 /** The cost lines as the form sends them (one JSON field): only the ones with an amount are kept. */
 function readLines(fd: FormData): CostLineInput[] {
   try {
-    const raw = JSON.parse(text(fd, 'lines') || '[]') as Partial<CostLineInput>[];
+    const parsed: unknown = JSON.parse(text(fd, 'lines') || '[]');
+    const raw = (Array.isArray(parsed) ? parsed : []).filter((l): l is Partial<CostLineInput> => !!l && typeof l === 'object');
     return raw
       .filter((l) => String(l.amount ?? '').trim())
       .map((l) => ({ costTypeId: String(l.costTypeId ?? ''), amount: String(l.amount ?? ''), walletId: String(l.walletId ?? ''), commission: String(l.commission ?? '') }));
@@ -44,13 +45,13 @@ export async function receiveAction(_prev: StockState, fd: FormData): Promise<St
   const mayPrice = me.permissions.has('batches.add_cost');
   const variants: { itemVariantId: string; qty: string }[] = [];
   for (const [k, v] of fd.entries()) if (k.startsWith('variant:')) variants.push({ itemVariantId: k.slice(8), qty: String(v) });
+  // «رصيد افتتاحي» writes a journal entry against capital: it needs the price key AND the second-hand key (the one that approves an opening count) — checked before anything is saved
+  const wantsOpening = text(fd, 'opening') === '1';
+  if (wantsOpening && !(mayPrice && me.permissions.has('counts.approve'))) return { error: 'الرصيد الافتتاحي بدو صلاحية «أضف كلفة على دفعة» و«وافق على الجرد» مع بعض' };
   try {
     let proofFileId: string | null = null;
     const file = fd.get('proof');
     if (file instanceof File && file.size > 0) proofFileId = await saveProof(db, { name: file.name, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) }, me.id);
-    // «رصيد افتتاحي» writes a journal entry against capital: it needs the price key AND the second-hand key (the one that approves an opening count)
-    const wantsOpening = text(fd, 'opening') === '1';
-    if (wantsOpening && !(mayPrice && me.permissions.has('counts.approve'))) return { error: 'الرصيد الافتتاحي بدو صلاحية «أضف كلفة على دفعة» و«وافق على الجرد» مع بعض' };
     const opening = wantsOpening;
     const costLines = mayPrice ? readLines(fd) : [];
     const b = await receiveBatch(

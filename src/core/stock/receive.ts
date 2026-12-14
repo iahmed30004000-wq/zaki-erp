@@ -100,7 +100,6 @@ async function checkReceipt(tx: Prisma.TransactionClient, input: ReceiveInput) {
   const lines = input.costLines ?? [];
   if (input.opening && input.noPrice) throw new StockError('BAD_INPUT', 'الرصيد الافتتاحي لازم يكون له سعر — اختار «بسعر» أو «بدون سعر»، مش الاتنين');
   if (lines.length === 0 && !input.noPrice) throw new StockError('BAD_INPUT', 'أضف كلفة للدفعة، أو اختار «بدون سعر»');
-  if (input.opening) for (const l of lines) await checkOpeningLine(tx, l);
   return { item, wh, supplierId, day, qty, variants, proofNote: proofNote || null, proofFileId, lines };
 }
 
@@ -134,7 +133,7 @@ export function receiveBatch(client: Client, input: ReceiveInput, userId: string
       await writeMove(tx, { at, warehouseId: c.wh.id, itemId: c.item.id, itemVariantId: r.variantId, batchId: id, type: 'RECEIPT', qty: r.qty, valueBase: r.value, docType: 'BATCH', docId: id, key: `receipt:${id}:${r.variantId ?? ''}`, userId });
     }
     await afterReceipt(tx, { op: 'RECEIPT', ops: rows.map((r) => ({ warehouseId: c.wh.id, itemId: c.item.id, variantId: r.variantId, qty: D(r.qty) })), doc: { type: 'BATCH', id, number }, idKey: id });
-    await audit(tx, { userId, action: 'batch.receive', entity: 'Batch', entityId: id, after: { number, itemId: c.item.id, warehouseId: c.wh.id, qty: c.qty, day: c.day, opening: !!input.opening, costPending: c.lines.length === 0, lines: c.lines.length } });
+    await audit(tx, { userId, action: 'batch.receive', entity: 'Batch', entityId: id, after: { number, itemId: c.item.id, warehouseId: c.wh.id, qty: c.qty, day: c.day, opening: !!input.opening, valueBase: fixed(total, 6), costPending: c.lines.length === 0, lines: c.lines.length } });
     return (await tx.batch.findUnique({ where: { id } }))!;
   });
 }
@@ -158,10 +157,10 @@ export async function previewReceipt(client: Client, input: { qty: string; day: 
     if (input.opening) {
       // an opening line is already in the base currency: no wallet, no rate, no commission
       if (!l.amount.trim()) continue;
-      const type = l.costTypeId ? await client.costType.findUnique({ where: { id: l.costTypeId } }) : null;
-      const a = D(assertAmount(l.amount, 'مبلغ الكلفة', { positive: true }));
+      const checked = await checkOpeningLine(client as Prisma.TransactionClient, l);
+      const a = D(checked.amount);
       total = total.plus(a);
-      out.lines.push({ label: type?.name ?? 'كلفة', amountBase: fixed(a, 6), commissionBase: fixed(ZERO, 6) });
+      out.lines.push({ label: checked.type.name, amountBase: fixed(a, 6), commissionBase: fixed(ZERO, 6) });
       continue;
     }
     if (!l.walletId || !l.amount.trim()) continue;
