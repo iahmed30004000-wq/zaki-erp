@@ -14,6 +14,7 @@ export interface StoreSummary { store_id: string; month: string; currency: strin
 export async function storeSummary(client: PrismaClient, storeId: string, month: string): Promise<StoreSummary> {
   const from = new Date(`${month}-01T00:00:00Z`);
   const next = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
+  // Expenses come from `nodeCosts` (allocations, written only with a rate), so they need no note here until Fix 1c lets an unrated expense be written.
   // Fix 1d: a line with no rate yet is left out of the sum and SAID in the formula (the published contract has no field for it) — never zero without a word, never a thrown error for the whole tile.
   const left: { currencyCode: string; lines: number }[] = [];
   const sum = async (account: string) => {

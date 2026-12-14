@@ -43,7 +43,6 @@ export interface UnratedNote {
   atLeast?: boolean;
 }
 
-export const NEEDS_RATE_DASH = '— بده سعر صرف';
 export const NEEDS_RATE_FIX = 'اكتب سعر الصرف';
 export const NEEDS_RATE_HREF = '/admin/rates';
 

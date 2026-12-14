@@ -13,7 +13,7 @@
  * must agree to the last digit: `check` carries both, and the nightly job fails loudly when they do not.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { needsRateSentence, type UnratedNote, unratedOf } from '../ledger/unrated';
+import { mergeNotes, needsRateSentence, type UnratedNote, unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed } from '../money/decimal';
 import { dayToDate } from '../rates/rates';
 
@@ -63,7 +63,11 @@ export async function realProfit(client: Client, p: Period): Promise<RealProfit>
   const recv = await total(client, RECEIVABLES, p, true);
   const real = cash.plus(stock).plus(recv);
   const fromLines = (await total(client, RESULT, p, true)).negated();
-  const needsRate = await unratedOf(client, { account: { in: [...STOCKISH, ...RECEIVABLES, ...RESULT, 'WALLET', 'FX_DIFF'] }, entry: entryIn(p, false) });
+  // the same entries the figures read: the profit sums leave out entries touching the owners' equity, the exchange gap reads them all
+  const needsRate = mergeNotes(
+    await unratedOf(client, { account: { in: [...STOCKISH, ...RECEIVABLES, ...RESULT, 'WALLET', 'FX_DIFF'] }, entry: entryIn(p, true) }),
+    await unratedOf(client, { account: 'FX_DIFF', entry: entryIn(p, false) }),
+  );
   return {
     period: p,
     cash: fixed(cash, 3),

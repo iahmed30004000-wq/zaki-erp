@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { Explain } from '@/components/ui/Explain';
 import { NeedsRate } from '@/components/ui/NeedsRate';
-import { mergeNotes } from '@/core/ledger/unrated';
 import { formatDecimalString } from '@/core/money/format';
 import { type ByNode, type NodeKind, NODE_LABELS } from '@/core/profit/by-node';
 import { PERIOD_LABELS, type PeriodKey } from '@/core/profit/periods';
@@ -51,7 +50,7 @@ export function ProfitScreen(p: {
         <b className="hero-fig" style={neg(p.real.real) ? { color: 'var(--sys-danger, #b3261e)' } : undefined}>{ltr(fig(p.real.real))}</b>
         <span className="hero-sub"><Explain steps={p.steps} /></span>
       </section>
-      <NeedsRate note={mergeNotes(p.real.needsRate, p.nodes.needsRate)} />
+      <NeedsRate note={p.real.needsRate} />
 
       <section className="card" aria-label="من شو انحسب">
         <dl className="kv">

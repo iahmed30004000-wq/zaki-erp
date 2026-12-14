@@ -65,8 +65,7 @@ describe.runIf(hasDb)('totals count the lines that have no rate (real Postgres)'
     const cap = await capitalOf(c(), { day: DAY });
     expect(cap.needsRate).toEqual(note);
     expect(explainCapital(cap).join(' ')).toContain(needsRateSentence(note));
-    expect((await realProfit(c(), PERIOD)).needsRate).toEqual(note);
-    expect(explainProfit(await realProfit(c(), PERIOD)).join(' ')).toContain('ناقص');
+    expect((await realProfit(c(), PERIOD)).needsRate).toBeNull(); // an opening entry touches the owners' equity: no profit figure holds it, so no warning on the profit
     expect((await statementOf(c(), null)).needsRate).toBeNull(); // no partner line is unrated
     expect((await checkIntegrity(c())).figures.unratedLines).toBe('2');
     expect((await checkIntegrity(c())).ok).toBe(true); // an unrated entry balancing per currency is not a fault
@@ -77,7 +76,6 @@ describe.runIf(hasDb)('totals count the lines that have no rate (real Postgres)'
     const cap = await capitalOf(c(), { day: DAY });
     expect(cap.needsRate).toBeNull();
     expect(cap.rows.find((r) => r.key === 'wallets')!.amount).toBe('241.000'); // 100 USD + 100 JOD × 1.41
-    expect((await realProfit(c(), PERIOD)).needsRate).toEqual({ lines: 1, currencies: ['JOD'] }); // lines are still NULL until rated
   });
 
   it('the store summary and the command snapshot no longer throw on an unrated expense — they leave it out and say so', async () => {
@@ -95,6 +93,9 @@ describe.runIf(hasDb)('totals count the lines that have no rate (real Postgres)'
     expect(s.tag).toBe('estimate');
     const snap = await commandSnapshot(c(), PERIOD);
     expect(snap.data.profit.formula).toContain('SYP');
+    const prof = await realProfit(c(), PERIOD); // the sales and expense entries are profit: their lines are counted, the opening entries are not
+    expect(prof.needsRate?.currencies).toEqual(['SYP']);
+    expect(explainProfit(prof).join(' ')).toContain('ناقص');
     expect(snap.data.profit.tag).toBe('estimate');
     expect(snap.data.expenses_daily).toEqual([]); // nothing rated that day, and no zero invented for it
   });

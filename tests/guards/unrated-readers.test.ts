@@ -6,15 +6,27 @@ import { read, walk } from '../helpers/files';
  * journal lines must say how many lines it could not count — it goes through `ledger/unrated` (`unratedOf` / `noteOf` / `isRated`). A new reader that sums
  * the base figure without it fails here, which is the whole point: a total never ignores an unrated line in silence.
  */
-const SUMS = /_sum:\s*\{[^}]*amountBase|SUM\(\s*"amountBase"\s*\)|\.amountBase\s*\)\s*;?\s*$|reduce\([^)]*amountBase/m;
+const SUM = /_sum:\s*\{[^}]*amountBase|SUM\(\s*"amountBase"\s*\)|reduce\([^)]*amountBase/g;
+/** What counts the lines a sum could not: the helper calls, or a `_count` of the non-null base figures beside the sum. */
+const NOTE = /unratedOf\(|unratedExpenses\(|noteOf\(|isRated\(|_count:\s*\{[^}]*amountBase/g;
+/** Files whose sums are covered by ONE note over the same filter, or are proofs on rated lines on purpose — each reason is a sentence, read by the reviewer. */
+const ONE_NOTE_COVERS: Record<string, string> = {
+  'src/core/profit/by-node.ts': 'every sum reads the same accounts and period as the one `unratedOf` of the result',
+  'src/core/capital/snapshot.ts': 'the integrity proofs judge the rated lines (each entry balances in them by trigger); the unrated count is its own figure `unratedLines`',
+  'src/core/ledger/balance.ts': '`sumLines` carries its note; `ledgerIsBalanced` is the same proof on rated lines',
+};
+const n = (t: string, re: RegExp) => (t.match(re) ?? []).length;
 
 describe('a base total over journal lines always counts the lines that have no rate', () => {
   const files = walk('src').filter((f) => /\.tsx?$/.test(f) && !/\/ledger\/unrated\.ts$/.test(f));
 
-  it('every reader that sums journalLine.amountBase imports the unrated helper', () => {
+  it('every file that sums journalLine.amountBase counts the lines without a rate at least as often as it sums', () => {
     const bad = files.filter((f) => {
       const t = read(f);
-      return /journalLine|journal_line/.test(t) && SUMS.test(t) && !/ledger\/unrated'|from '\.\/unrated'/.test(t);
+      if (!/journalLine|journal_line/.test(t)) return false;
+      if (f in ONE_NOTE_COVERS) return n(t, NOTE) < 1;
+      const sums = n(t, SUM);
+      return sums > 0 && n(t, NOTE) < sums;
     });
     expect(bad).toEqual([]);
   });
