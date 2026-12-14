@@ -6,7 +6,7 @@
 --      base currency exactly as before.
 --   3. Append-only keeps its one exception: an unrated line may get its rate and base figure ONCE (NULL → a value, nothing else changing); every other
 --      update and every delete is still refused.
---   4. The balance check also runs on that update, so a rating that would unbalance an entry is refused at commit.
+--   4. The balance check also runs on that update (its own trigger, only when an unrated line is rated), so a rating that would unbalance an entry is refused at commit.
 
 ALTER TABLE "journal_line" ALTER COLUMN "rate" DROP NOT NULL;
 ALTER TABLE "journal_line" ALTER COLUMN "amountBase" DROP NOT NULL;
@@ -14,18 +14,18 @@ ALTER TABLE "journal_line" ADD CONSTRAINT "journal_line_rated_together" CHECK ((
 
 CREATE OR REPLACE FUNCTION journal_entry_must_balance() RETURNS trigger AS $$
 DECLARE total NUMERIC;
+DECLARE has_unrated BOOLEAN;
 DECLARE off_currency TEXT;
 BEGIN
-  IF EXISTS (SELECT 1 FROM "journal_line" WHERE "entryId" = NEW."entryId" AND "amountBase" IS NULL) THEN
+  -- one pass over the entry's lines (they are read through the index on "entryId")
+  SELECT COALESCE(bool_or("amountBase" IS NULL), false), COALESCE(SUM("amountBase"), 0) INTO has_unrated, total FROM "journal_line" WHERE "entryId" = NEW."entryId";
+  IF has_unrated THEN
     SELECT "currencyCode" INTO off_currency FROM "journal_line" WHERE "entryId" = NEW."entryId" GROUP BY "currencyCode" HAVING SUM("amount") <> 0 LIMIT 1;
     IF off_currency IS NOT NULL THEN
       RAISE EXCEPTION 'journal entry % does not balance in %: it has an unrated line, so every currency must add up to zero by itself', NEW."entryId", off_currency;
     END IF;
-  ELSE
-    SELECT COALESCE(SUM("amountBase"), 0) INTO total FROM "journal_line" WHERE "entryId" = NEW."entryId";
-    IF total <> 0 THEN
-      RAISE EXCEPTION 'journal entry % does not balance (sum of base amounts = %)', NEW."entryId", total;
-    END IF;
+  ELSIF total <> 0 THEN
+    RAISE EXCEPTION 'journal entry % does not balance (sum of base amounts = %)', NEW."entryId", total;
   END IF;
   RETURN NULL;
 END;
@@ -48,5 +48,8 @@ CREATE TRIGGER journal_line_no_change BEFORE UPDATE OR DELETE ON "journal_line"
   FOR EACH ROW EXECUTE FUNCTION journal_line_guard();
 
 DROP TRIGGER IF EXISTS journal_line_balanced ON "journal_line";
-CREATE CONSTRAINT TRIGGER journal_line_balanced AFTER INSERT OR UPDATE ON "journal_line"
+CREATE CONSTRAINT TRIGGER journal_line_balanced AFTER INSERT ON "journal_line"
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION journal_entry_must_balance();
+-- the only update the guard allows is the rating of an unrated line: only that update is checked (a rating that would unbalance its entry is refused at commit)
+CREATE CONSTRAINT TRIGGER journal_line_balanced_on_rating AFTER UPDATE ON "journal_line"
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (OLD."amountBase" IS NULL) EXECUTE FUNCTION journal_entry_must_balance();

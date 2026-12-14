@@ -7,6 +7,7 @@ BEGIN
 END $$;
 
 DROP TRIGGER IF EXISTS journal_line_balanced ON "journal_line";
+DROP TRIGGER IF EXISTS journal_line_balanced_on_rating ON "journal_line";
 DROP TRIGGER IF EXISTS journal_line_no_change ON "journal_line";
 
 CREATE OR REPLACE FUNCTION journal_entry_must_balance() RETURNS trigger AS $$
