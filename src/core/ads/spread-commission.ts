@@ -9,6 +9,7 @@ import { split } from '../money/split';
 import { dayToDate } from '../rates/rates';
 import { inTx } from '../tx';
 import { countryOfStore } from '../statements/apply';
+import { baseOf } from '../ledger/unrated';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -26,7 +27,7 @@ export async function commissionOfMonth(tx: Client, month: string, adWalletId: s
   const live = entryIds.filter((id) => !reversed.has(id));
   if (live.length === 0) return ZERO;
   const lines = await tx.journalLine.findMany({ where: { entryId: { in: live }, account: 'EXPENSE', isCommission: true }, select: { amountBase: true } });
-  return sum(lines.map((l) => D(l.amountBase)));
+  return sum(lines.map((l) => baseOf(l)));
 }
 
 export function spreadCommission(client: Client, month: string, adWalletId: string) {

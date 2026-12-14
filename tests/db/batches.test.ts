@@ -149,7 +149,7 @@ describe.runIf(hasDb)('batches: receive, FIFO, add-cost, price corrections (real
     expect(priced.valueBase).toBe('14.000000');
     await refuse(priceBatch(c(), { batchId: b.id, lines: [line('20')], day: today }, user), 'السعر');
     const diff = await c().journalLine.findMany({ where: { account: 'EXPENSE', batchId: b.id } });
-    expect(diff.reduce((s, l) => s.plus(D(l.amountBase)), D('0')).toString()).toBe('6');
+    expect(diff.reduce((s, l) => s.plus(D(l.amountBase!)), D('0')).toString()).toBe('6');
     // a correction: +7.000 (cost more), 7 of 10 left → 4.9 to what's left and 2.1 as a difference
     const fix = await correctPrice(c(), { batchId: b.id, walletId: usd, amount: '7', reason: 'فاتورة الشحن وصلت', day: today }, user);
     expect(fix.seq).toBe(2);

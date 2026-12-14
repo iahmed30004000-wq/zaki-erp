@@ -19,6 +19,7 @@ import { type AllocRow, type Basis, type ExpenseInput, type Level, type Method, 
 import { loadBasis } from './basis';
 import { ExpenseError } from './errors';
 import { loadTree } from './tree';
+import { baseOf as lineBase } from '../ledger/unrated';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 const clean = (t: string | undefined | null) => (t ?? '').trim().replace(/\s+/g, ' ');
@@ -127,7 +128,7 @@ function toInput(e: { id: string; level: string; countryId: string | null; wareh
 /** The expense with its commission in the base currency: the sum of its EXPENSE lines. */
 async function amountBaseOf(client: Client, entryId: string): Promise<string> {
   const lines = await client.journalLine.findMany({ where: { entryId, account: 'EXPENSE' }, select: { amountBase: true } });
-  return fixed(sum(lines.map((l) => D(l.amountBase))), 6);
+  return fixed(sum(lines.map((l) => lineBase(l))), 6);
 }
 
 export function createExpense(client: Client, input: NewExpense, userId: string | null) {

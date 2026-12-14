@@ -186,7 +186,7 @@ describe.runIf(hasDb)('wallets, movements, transfers and the daily closing (real
     expect((await ledgerIsBalanced(c())).ok).toBe(true);
     // 100 JOD at 1.41 = 141.000000 base; 140 USD = 140 base; the 1.000000 left is the explicit FX line
     const fx = await c().journalLine.findFirstOrThrow({ where: { entryId: t.entryId, account: 'FX_DIFF' } });
-    expect(D(fx.amountBase).toFixed(6)).toBe('1.000000');
+    expect(D(fx.amountBase!).toFixed(6)).toBe('1.000000');
     const commission = await c().journalLine.findMany({ where: { entryId: t.entryId, isCommission: true }, orderBy: { pos: 'asc' } });
     expect(commission.map((l) => [l.account, l.amount.toString()])).toEqual([['EXPENSE', '2.5'], ['WALLET', '-2.5']]);
     expect((await c().journalLine.findFirstOrThrow({ where: { id: commission[0]!.id } })).expenseTypeId).toBeTruthy();

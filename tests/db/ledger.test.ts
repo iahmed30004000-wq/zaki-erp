@@ -18,7 +18,7 @@ describe.runIf(hasDb)('the ledger (real Postgres)', () => {
   }, 60_000);
   afterAll(async () => h?.drop());
 
-  const run = (e: EntryInput) => h.client.$transaction((t) => post(t, e));
+  const run = (e: EntryInput) => h.client.$transaction((t) => post(t, { ...e, allowUnrated: false }));
   const sample = (key: string, over: Partial<EntryInput> = {}): EntryInput => ({
     key,
     occurredOn: DAY,
@@ -114,8 +114,8 @@ describe.runIf(hasDb)('the ledger (real Postgres)', () => {
     const { entry } = await run(sample('frozen-1'));
     await setManualRate(h.client, { day: DAY, code: 'JOD', rate: '1.50', userId: null });
     const line = await h.client.journalLine.findFirstOrThrow({ where: { entryId: entry.id, account: 'WALLET' } });
-    expect(line.rate.toString()).toBe('1.41');
-    expect(line.amountBase.toString()).toBe('141');
+    expect(line.rate!.toString()).toBe('1.41');
+    expect(line.amountBase!.toString()).toBe('141');
     // a NEW entry that day takes the new rate
     const later = await run(sample('frozen-2'));
     expect(later.entry.lines[0].rate.toString()).toBe('1.5');

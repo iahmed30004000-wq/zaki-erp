@@ -31,7 +31,7 @@ export default async function LedgerPage() {
             {
               id: 'size',
               label: 'الحجم',
-              render: (e) => <span dir="ltr">{fixed(sum(e.lines.filter((l) => !D(l.amountBase).isNegative()).map((l) => D(l.amountBase))), 6)}</span>,
+              render: (e) => (e.lines.some((l) => l.amountBase === null) ? <span>— بده سعر صرف</span> : <span dir="ltr">{fixed(sum(e.lines.filter((l) => !D(l.amountBase!).isNegative()).map((l) => D(l.amountBase!))), 6)}</span>),
             },
             {
               id: 'detail',
@@ -39,14 +39,14 @@ export default async function LedgerPage() {
               render: (e) => (
                 <EntryDetailButton
                   title={e.memo ?? e.number ?? e.docType}
-                  total={fixed(e.lines.reduce((a, l) => a.plus(D(l.amountBase)), ZERO), 6)}
+                  total={e.lines.some((l) => l.amountBase === null) ? '—' : fixed(e.lines.reduce((a, l) => a.plus(D(l.amountBase!)), ZERO), 6)}
                   lines={e.lines.map((l) => ({
                     id: l.id,
                     account: isAccount(l.account) ? ACCOUNTS[l.account].label : l.account,
                     amount: fixed(D(l.amount), 3),
                     currency: l.currencyCode,
-                    rate: D(l.rate).toString(),
-                    base: fixed(D(l.amountBase), 6),
+                    rate: l.rate === null ? '—' : D(l.rate).toString(),
+                    base: l.amountBase === null ? '— بده سعر صرف' : fixed(D(l.amountBase), 6),
                   }))}
                 />
               ),

@@ -13,6 +13,7 @@ import { stockFigures } from '../stock/figures';
 import { listWallets } from '../wallets/wallets';
 import { entryPeriod } from '../analytics/common';
 import { baseCurrency } from '../rates/rates';
+import { baseOf } from '../ledger/unrated';
 
 export interface CommandSnapshot {
   system: 'erp';
@@ -64,7 +65,7 @@ export async function commandSnapshot(client: PrismaClient, range: Period, now: 
   }
   const lines = await client.journalLine.findMany({ where: { account: 'EXPENSE', entry: entryPeriod(range) }, select: { amountBase: true, entry: { select: { occurredOn: true } } } });
   const daily = new Map<string, Dec>();
-  for (const l of lines) { const d = dateToDay(l.entry.occurredOn); daily.set(d, (daily.get(d) ?? ZERO).plus(D(l.amountBase))); }
+  for (const l of lines) { const d = dateToDay(l.entry.occurredOn); daily.set(d, (daily.get(d) ?? ZERO).plus(baseOf(l))); }
 
   const figs = await stockFigures(client, { withCost: true, now });
   const meta = new Map((await client.item.findMany({ select: { id: true, sku: true, name: true } })).map((i) => [i.id, i]));
