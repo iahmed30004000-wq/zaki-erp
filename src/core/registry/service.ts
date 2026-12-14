@@ -294,7 +294,8 @@ async function updateRowIn(client: Client, key: ListKey, id: string, raw: Raw, u
   await assertUnique(client, key, data, id);
   if (key === 'warehouses' && data.countryId !== before.countryId) {
     const h = await warehouseHolds(client, id);
-    if (!h.units.isZero() || !h.value.isZero() || h.needsRate) throw new RegistryError('المخزن فيه مخزون، ما بنقدر نغيّر بلده');
+    if (h.needsRate && h.units.isZero() && h.value.isZero()) throw new RegistryError(`ما بنقدر نغيّر بلد المخزن: ${needsRateSentence(h.needsRate)}. اكتب سعر الصرف من «أسعار الصرف» وجرّب تاني`);
+    if (!h.units.isZero() || !h.value.isZero()) throw new RegistryError('المخزن فيه مخزون، ما بنقدر نغيّر بلده');
   }
   await delegate(client, def).update({ where: { id }, data: toDb(data) });
   await audit(client, { userId, action: 'registry.update', entity: def.model, entityId: id, before: { list: key, name: before.name }, after: { list: key, ...toDb(data) } });

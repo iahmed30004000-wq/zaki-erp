@@ -39,6 +39,8 @@ export interface UnratedNote {
   lines: number;
   /** Their currencies, sorted. */
   currencies: string[];
+  /** True when several overlapping readers were put together: the real number is this or more, never less. */
+  atLeast?: boolean;
 }
 
 export const NEEDS_RATE_DASH = '— بده سعر صرف';
@@ -53,11 +55,21 @@ export function noteOf(groups: { currencyCode: string; lines: number }[]): Unrat
   return { lines: [...by.values()].reduce((a, b) => a + b, 0), currencies: [...by.keys()].sort() };
 }
 
-/** Two notes made one (e.g. a screen that adds two readers' figures). */
-export function mergeNotes(...notes: (UnratedNote | null | undefined)[]): UnratedNote | null {
+/** Notes of readers over DISJOINT accounts, added up (the capital's stock, shipped-out and wallet figures). */
+export function addNotes(...notes: (UnratedNote | null | undefined)[]): UnratedNote | null {
   const live = notes.filter((n): n is UnratedNote => !!n);
   if (live.length === 0) return null;
   return { lines: live.reduce((a, n) => a + n.lines, 0), currencies: [...new Set(live.flatMap((n) => n.currencies))].sort() };
+}
+
+/**
+ * Notes of readers on ONE screen whose scopes may overlap (capital and profit both read stock lines): one line must never be counted twice, so the
+ * count is the largest of them, marked «على الأقل», and the currencies are all of them.
+ */
+export function mergeNotes(...notes: (UnratedNote | null | undefined)[]): UnratedNote | null {
+  const live = notes.filter((n): n is UnratedNote => !!n);
+  if (live.length === 0) return null;
+  return { lines: Math.max(...live.map((n) => n.lines)), currencies: [...new Set(live.flatMap((n) => n.currencies))].sort(), ...(live.length > 1 ? { atLeast: true } : {}) };
 }
 
 /** The unrated lines inside a journal-line filter, by currency. One grouped count, no row read. */
@@ -68,5 +80,5 @@ export async function unratedOf(client: Client, where: Prisma.JournalLineWhereIn
 
 /** «⚠️» sentence: what the total does not hold, and why. */
 export function needsRateSentence(n: UnratedNote): string {
-  return `فيه ${n.lines} حركة بـ ${n.currencies.join('، ')} لسا ما إلها سعر صرف، فالمجموع ناقص وما انحسبت فيه`;
+  return `فيه ${n.lines} حركة${n.atLeast ? ' على الأقل' : ''} بـ ${n.currencies.join('، ')} لسا ما إلها سعر صرف، فالمجموع ناقص وما انحسبت فيه`;
 }

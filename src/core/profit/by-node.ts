@@ -47,7 +47,7 @@ const blank = (): Parts => ({ income: ZERO, cost: ZERO, loss: ZERO, expenses: ZE
 const profitOf = (p: Parts) => p.income.minus(p.cost).minus(p.loss).minus(p.expenses);
 const show = (p: Parts) => ({ income: fixed(p.income, 3), cost: fixed(p.cost, 3), loss: fixed(p.loss, 3), expenses: fixed(p.expenses, 3), profit: fixed(profitOf(p), 3) });
 
-export async function profitByNode(client: Client, p: Period, kind: NodeKind): Promise<ByNode> {
+export async function profitByNode(client: Client, p: Period, kind: NodeKind, o: { note?: boolean } = {}): Promise<ByNode> {
   const entry = { occurredOn: { gte: dayToDate(p.from), lte: dayToDate(p.to) } };
   const storeCountry = new Map((await client.storeMirror.findMany({ select: { id: true, countryId: true } })).map((s) => [s.id, s.countryId]));
 
@@ -112,7 +112,8 @@ export async function profitByNode(client: Client, p: Period, kind: NodeKind): P
   };
   const rest: Parts = { income: all.income.minus(carried.income), cost: all.cost.minus(carried.cost), loss: all.loss.minus(carried.loss), expenses: all.expenses.minus(carried.expenses) };
   const restZero = [rest.income, rest.cost, rest.loss, rest.expenses].every((x) => x.abs().lessThan(D('0.0005')));
-  const needsRate = await unratedOf(client, { account: { in: ['INCOME_SALES', 'INCOME_OTHER', 'COGS', 'LOSS_DAMAGE', 'EXPENSE'] }, entry });
+  // `note: false` for a second call over the same period (the snapshot reads two kinds): the first one already said it
+  const needsRate = o.note === false ? null : await unratedOf(client, { account: { in: ['INCOME_SALES', 'INCOME_OTHER', 'COGS', 'LOSS_DAMAGE', 'EXPENSE'] }, entry });
   return { period: p, kind, all: show(all), rows, rest: restZero ? null : show(rest), needsRate };
 }
 

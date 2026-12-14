@@ -81,7 +81,7 @@ export async function checkIntegrity(client: PrismaClient): Promise<Integrity> {
 
   // Fix 1d: an entry holding an unrated line balances per currency (the base sums above skip its NULL lines, so they cannot judge it); the count is a figure, not a fault.
   const badRaw = await client.$queryRaw<{ entryId: string }[]>`SELECT "entryId" FROM journal_line WHERE "entryId" IN (SELECT "entryId" FROM journal_line WHERE "amountBase" IS NULL) GROUP BY "entryId", "currencyCode" HAVING SUM("amount") <> 0 LIMIT 5`;
-  if (badRaw.length > 0) problems.push({ code: 'ENTRY_UNBALANCED', message: `في ${badRaw.length} قيد فيه حركة بلا سعر صرف ومجموعه بالعملة الواحدة مش صفر.` });
+  if (badRaw.length > 0) problems.push({ code: 'ENTRY_UNBALANCED', message: `في ${badRaw.length}${badRaw.length >= 5 ? ' قيود أو أكتر' : ' قيد'} فيه حركة بلا سعر صرف ومجموعه بالعملة الواحدة مش صفر.` });
   figures.unratedLines = String((await unratedOf(client, {}))?.lines ?? 0);
 
   const snap = await client.capitalSnapshot.findFirst({ orderBy: { day: 'desc' } });

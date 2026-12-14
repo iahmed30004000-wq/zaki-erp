@@ -5,7 +5,7 @@
  * A figure on fewer confirmed orders than `analytics.minSample` carries «عيّنة صغيرة». The level only chooses the stores read; the formula never changes.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { mergeNotes, type UnratedNote, unratedOf } from '../ledger/unrated';
+import { addNotes, type UnratedNote, unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed } from '../money/decimal';
 import type { Period } from '../profit/real';
 import { getSetting } from '../settings/settings';
@@ -45,8 +45,8 @@ export async function orderCounts(client: Client, p: Period, scope: Scope): Prom
 }
 
 /** What reached each product from expenses in the period: `[all, ads]` per item. */
-export async function itemExpenseShares(client: Client, p: Period, scope: Scope): Promise<Map<string, { all: Dec; ads: Dec }>> {
-  const live = await liveExpenses(client, p);
+export async function itemExpenseShares(client: Client, p: Period, scope: Scope, liveOf?: Awaited<ReturnType<typeof liveExpenses>>): Promise<Map<string, { all: Dec; ads: Dec }>> {
+  const live = liveOf ?? (await liveExpenses(client, p));
   const out = new Map<string, { all: Dec; ads: Dec }>();
   if (live.length === 0) return out;
   const ads = new Set(live.filter((e) => e.source === 'ADS').map((e) => e.id));
@@ -70,11 +70,12 @@ export async function productProfit(client: Client, p: Period, scope: Scope): Pr
     where: { account: { in: ['INCOME_SALES', 'COGS'] }, itemId: { not: null }, entry: entryPeriod(p), ...(scope.stores ? { storeId: { in: scope.stores } } : {}) },
     _sum: { amountBase: true },
   });
-  const needsRate = mergeNotes(
+  const live = await liveExpenses(client, p); // once for the shares and for the note
+  const needsRate = addNotes(
     await unratedOf(client, { account: { in: ['INCOME_SALES', 'COGS'] }, itemId: { not: null }, entry: entryPeriod(p), ...(scope.stores ? { storeId: { in: scope.stores } } : {}) }),
-    await unratedExpenses(client, await liveExpenses(client, p)),
+    await unratedExpenses(client, live),
   );
-  const shares = await itemExpenseShares(client, p, scope);
+  const shares = await itemExpenseShares(client, p, scope, live);
   const counts = await orderCounts(client, p, scope);
   const by = new Map<string, { income: Dec; cost: Dec }>();
   for (const r of g) {

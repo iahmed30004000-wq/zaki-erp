@@ -48,7 +48,7 @@ export async function commandSnapshot(client: PrismaClient, range: Period, now: 
     capitalOf(client, { day: today }),
     realProfit(client, range),
     profitByNode(client, range, 'STORE'),
-    profitByNode(client, range, 'ITEM'),
+    profitByNode(client, range, 'ITEM', { note: false }),
     listWallets(client, {}),
     baseCurrency(client),
     getSetting(client, 'doors.receivableBuckets'),
@@ -79,7 +79,7 @@ export async function commandSnapshot(client: PrismaClient, range: Period, now: 
     const cur = byItem.get(f.itemId) ?? { qty: ZERO, value: ZERO };
     byItem.set(f.itemId, { qty: cur.qty.plus(D(f.onHand)), value: cur.value.plus(f.valueBase ? D(f.valueBase) : ZERO) });
   }
-  const needsRate = mergeNotes(cap.needsRate, prof.needsRate, items.needsRate, noteOf(leftExpenses));
+  const needsRate = mergeNotes(cap.needsRate, prof.needsRate, stores.needsRate, noteOf(leftExpenses));
   const tag = prof.check.agrees && !needsRate ? 'real' : 'estimate';
   const node = (r: { nodeId: string; name: string; income: string; cost: string; expenses: string; profit: string }): Node => ({ id: r.nodeId, name: r.name, income: r.income, cost: r.cost, expenses: r.expenses, profit: r.profit });
   return {

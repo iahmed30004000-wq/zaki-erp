@@ -11,7 +11,7 @@
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { AccountCode } from '../ledger/accounts';
-import { mergeNotes, needsRateSentence, noteOf, type UnratedNote, unratedOf } from '../ledger/unrated';
+import { addNotes, needsRateSentence, noteOf, type UnratedNote, unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed, sum } from '../money/decimal';
 import { baseCurrency, dayToDate, rateFor, todayOf } from '../rates/rates';
 
@@ -207,7 +207,7 @@ export async function capitalOf(client: Client, f: CapitalFilter = {}): Promise<
     rows,
     outside: { shippedOut, deliveredNoStatement: delivered },
     unrated: [...unrated].sort(),
-    needsRate: mergeNotes(noteOf(left), ...notes),
+    needsRate: addNotes(noteOf(left), ...notes),
   };
 }
 

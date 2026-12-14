@@ -49,6 +49,7 @@ export async function walletBalance(client: Client, walletId: string, upTo?: str
 
 /** The books close when every base amount in the ledger adds up to zero. Anything else is a red alert (02 §6, job `ledger-integrity`). */
 export async function ledgerIsBalanced(client: Client): Promise<{ ok: boolean; sumBase: string }> {
-  const s = await sumLines(client, {});
-  return { ok: s.amountBase.isZero(), sumBase: fixed(s.amountBase, 6) };
+  const r = await client.journalLine.aggregate({ _sum: { amountBase: true } }); // rated lines only: each entry balances in them (trigger); the unrated count is the integrity check's own figure
+  const sumBase = r._sum.amountBase ? D(r._sum.amountBase) : ZERO;
+  return { ok: sumBase.isZero(), sumBase: fixed(sumBase, 6) };
 }
