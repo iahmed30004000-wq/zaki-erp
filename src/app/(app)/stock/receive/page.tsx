@@ -1,7 +1,7 @@
 import { ReceiveScreen } from '@/components/screens/ReceiveScreen';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
-import { todayOf } from '@/core/rates/rates';
+import { baseCurrency, todayOf } from '@/core/rates/rates';
 import { getSetting } from '@/core/settings/settings';
 import { previewReceiptAction, receiveAction } from './actions';
 
@@ -9,11 +9,13 @@ import { previewReceiptAction, receiveAction } from './actions';
 export default async function ReceivePage() {
   const me = await requirePermission('batches.receive');
   const canPrice = me.permissions.has('batches.add_cost');
-  const [items, wallets, today, minReason] = await Promise.all([
+  const canOpening = canPrice && me.permissions.has('counts.approve');
+  const [items, wallets, today, minReason, base] = await Promise.all([
     db.item.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, include: { unit: true, variants: { where: { isActive: true }, orderBy: { createdAt: 'asc' } } } }),
     canPrice ? db.wallet.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, currencyCode: true } }) : Promise.resolve([]),
     todayOf(db),
     getSetting(db, 'stock.minProofNoteChars'),
+    canOpening ? baseCurrency(db) : Promise.resolve(''),
   ]);
   return (
     <div className="page">
@@ -26,6 +28,8 @@ export default async function ReceivePage() {
         wallets={wallets.map((w) => ({ id: w.id, label: w.name, currencyCode: w.currencyCode }))}
         today={today}
         canPrice={canPrice}
+        canOpening={canOpening}
+        baseCurrency={base}
         minReason={minReason}
         action={receiveAction}
         preview={previewReceiptAction}
