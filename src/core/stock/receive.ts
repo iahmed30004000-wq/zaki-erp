@@ -18,7 +18,7 @@ import { rateFor, todayOf } from '../rates/rates';
 import { getSetting } from '../settings/settings';
 import { inTx } from '../tx';
 import { assertAmount, assertRealDay, momentInZone } from '../wallets/dates';
-import { type CostLineInput, checkOpeningLine, postCostLine, postOpeningCostLine } from './cost-lines';
+import { type CostLineInput, checkOpeningLine, postCostLineMayBeUnrated, postOpeningCostLine } from './cost-lines';
 import { StockError } from './errors';
 import { afterReceipt } from './mirror/after';
 import { writeMove } from './moves';
@@ -113,18 +113,24 @@ export function receiveBatch(client: Client, input: ReceiveInput, userId: string
     await tx.batch.create({
       data: {
         id, number, itemId: c.item.id, warehouseId: c.wh.id, kind: 'PURCHASE', status: 'OPEN', supplierId: c.supplierId, receivedAt: at, fifoAt: at, qtyIn: c.qty, qtyOnHand: c.qty, valueBase: '0',
-        note: clean(input.note) || null, costPending: c.lines.length === 0, proofFileId: c.proofFileId, proofNote: c.proofNote, createdById: userId,
+        note: clean(input.note) || null, costPending: true, proofFileId: c.proofFileId, proofNote: c.proofNote, createdById: userId,
       },
     });
     for (const v of c.variants) await tx.batchVariantQty.create({ data: { batchId: id, itemVariantId: v.itemVariantId, qtyIn: v.qty, qtyOnHand: v.qty } });
 
     let total: Dec = ZERO;
+    // Fix 1b: a wallet whose currency has no rate for the day does not refuse the receipt. Its line is written unrated (the wallet is true in its own currency at once)
+    // and the batch waits `costPending` — outside every cost figure and the capital, value 0 — until the rating pass gives the line its rate. Never a guessed rate.
+    let waitsForRate = false;
     for (const line of c.lines) {
       const where = { batchId: id, itemKind: c.item.kind, itemId: c.item.id, warehouseId: c.wh.id, day: c.day, line, userId, memo: `${number} — ${c.item.name}` };
-      const p = input.opening ? await postOpeningCostLine(tx, where) : await postCostLine(tx, { ...where, appliesTo: 'ALL_UNITS' });
-      total = total.plus(p.amountBase).plus(p.commissionBase);
+      const p = input.opening ? await postOpeningCostLine(tx, where) : await postCostLineMayBeUnrated(tx, { ...where, appliesTo: 'ALL_UNITS' });
+      if (p.amountBase === null) waitsForRate = true;
+      else total = total.plus(p.amountBase).plus(p.commissionBase ?? ZERO);
     }
-    if (c.lines.length > 0) await tx.batch.update({ where: { id }, data: { valueBase: fixed(total, 6) } });
+    // the batch is born `costPending` (the database lets it go priced ONCE, never back): it is released here only when every line has its rate
+    if (waitsForRate) total = ZERO;
+    else if (c.lines.length > 0) await tx.batch.update({ where: { id }, data: { valueBase: fixed(total, 6), costPending: false } });
 
     // one RECEIPT move per variant (the value split by quantity, adding up to the batch's), or one for an item without variants
     const parts = c.variants.length ? split(total, c.variants.map((v) => v.qty), 6) : [total];
@@ -133,7 +139,7 @@ export function receiveBatch(client: Client, input: ReceiveInput, userId: string
       await writeMove(tx, { at, warehouseId: c.wh.id, itemId: c.item.id, itemVariantId: r.variantId, batchId: id, type: 'RECEIPT', qty: r.qty, valueBase: r.value, docType: 'BATCH', docId: id, key: `receipt:${id}:${r.variantId ?? ''}`, userId });
     }
     await afterReceipt(tx, { op: 'RECEIPT', ops: rows.map((r) => ({ warehouseId: c.wh.id, itemId: c.item.id, variantId: r.variantId, qty: D(r.qty) })), doc: { type: 'BATCH', id, number }, idKey: id });
-    await audit(tx, { userId, action: 'batch.receive', entity: 'Batch', entityId: id, after: { number, itemId: c.item.id, warehouseId: c.wh.id, qty: c.qty, day: c.day, opening: !!input.opening, valueBase: fixed(total, 6), costPending: c.lines.length === 0, lines: c.lines.length } });
+    await audit(tx, { userId, action: 'batch.receive', entity: 'Batch', entityId: id, after: { number, itemId: c.item.id, warehouseId: c.wh.id, qty: c.qty, day: c.day, opening: !!input.opening, valueBase: fixed(total, 6), costPending: c.lines.length === 0 || waitsForRate, waitsForRate, lines: c.lines.length } });
     return (await tx.batch.findUnique({ where: { id } }))!;
   });
 }
@@ -147,12 +153,15 @@ export interface ReceiptPreview {
   unitCost: string | null;
   variantsProblem: string | null;
   missing: string | null;
+  /** Fix 1b: a line whose currency has no rate for the day — the receipt still saves, as «بدون سعر», until a rate is typed. */
+  pendingRate: string | null;
 }
 
 /** «كلفة القطعة» before it is saved: the same arithmetic on the numbers typed so far, at the day's rates. Writes nothing. */
-export async function previewReceipt(client: Client, input: { qty: string; day: string; variants?: { qty: string }[]; hasVariants?: boolean; costLines?: CostLineInput[]; opening?: boolean }, base: string): Promise<ReceiptPreview> {
-  const out: ReceiptPreview = { baseCurrency: base, lines: [], total: '0', qty: input.qty, unitCost: null, variantsProblem: null, missing: null };
+export async function previewReceipt(client: Client, input: { qty: string; day: string; variants?: { qty: string }[]; hasVariants?: boolean; costLines?: CostLineInput[]; opening?: boolean; allowUnrated?: boolean }, base: string): Promise<ReceiptPreview> {
+  const out: ReceiptPreview = { baseCurrency: base, lines: [], total: '0', qty: input.qty, unitCost: null, variantsProblem: null, missing: null, pendingRate: null };
   let total: Dec = ZERO;
+  let pending = false;
   for (const l of input.costLines ?? []) {
     if (input.opening) {
       // an opening line is already in the base currency: no wallet, no rate, no commission
@@ -170,6 +179,13 @@ export async function previewReceipt(client: Client, input: { qty: string; day: 
     const day = input.day;
     const r = await rateFor(client, day, wallet.currencyCode);
     if (!r) {
+      if (input.allowUnrated) {
+        // the receipt screen: it saves anyway, the wallet is true in its own currency, the batch waits for a rate (no guess, no zero)
+        assertAmount(l.amount, 'مبلغ الكلفة', { positive: true });
+        out.pendingRate = `ما في سعر صرف لـ${wallet.currencyCode} بهاليوم — الدفعة بتنحفظ «بدون سعر» والمبلغ بينسحب من المحفظة بعملتها، وبتنحسب كلفتها لما تكتب السعر من «أسعار الصرف»`;
+        pending = true;
+        continue;
+      }
       out.missing = `ما في سعر صرف لـ${wallet.currencyCode} بهاليوم — اكتبه من «أسعار الصرف»`;
       continue;
     }
@@ -183,7 +199,7 @@ export async function previewReceipt(client: Client, input: { qty: string; day: 
   out.total = fixed(total, 6);
   const qty = input.qty.trim() ? assertAmount(input.qty, 'الكمية') : '0';
   out.qty = qty;
-  if (!D(qty).isZero() && out.lines.length > 0) out.unitCost = fixed(round6(total.dividedBy(D(qty))), 6);
+  if (!pending && !D(qty).isZero() && out.lines.length > 0) out.unitCost = fixed(round6(total.dividedBy(D(qty))), 6);
   if (input.hasVariants) out.variantsProblem = D(qty).isZero() ? null : variantsProblem(qty, (input.variants ?? []).filter((v) => v.qty.trim()).map((v) => ({ qty: assertAmount(v.qty, 'كمية اللون أو المقاس') })));
   return out;
 }

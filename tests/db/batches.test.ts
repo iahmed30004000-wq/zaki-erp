@@ -87,15 +87,15 @@ describe.runIf(hasDb)('batches: receive, FIFO, add-cost, price corrections (real
     const b = await receive(item, '100', [line('100', jod, goods, '10')]);
     const row = await c().batchCostLine.findFirstOrThrow({ where: { batchId: b.id } });
     expect(row.currencyCode).toBe('JOD');
-    expect(row.rate.toString()).toBe('1.41');
-    expect(row.amountBase.toString()).toBe('141');
+    expect(row.rate!.toString()).toBe('1.41');
+    expect(row.amountBase!.toString()).toBe('141');
     expect(row.commissionBase?.toString()).toBe('14.1');
     expect((await c().batch.findUniqueOrThrow({ where: { id: b.id } })).valueBase.toString()).toBe('155.1');
     const [one] = await batchesOfItem(c(), item, { withCost: true });
     expect(one!.unitCost).toBe('1.551000');
     // the rate moves later: nothing already posted changes
     await setManualRate(c(), { day: today, code: 'JOD', rate: '1.50', userId: null }).catch(() => undefined);
-    expect((await c().batchCostLine.findFirstOrThrow({ where: { batchId: b.id } })).amountBase.toString()).toBe('141');
+    expect((await c().batchCostLine.findFirstOrThrow({ where: { batchId: b.id } })).amountBase!.toString()).toBe('141');
     await setManualRate(c(), { day: today, code: 'JOD', rate: '1.41', userId: null }).catch(() => undefined);
   });
 

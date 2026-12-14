@@ -1,0 +1,109 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { walletBalance } from '@/core/ledger/balance';
+import { capitalOf } from '@/core/capital/capital';
+import { addVariant, createItem } from '@/core/items/items';
+import { setManualRate, todayOf } from '@/core/rates/rates';
+import { batchesOfItem } from '@/core/stock/figures';
+import { addCost } from '@/core/stock/add-cost';
+import { priceBatch } from '@/core/stock/pricing';
+import { previewReceipt, receiveBatch } from '@/core/stock/receive';
+import { createWallet, totalsOf } from '@/core/wallets/wallets';
+import { hasDb, makeDb } from '../helpers/tempdb';
+
+vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32));
+
+/**
+ * Fix 1b (15/12): a receipt paid from a wallet whose currency has NO rate for the day saves anyway. The wallet is true in its own currency at once; the cost line keeps
+ * its own amount with no rate and no base figure; the batch waits «بدون سعر» (value 0, outside the capital) until the rating pass (1e). Never a guessed rate, never a zero.
+ * Old behaviour kept: with a rate for the day the receipt is exactly what it was (rated line, valued batch).
+ */
+describe.runIf(hasDb)('a receipt in a currency with no rate waits for the rate (real Postgres)', () => {
+  let h: NonNullable<Awaited<ReturnType<typeof makeDb>>>;
+  let today = '', wh = '', usd = '', syp = '', goods = '', country = '';
+  const c = () => h.client;
+  const user = 'test-user';
+  const mk = async (name: string) => (await createItem(c(), { name, kind: 'MATERIAL' }, user)).id;
+  const line = (amount: string, walletId: string, commission?: string) => ({ costTypeId: goods, amount, walletId, commission });
+  const receive = (itemId: string, qty: string, lines: ReturnType<typeof line>[], over: Record<string, unknown> = {}) =>
+    receiveBatch(c(), { itemId, warehouseId: wh, day: today, qty, costLines: lines, proofNote: 'بدون صورة — الفاتورة ورقية', ...over }, user);
+
+  beforeAll(async () => {
+    h = (await makeDb())!;
+    today = await todayOf(c());
+    country = (await c().country.create({ data: { code: 'XU', name: 'بلد بلا سعر', currencyCode: 'SYP', minorUnit: 0, timezone: 'UTC' } })).id;
+    wh = (await c().warehouse.create({ data: { countryId: country, name: 'مخزن بلا سعر' } })).id;
+    usd = (await createWallet(c(), { name: 'دولار', currencyCode: 'USD', kind: 'BANK', countryId: country, storeIds: [] }, user)).id;
+    syp = (await createWallet(c(), { name: 'ليرة', currencyCode: 'SYP', kind: 'BANK', countryId: country, storeIds: [] }, user)).id;
+    goods = (await c().costType.create({ data: { name: 'بضاعة بلا سعر', sortOrder: 90 } })).id;
+  }, 60_000);
+  afterAll(async () => h?.drop());
+
+  it('OLD behaviour kept: a wallet in the base currency receives exactly as before', async () => {
+    const b = await receive(await mk('قطع مسعّرة'), '10', [line('100', usd)]);
+    expect(b.costPending).toBe(false);
+    expect(b.valueBase.toString()).toBe('100');
+    const row = await c().batchCostLine.findFirstOrThrow({ where: { batchId: b.id } });
+    expect([row.rate?.toString(), row.amountBase?.toString()]).toEqual(['1', '100']);
+  });
+
+  it('NEW: no rate for the wallet currency — the receipt saves, the batch waits without a price, the wallet is true in its own currency', async () => {
+    const item = await mk('قطع بالليرة');
+    const b = await receive(item, '10', [line('5000', syp)]);
+    expect(b.costPending).toBe(true);
+    expect(b.valueBase.toString()).toBe('0'); // not a guess: nothing
+    expect(b.qtyOnHand.toString()).toBe('10');
+    const row = await c().batchCostLine.findFirstOrThrow({ where: { batchId: b.id } });
+    expect([row.amount.toString(), row.currencyCode, row.rate, row.amountBase]).toEqual(['5000', 'SYP', null, null]);
+    const lines = await c().journalLine.findMany({ where: { batchId: b.id }, orderBy: { pos: 'asc' } });
+    expect(lines.map((l) => [l.account, l.amount.toString(), l.currencyCode, l.rate, l.amountBase])).toEqual([['STOCK_MATERIALS', '5000', 'SYP', null, null], ['WALLET', '-5000', 'SYP', null, null]]);
+    expect(await walletBalance(c(), syp)).toEqual({ SYP: '-5000.000' });
+    // what the owner sees: no unit cost, no value — «— بده سعر صرف» for the line
+    const [view] = await batchesOfItem(c(), item, { withCost: true });
+    expect([view!.costPending, view!.unitCost, view!.valueBase, view!.costLines![0]!.amountBase, view!.costLines![0]!.amount, view!.costLines![0]!.currencyCode]).toEqual([true, null, null, null, '5000.000', 'SYP']);
+    // the totals say so (Fix 1d): the wallet total and the capital count the line
+    expect((await totalsOf(c(), [syp])).needsRate).toEqual({ lines: 1, currencies: ['SYP'] });
+    expect((await capitalOf(c(), { day: today })).needsRate?.currencies).toContain('SYP');
+    // the stock of the batch is outside every cost figure
+    expect((await capitalOf(c(), { day: today })).rows.find((r) => r.key === 'finished')?.amount ?? '0').toMatch(/^0/);
+  });
+
+  it('a line with a commission waits the same way; a mixed receipt (one rated, one not) waits whole — no half price', async () => {
+    const a = await receive(await mk('قطع بعمولة'), '4', [line('1000', syp, '50')]);
+    const row = await c().batchCostLine.findFirstOrThrow({ where: { batchId: a.id } });
+    expect([row.amountBase, row.commissionAmount?.toString(), row.commissionBase]).toEqual([null, '50', null]);
+    const m = await receive(await mk('قطع مختلطة'), '4', [line('40', usd), line('2000', syp)]);
+    expect(m.costPending).toBe(true);
+    expect(m.valueBase.toString()).toBe('0');
+    const rows = await c().batchCostLine.findMany({ where: { batchId: m.id }, orderBy: { createdAt: 'asc' } });
+    expect(rows.map((r) => r.amountBase?.toString() ?? null)).toEqual(['40', null]); // the rated line keeps its figure
+  });
+
+  it('a rate typed for the day first: the same wallet receives rated, as before', async () => {
+    await setManualRate(c(), { day: today, code: 'SYP', rate: '0.0001', userId: null });
+    const b = await receive(await mk('قطع بعد السعر'), '10', [line('5000', syp)]);
+    expect(b.costPending).toBe(false);
+    expect(b.valueBase.toString()).toBe('0.5');
+  });
+
+  it('a batch that waits for a rate takes no second price and no extra cost (it would be counted twice)', async () => {
+    // EUR never had a rate in this database
+    const eur = (await createWallet(c(), { name: 'يورو', currencyCode: 'EUR', kind: 'BANK', countryId: country, storeIds: [] }, user)).id;
+    const b = await receive(await mk('قطع باليورو'), '5', [line('30', eur)]);
+    expect(b.costPending).toBe(true);
+    const refuse = async (p: Promise<unknown>) => expect(await p.then(() => null, (x: unknown) => String((x as Error).message))).toMatch(/.+/);
+    await refuse(priceBatch(c(), { batchId: b.id, lines: [line('30', usd)], day: today }, user));
+    await refuse(addCost(c(), { batchId: b.id, line: line('5', usd), day: today }, user));
+  });
+
+  it('the preview says it saves «بدون سعر» when asked to allow it, and keeps the old refusal sentence otherwise (transfers)', async () => {
+    const eur = (await c().wallet.findFirstOrThrow({ where: { currencyCode: 'EUR' } })).id;
+    const input = { qty: '5', day: today, costLines: [line('30', eur)] };
+    const open = await previewReceipt(c(), { ...input, allowUnrated: true }, 'USD');
+    expect(open.pendingRate).toContain('EUR');
+    expect(open.missing).toBeNull();
+    expect(open.unitCost).toBeNull();
+    const old = await previewReceipt(c(), input, 'USD');
+    expect(old.missing).toContain('EUR');
+    expect(old.pendingRate).toBeNull();
+  });
+});

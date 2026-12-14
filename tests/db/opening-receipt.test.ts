@@ -49,7 +49,7 @@ describe.runIf(hasDb)('opening receipt: stock and capital rise by the price, no 
     const lines = await c().journalLine.findMany({ where: { batchId: b.id }, orderBy: { pos: 'asc' } });
     expect(lines.map((l) => [l.account, l.amount.toString(), l.currencyCode, l.walletId])).toEqual([['STOCK_MATERIALS', '100', 'USD', null], ['EQUITY_OPENING', '-100', 'USD', null]]);
     const cost = await c().batchCostLine.findMany({ where: { batchId: b.id } });
-    expect(cost.map((x) => [x.walletId, x.currencyCode, x.rate.toString(), x.amountBase.toString()])).toEqual([[null, 'USD', '1', '100']]);
+    expect(cost.map((x) => [x.walletId, x.currencyCode, x.rate!.toString(), x.amountBase!.toString()])).toEqual([[null, 'USD', '1', '100']]);
     expect((await sumLines(c(), { account: 'STOCK_MATERIALS', batchId: b.id })).amountBase.toString()).toBe('100');
     expect((await ledgerIsBalanced(c())).ok).toBe(true);
   });

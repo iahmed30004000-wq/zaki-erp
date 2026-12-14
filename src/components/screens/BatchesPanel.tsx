@@ -49,7 +49,7 @@ export function BatchesPanel({ rows, baseCurrency, wallets, today, canAddCost, a
               {b.variants.length > 0 && <p className="note">{b.variants.map((v) => `${v.label}: ${fig(v.qtyOnHand)}`).join(' · ')}</p>}
               {b.valueBase !== null && <p className="note">قيمة اللي ضل: {ltr(fig(b.valueBase))} {ltr(baseCurrency)}</p>}
               {b.costLines?.map((l) => (
-                <p key={l.id} className="note">{l.costTypeName}: {ltr(fig(l.amountBase))}{l.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(l.commissionBase))}</> : null} · {l.day} · {APPLIES[l.appliesTo] ?? ''}</p>
+                <p key={l.id} className="note">{l.costTypeName}: {l.amountBase === null ? <>{ltr(fig(l.amount))} {ltr(l.currencyCode)} — بده سعر صرف</> : ltr(fig(l.amountBase))}{l.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(l.commissionBase))}</> : null} · {l.day} · {APPLIES[l.appliesTo] ?? ''}</p>
               ))}
               {b.corrections > 1 && <p className="note">تصحيحات السعر: {b.corrections - 1}</p>}
               {b.proofFileId ? <p className="note"><a href={`/api/stock/proof/${b.proofFileId}`} target="_blank" rel="noreferrer">صورة الاستلام</a></p> : b.proofNote ? <p className="note">بدون صورة: {b.proofNote}</p> : null}

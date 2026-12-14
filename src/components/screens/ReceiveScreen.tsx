@@ -200,6 +200,7 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
                   </div>
                 )}
                 {p?.missing && <p className="err" role="alert">{p.missing}</p>}
+                {p?.pendingRate && <p className="note" role="status">⚠️ {p.pendingRate}</p>}
                 {!p && shown.hint && <p className="note">{shown.hint}</p>}
               </>
             )}

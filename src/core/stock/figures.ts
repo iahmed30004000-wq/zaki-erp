@@ -85,7 +85,8 @@ export interface BatchRow {
   proofFileId: string | null;
   proofNote: string | null;
   corrections: number;
-  costLines: { id: string; costTypeName: string; amountBase: string; commissionBase: string; appliesTo: string; day: string }[] | null;
+  /** `amountBase` is null while the line's currency has no rate (Fix 1b): the screen shows its own-currency `amount` and «— بده سعر صرف». */
+  costLines: { id: string; costTypeName: string; amount: string; currencyCode: string; amountBase: string | null; commissionBase: string; appliesTo: string; day: string }[] | null;
 }
 
 /** The batches of one item, oldest first, each with its count, its own unit cost and its age. Cost fields are cut for a person without the cost key. */
@@ -118,7 +119,7 @@ export async function batchesOfItem(client: Client, itemId: string, o: { withCos
       unitCost: o.withCost && uc ? fixed(uc, 6) : null, valueBase: o.withCost && !b.costPending ? fixed(D(b.valueBase), 6) : null, costPending: b.costPending, isNext: nextOf.has(b.id),
       variants: b.variants.map((v) => ({ itemVariantId: v.itemVariantId, label: vn.get(v.itemVariantId) ?? '—', qtyOnHand: fixed(D(v.qtyOnHand), 3) })),
       hasProof: !!b.proofFileId, proofFileId: b.proofFileId, proofNote: b.proofNote, corrections: b.corrections.length,
-      costLines: o.withCost ? b.costLines.map((l) => ({ id: l.id, costTypeName: tn.get(l.costTypeId) ?? '—', amountBase: fixed(D(l.amountBase), 6), commissionBase: fixed(D(l.commissionBase ?? '0'), 6), appliesTo: l.appliesTo, day: l.createdAt.toISOString().slice(0, 10) })) : null,
+      costLines: o.withCost ? b.costLines.map((l) => ({ id: l.id, costTypeName: tn.get(l.costTypeId) ?? '—', amount: fixed(D(l.amount), 3), currencyCode: l.currencyCode, amountBase: l.amountBase === null ? null : fixed(D(l.amountBase), 6), commissionBase: fixed(D(l.commissionBase ?? '0'), 6), appliesTo: l.appliesTo, day: l.createdAt.toISOString().slice(0, 10) })) : null,
     };
   });
 }
