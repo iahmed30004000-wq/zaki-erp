@@ -13,7 +13,7 @@
  * must agree to the last digit: `check` carries both, and the nightly job fails loudly when they do not.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { mergeNotes, needsRateSentence, type UnratedNote, unratedOf } from '../ledger/unrated';
+import { addNotes, needsRateSentence, type UnratedNote, unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed } from '../money/decimal';
 import { dayToDate } from '../rates/rates';
 
@@ -64,9 +64,10 @@ export async function realProfit(client: Client, p: Period): Promise<RealProfit>
   const real = cash.plus(stock).plus(recv);
   const fromLines = (await total(client, RESULT, p, true)).negated();
   // the same entries the figures read: the profit sums leave out entries touching the owners' equity, the exchange gap reads them all
-  const needsRate = mergeNotes(
-    await unratedOf(client, { account: { in: [...STOCKISH, ...RECEIVABLES, ...RESULT, 'WALLET', 'FX_DIFF'] }, entry: entryIn(p, true) }),
-    await unratedOf(client, { account: 'FX_DIFF', entry: entryIn(p, false) }),
+  const needsRate = addNotes(
+    await unratedOf(client, { account: { in: [...STOCKISH, ...RECEIVABLES, ...RESULT, 'WALLET'] }, entry: entryIn(p, true) }),
+    await unratedOf(client, { account: 'FX_DIFF', entry: entryIn(p, true) }),
+    await unratedOf(client, { account: 'FX_DIFF', entry: { ...entryIn(p, false), lines: { some: { account: { in: EQUITY } } } } }), // the exchange gap also reads the equity entries; only those are new here
   );
   return {
     period: p,

@@ -10,11 +10,12 @@ const SUM = /_sum:\s*\{[^}]*amountBase|SUM\(\s*"amountBase"\s*\)|reduce\([^)]*am
 /** What counts the lines a sum could not: the helper calls, or a `_count` of the non-null base figures beside the sum. */
 const NOTE = /unratedOf\(|unratedExpenses\(|noteOf\(|isRated\(|_count:\s*\{[^}]*amountBase/g;
 /** Files whose sums are covered by ONE note over the same filter, or are proofs on rated lines on purpose — each reason is a sentence, read by the reviewer. */
-const ONE_NOTE_COVERS: Record<string, string> = {
+const ONE_NOTE_COVERS: Record<string, string> = {  // a new sum in one of these files must be added here on purpose: `MAX_SUMS` caps how many each may hold
   'src/core/profit/by-node.ts': 'every sum reads the same accounts and period as the one `unratedOf` of the result',
   'src/core/capital/snapshot.ts': 'the integrity proofs judge the rated lines (each entry balances in them by trigger); the unrated count is its own figure `unratedLines`',
   'src/core/ledger/balance.ts': '`sumLines` carries its note; `ledgerIsBalanced` is the same proof on rated lines',
 };
+const MAX_SUMS: Record<string, number> = { 'src/core/profit/by-node.ts': 6, 'src/core/capital/snapshot.ts': 4, 'src/core/ledger/balance.ts': 3 };
 const n = (t: string, re: RegExp) => (t.match(re) ?? []).length;
 
 describe('a base total over journal lines always counts the lines that have no rate', () => {
@@ -24,7 +25,7 @@ describe('a base total over journal lines always counts the lines that have no r
     const bad = files.filter((f) => {
       const t = read(f);
       if (!/journalLine|journal_line/.test(t)) return false;
-      if (f in ONE_NOTE_COVERS) return n(t, NOTE) < 1;
+      if (f in ONE_NOTE_COVERS) return n(t, NOTE) < 1 || n(t, SUM) > MAX_SUMS[f]!;
       const sums = n(t, SUM);
       return sums > 0 && n(t, NOTE) < sums;
     });
