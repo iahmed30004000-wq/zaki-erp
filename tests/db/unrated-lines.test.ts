@@ -85,6 +85,16 @@ describe.runIf(hasDb)('unrated ledger lines (real Postgres)', () => {
     await expect(raw).rejects.toThrow(/does not balance in JOD/);
   });
 
+  it('the rated lines of an entry with an unrated line still add up to zero in the base currency', async () => {
+    await refuse(c().$transaction((t) => post(t, { ...jod('mixed-bad', { lines: [
+      { account: 'WALLET', amount: '50.000', currencyCode: 'SYP', walletId: 'w-syp', rate: '0.0001' },
+      { account: 'EQUITY_OPENING', amount: '-30.000', currencyCode: 'SYP', rate: '0.0001' },
+      { account: 'EQUITY_OPENING', amount: '-20.000', currencyCode: 'SYP', rate: '0.0002' },
+      { account: 'WALLET', amount: '10.000', currencyCode: 'JOD', walletId: 'w-jod' },
+      { account: 'EQUITY_OPENING', amount: '-10.000', currencyCode: 'JOD' },
+    ] }), allowUnrated: true })), 'UNBALANCED');
+  });
+
   it('the database keeps «rate and base figure together» and the rating is ONCE, and only that', async () => {
     const { entry } = await c().$transaction((t) => post(t, { ...jod('rate-1'), allowUnrated: true }));
     const [a, b] = entry.lines;
@@ -93,9 +103,12 @@ describe.runIf(hasDb)('unrated ledger lines (real Postgres)', () => {
     await expect(c().$executeRaw`UPDATE journal_line SET rate = 0, "amountBase" = 0 WHERE id = ${a!.id}`).rejects.toThrow(); // a zero rate is no rate
     await expect(c().$executeRaw`DELETE FROM journal_line WHERE id = ${a!.id}`).rejects.toThrow(/append-only/);
     // both lines rated in one transaction → allowed; a rating that unbalances the entry is refused at commit
+    // a figure that is not amount × rate is refused by the guard itself
+    await expect(c().$executeRaw`UPDATE journal_line SET rate = 1.41, "amountBase" = 140 WHERE id = ${a!.id}`).rejects.toThrow(/append-only/);
+    // two lines of one entry rated at different rates would leave a base residue: refused at commit
     await expect(c().$transaction(async (t) => {
       await t.$executeRaw`UPDATE journal_line SET rate = 1.41, "amountBase" = 141 WHERE id = ${a!.id}`;
-      await t.$executeRaw`UPDATE journal_line SET rate = 1.41, "amountBase" = -140 WHERE id = ${b!.id}`;
+      await t.$executeRaw`UPDATE journal_line SET rate = 1.5, "amountBase" = -150 WHERE id = ${b!.id}`;
     })).rejects.toThrow(/does not balance/);
     await c().$transaction(async (t) => {
       await t.$executeRaw`UPDATE journal_line SET rate = 1.41, "amountBase" = 141 WHERE id = ${a!.id}`;

@@ -193,15 +193,18 @@ export async function post(tx: Prisma.TransactionClient, input: EntryInput): Pro
   }
 
   if (anyUnrated) {
-    // an entry with an unrated line cannot be balanced in the base currency: each currency must add up to zero by itself (the database checks the same at commit)
+    // an entry with an unrated line cannot be balanced in the base currency: each currency must add up to zero by itself (the database checks the same at commit),
+    // and the lines that ARE rated still add up to zero in the base currency among themselves
     for (const [code, total] of perCurrency) {
       if (!total.equals(ZERO)) throw new LedgerError('UNBALANCED', `القيد مو متوازن بـ${code}: الفرق ${fixed(total, 3)}. القيد اللي فيه حركة بلا سعر لازم يتوازن بكل عملة لحالها`, { difference: fixed(total, 3), currency: code });
     }
+    const ratedTotal = sum(bases);
+    if (!ratedTotal.equals(ZERO)) throw new LedgerError('UNBALANCED', `القيد مو متوازن: الحركات اللي إلها سعر فرقها ${fixed(ratedTotal, 6)} بعملة الأساس. أضف سطر فرق صرف صريح`, { difference: fixed(ratedTotal, 6) });
   } else {
-  const total = sum(bases);
-  if (!total.equals(ZERO)) {
-    throw new LedgerError('UNBALANCED', `القيد مو متوازن: الفرق ${fixed(total, 6)} بعملة الأساس. أضف سطر فرق صرف صريح`, { difference: fixed(total, 6) });
-  }
+    const total = sum(bases);
+    if (!total.equals(ZERO)) {
+      throw new LedgerError('UNBALANCED', `القيد مو متوازن: الفرق ${fixed(total, 6)} بعملة الأساس. أضف سطر فرق صرف صريح`, { difference: fixed(total, 6) });
+    }
   }
 
   const entry = await tx.journalEntry.create({

@@ -1,4 +1,7 @@
 -- Rollback of 0021_unrated_lines (run by hand; never in CI). REFUSES while any line is still unrated: rate them first (or reverse their entries) — nothing is deleted or invented here.
+BEGIN;
+LOCK TABLE "journal_line" IN ACCESS EXCLUSIVE MODE;
+
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM "journal_line" WHERE "amountBase" IS NULL OR "rate" IS NULL) THEN
@@ -30,3 +33,5 @@ DROP FUNCTION IF EXISTS journal_line_guard();
 ALTER TABLE "journal_line" DROP CONSTRAINT IF EXISTS "journal_line_rated_together";
 ALTER TABLE "journal_line" ALTER COLUMN "amountBase" SET NOT NULL;
 ALTER TABLE "journal_line" ALTER COLUMN "rate" SET NOT NULL;
+
+COMMIT;
