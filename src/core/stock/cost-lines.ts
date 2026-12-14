@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { type LineInput, post } from '../ledger/post';
 import { type Dec, D, ZERO } from '../money/decimal';
+import { baseCurrency } from '../rates/rates';
 import { assertAmount } from '../wallets/dates';
 import { StockError } from './errors';
 
@@ -72,4 +73,41 @@ export async function postCostLine(
     },
   });
   return { rowId: id, entryId: entry.id, amountBase, commissionBase, currencyCode: c.wallet.currencyCode, rate: D(main.rate) };
+}
+
+/** «رصيد افتتاحي»: what a line says when the goods were paid for before the system — a cost type and an amount in the base currency, no wallet, no commission. */
+export async function checkOpeningLine(tx: Prisma.TransactionClient, l: Pick<CostLineInput, 'costTypeId' | 'amount' | 'commission'>) {
+  const type = await tx.costType.findUnique({ where: { id: l.costTypeId } });
+  if (!type || !type.isActive) throw new StockError('BAD_INPUT', 'اختار نوع الكلفة');
+  if (l.commission?.trim()) throw new StockError('BAD_INPUT', 'الرصيد الافتتاحي بلا عمولة — اكتب السعر كامل بالمبلغ');
+  const amount = assertAmount(l.amount, 'مبلغ الكلفة', { positive: true });
+  return { type, amount };
+}
+
+/**
+ * An opening cost line: ONE balanced entry `STOCK_* ← EQUITY_OPENING` in the base currency (rate 1, no wallet, nothing taken from any wallet). It raises the batch's
+ * value and the capital by the same amount; the cost row keeps `walletId = null`. The owner's rule (14/12): goods paid for before the system enter at their own price.
+ */
+export async function postOpeningCostLine(
+  tx: Prisma.TransactionClient,
+  a: { batchId: string; itemKind: string; itemId: string; warehouseId: string; day: string; line: Pick<CostLineInput, 'costTypeId' | 'amount' | 'commission'>; userId: string | null; memo?: string }
+): Promise<PostedLine> {
+  const c = await checkOpeningLine(tx, a.line);
+  const id = randomUUID();
+  const cur = await baseCurrency(tx);
+  const dims = { itemId: a.itemId, batchId: a.batchId, warehouseId: a.warehouseId };
+  const stock = stockAccount(a.itemKind);
+  const { entry } = await post(tx, {
+    key: `batch-cost:${id}`, occurredOn: a.day, docType: 'BATCH', docId: a.batchId, memo: a.memo ? `رصيد افتتاحي — ${a.memo}` : 'رصيد افتتاحي', createdById: a.userId,
+    lines: [
+      { account: stock, amount: c.amount, currencyCode: cur, ...dims },
+      { account: 'EQUITY_OPENING', amount: `-${c.amount}`, currencyCode: cur, ...dims },
+    ],
+  });
+  const main = entry.lines.find((l) => l.account === stock)!;
+  const amountBase = D(main.amountBase);
+  await tx.batchCostLine.create({
+    data: { id, batchId: a.batchId, costTypeId: c.type.id, amount: c.amount, currencyCode: cur, rate: D(main.rate).toString(), amountBase: amountBase.toString(), walletId: null, appliesTo: 'ALL_UNITS', journalEntryId: entry.id, createdById: a.userId },
+  });
+  return { rowId: id, entryId: entry.id, amountBase, commissionBase: ZERO, currencyCode: cur, rate: D(main.rate) };
 }
