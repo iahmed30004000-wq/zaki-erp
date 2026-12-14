@@ -11,6 +11,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
 import { ledgerIsBalanced } from '../ledger/balance';
+import { unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed } from '../money/decimal';
 import { dayToDate, todayOf } from '../rates/rates';
 import { capitalOf } from './capital';
@@ -77,6 +78,11 @@ export async function checkIntegrity(client: PrismaClient): Promise<Integrity> {
   const bad = await client.$queryRaw<{ entryId: string }[]>`SELECT "entryId" FROM journal_line GROUP BY "entryId" HAVING SUM("amountBase") <> 0 LIMIT 5`;
   figures.unbalancedEntries = String(bad.length);
   if (bad.length > 0) problems.push({ code: 'ENTRY_UNBALANCED', message: `في ${bad.length} قيد مجموعه مش صفر.` });
+
+  // Fix 1d: an entry holding an unrated line balances per currency (the base sums above skip its NULL lines, so they cannot judge it); the count is a figure, not a fault.
+  const badRaw = await client.$queryRaw<{ entryId: string }[]>`SELECT "entryId" FROM journal_line WHERE "entryId" IN (SELECT "entryId" FROM journal_line WHERE "amountBase" IS NULL) GROUP BY "entryId", "currencyCode" HAVING SUM("amount") <> 0 LIMIT 5`;
+  if (badRaw.length > 0) problems.push({ code: 'ENTRY_UNBALANCED', message: `في ${badRaw.length} قيد فيه حركة بلا سعر صرف ومجموعه بالعملة الواحدة مش صفر.` });
+  figures.unratedLines = String((await unratedOf(client, {}))?.lines ?? 0);
 
   const snap = await client.capitalSnapshot.findFirst({ orderBy: { day: 'desc' } });
   if (snap) {

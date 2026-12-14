@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { requirePermission } from '@/core/auth/guard';
 import { capitalOf } from '@/core/capital/capital';
 import { openAlert } from '@/core/capital/snapshot';
+import { NeedsRate } from '@/components/ui/NeedsRate';
 import { db } from '@/core/db';
+import { mergeNotes } from '@/core/ledger/unrated';
 import { applyLayout } from '@/core/layout/arrangement';
 import { DASHBOARD_CARDS } from '@/core/layout/registry';
 import { effectiveLayout } from '@/core/layout/store';
@@ -41,6 +43,7 @@ export default async function HomePage() {
           <Link className="btn" href="/money/ledger">افتح دفتر القيود</Link>
         </section>
       )}
+      <NeedsRate note={mergeNotes(cap?.needsRate, profit?.needsRate)} />
       {cards.length === 0 ? (
         <div className="empty">
           <b>ما في بطاقات ظاهرة</b>

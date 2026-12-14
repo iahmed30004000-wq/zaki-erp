@@ -52,7 +52,8 @@ export async function itemsEconomics(client: PrismaClient, o: { cursor?: string;
       stock_days: d.gt(0) ? fixed(s.qty.div(d.div(ECONOMICS_DAYS)), 1) : null,
       ad_spend_approved_30d: fixed(shares.get(i.id)?.ads ?? ZERO, 3),
       delivered_30d: fixed(d, 3),
-      profit_per_piece_30d: d.gt(0) && profit.has(i.id) ? fixed(profit.get(i.id)!.div(d), 3) : null,
+      // Fix 1d: with lines still waiting for a rate the profit is not whole — «—» (null), never a number that looks complete.
+      profit_per_piece_30d: !profits.needsRate && d.gt(0) && profit.has(i.id) ? fixed(profit.get(i.id)!.div(d), 3) : null,
     };
   });
   return { items: rows, next: items.length > o.limit ? page[page.length - 1]!.sku : null };

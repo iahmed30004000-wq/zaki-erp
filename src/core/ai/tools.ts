@@ -35,7 +35,7 @@ export const TOOLS: Tool[] = [
     def: { name: 'capital_now', description: 'رأس المال اليوم: المجموع وأسطره (محافظ، بضاعة، مواد، قيد التجميع، بالطريق، مستحقات).', schema: obj({}) },
     run: async ({ db, now }) => {
       const c = await capitalOf(db, { day: await todayOf(db, now) });
-      return { data: { day: c.day, currency: c.base, total: c.total, rows: c.rows.map((r) => ({ label: r.label, amount: r.amount })) }, figures: [{ label: 'رأس المال', value: `${c.total} ${c.base}`, formula: explainCapital(c).join(' ') }] };
+      return { data: { day: c.day, currency: c.base, total: c.total, rows: c.rows.map((r) => ({ label: r.label, amount: r.amount })), needsRate: c.needsRate }, figures: [{ label: 'رأس المال', value: `${c.total} ${c.base}`, formula: explainCapital(c).join(' ') }] };
     },
   },
   {
@@ -45,7 +45,7 @@ export const TOOLS: Tool[] = [
       const key = typeof a.period === 'string' && ['month', 'last', 'year'].includes(a.period) ? a.period : 'month';
       const { period } = periodOf(key, await todayOf(db, now));
       const r = await realProfit(db, period);
-      return { data: { from: period.from, to: period.to, cash: r.cash, stockDelta: r.stockDelta, receivablesDelta: r.receivablesDelta, real: r.real }, figures: [{ label: `الربح الحقيقي ${period.from} → ${period.to}`, value: r.real, formula: explainProfit(r).join(' ') }] };
+      return { data: { from: period.from, to: period.to, cash: r.cash, stockDelta: r.stockDelta, receivablesDelta: r.receivablesDelta, real: r.real, needsRate: r.needsRate }, figures: [{ label: `الربح الحقيقي ${period.from} → ${period.to}`, value: r.real, formula: explainProfit(r).join(' ') }] };
     },
   },
   {

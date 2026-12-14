@@ -12,6 +12,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
 import { type LineInput, post } from '../ledger/post';
 import { reverse } from '../ledger/reverse';
+import { type UnratedNote, unratedOf } from '../ledger/unrated';
 import { D, ZERO, fixed } from '../money/decimal';
 import { baseCurrency, dateToDay } from '../rates/rates';
 import { getSetting } from '../settings/settings';
@@ -203,6 +204,8 @@ export async function drawsByPartner(client: Client): Promise<Record<string, str
 export interface Statement extends StatementLines {
   baseCurrency: string;
   places: number;
+  /** Fix 1d: partner lines with no rate (draws the base figure could not count). */
+  needsRate: UnratedNote | null;
 }
 
 /**
@@ -210,13 +213,19 @@ export interface Statement extends StatementLines {
  * entitlements show «—». The page never invents it.
  */
 export async function statementOf(client: Client, netProfit: string | null = null): Promise<Statement> {
-  const [partners, draws, places, base] = await Promise.all([listPartners(client), drawsByPartner(client), getSetting(client, 'partners.places'), baseCurrency(client)]);
+  const [partners, draws, places, base, needsRate] = await Promise.all([
+    listPartners(client),
+    drawsByPartner(client),
+    getSetting(client, 'partners.places'),
+    baseCurrency(client),
+    unratedOf(client, { account: 'EQUITY_PARTNER', partnerId: { not: null } }),
+  ]);
   const lines = partnerLines({
     netProfit,
     partners: partners.map((p) => ({ id: p.id, name: p.name, sharePercent: p.sharePercent.toString(), isActive: p.isActive })),
     draws,
     places,
   });
-  return { ...lines, baseCurrency: base, places };
+  return { ...lines, baseCurrency: base, places, needsRate };
 }
 

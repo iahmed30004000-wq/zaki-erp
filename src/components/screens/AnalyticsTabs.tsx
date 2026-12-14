@@ -1,3 +1,5 @@
+import { NeedsRate } from '@/components/ui/NeedsRate';
+import type { UnratedNote } from '@/core/ledger/unrated';
 import type { AdsRow } from '@/core/analytics/ads';
 import { ADS_FORMULA } from '@/core/analytics/ads';
 import { type Bucket, type CostOrderRow, type Stale, type ValuationRow, STOCK_FORMULA } from '@/core/analytics/aging';
@@ -10,7 +12,15 @@ import { Bars, Behind, Finding, Small, fig, ltr } from './AnalyticsFrame';
 const Empty = ({ title, text }: { title: string; text: string }) => <div className="empty"><h2>{title}</h2><p>{text}</p></div>;
 const neg = (v: string) => v.startsWith('-');
 
-export function ProductsTab({ data }: { data: { rows: ProductRow[]; minSample: number } }) {
+export function ProductsTab({ data }: { data: { rows: ProductRow[]; minSample: number; needsRate: UnratedNote | null } }) {
+  return (
+    <>
+      <NeedsRate note={data.needsRate} />
+      <ProductsBody data={data} />
+    </>
+  );
+}
+function ProductsBody({ data }: { data: { rows: ProductRow[]; minSample: number } }) {
   const { rows } = data;
   if (rows.length === 0) return <Empty title="ما في أرقام لهالمستوى" text="أول ما ينطابق كشف لمنتج بهالمدة بيظهر ربحه هون." />;
   const best = rows[0]!;
@@ -166,7 +176,15 @@ function WasteList({ label, rows }: { label: string; rows: Waste['byReason'] }) 
   );
 }
 
-export function ExpensesTab({ data }: { data: { total: string; byType: TypeRow[]; byLevel: LevelRow[] } }) {
+export function ExpensesTab({ data }: { data: { total: string; byType: TypeRow[]; byLevel: LevelRow[]; needsRate: UnratedNote | null } }) {
+  return (
+    <>
+      <NeedsRate note={data.needsRate} />
+      <ExpensesBody data={data} />
+    </>
+  );
+}
+function ExpensesBody({ data }: { data: { total: string; byType: TypeRow[]; byLevel: LevelRow[] } }) {
   if (data.byType.length === 0) return <Empty title="ما في مصاريف بهالمدة" text="المصاريف اللي بتنكتب بتظهر هون حسب النوع والمستوى." />;
   const top = data.byType[0]!;
   return (

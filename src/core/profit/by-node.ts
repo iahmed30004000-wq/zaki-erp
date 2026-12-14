@@ -9,6 +9,7 @@
  * differs from the real profit of the period by the goods shipped and not yet paid for.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { type UnratedNote, unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed, sum } from '../money/decimal';
 import { dayToDate } from '../rates/rates';
 import type { Period } from './real';
@@ -35,6 +36,8 @@ export interface ByNode {
   rows: NodeProfit[];
   /** What no node carries (a general expense with nowhere to land, a line with no store…), so the rows add to `all`. */
   rest: { income: string; cost: string; loss: string; expenses: string; profit: string } | null;
+  /** Fix 1d: income / cost / loss / expense lines of the period with no rate, which no figure here could count. */
+  needsRate: UnratedNote | null;
 }
 
 const UNASSIGNED = '-';
@@ -109,7 +112,8 @@ export async function profitByNode(client: Client, p: Period, kind: NodeKind): P
   };
   const rest: Parts = { income: all.income.minus(carried.income), cost: all.cost.minus(carried.cost), loss: all.loss.minus(carried.loss), expenses: all.expenses.minus(carried.expenses) };
   const restZero = [rest.income, rest.cost, rest.loss, rest.expenses].every((x) => x.abs().lessThan(D('0.0005')));
-  return { period: p, kind, all: show(all), rows, rest: restZero ? null : show(rest) };
+  const needsRate = await unratedOf(client, { account: { in: ['INCOME_SALES', 'INCOME_OTHER', 'COGS', 'LOSS_DAMAGE', 'EXPENSE'] }, entry });
+  return { period: p, kind, all: show(all), rows, rest: restZero ? null : show(rest), needsRate };
 }
 
 export function explainNode(r: NodeProfit): string[] {

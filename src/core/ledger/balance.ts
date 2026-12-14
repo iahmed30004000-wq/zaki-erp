@@ -3,6 +3,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { type Dec, D, ZERO, fixed } from '../money/decimal';
 import { dayToDate } from '../rates/rates';
 import type { AccountCode } from './accounts';
+import { type UnratedNote, unratedOf } from './unrated';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -30,11 +31,14 @@ export interface Sum {
   /** In the base currency. */
   amountBase: Dec;
   lines: number;
+  /** Fix 1d: lines in the filter with no rate, which `amountBase` could not count. */
+  needsRate: UnratedNote | null;
 }
 
 export async function sumLines(client: Client, filter: LineFilter): Promise<Sum> {
-  const r = await client.journalLine.aggregate({ where: where(filter), _sum: { amount: true, amountBase: true }, _count: true });
-  return { amount: r._sum.amount ? D(r._sum.amount) : ZERO, amountBase: r._sum.amountBase ? D(r._sum.amountBase) : ZERO, lines: r._count };
+  const w = where(filter);
+  const [r, needsRate] = await Promise.all([client.journalLine.aggregate({ where: w, _sum: { amount: true, amountBase: true }, _count: true }), unratedOf(client, w)]);
+  return { amount: r._sum.amount ? D(r._sum.amount) : ZERO, amountBase: r._sum.amountBase ? D(r._sum.amountBase) : ZERO, needsRate, lines: r._count };
 }
 
 /** A wallet's balance: the sum of its WALLET lines in each currency it ever held (normally one). */

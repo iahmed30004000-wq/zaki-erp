@@ -4,9 +4,10 @@
  * (`ExpenseAllocation`, the same derivation as «وين بينزل هالمصروف»), so the total of a level is what it carries, never the sum of the levels.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
+import type { UnratedNote } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed } from '../money/decimal';
 import type { Period } from '../profit/real';
-import { liveExpenses } from './common';
+import { liveExpenses, unratedExpenses } from './common';
 import type { Scope } from './scope';
 
 type Client = PrismaClient | Prisma.TransactionClient;
@@ -28,8 +29,9 @@ export interface LevelRow {
 }
 const LEVEL_LABELS: Record<string, string> = { GENERAL: 'عام', COUNTRY: 'بلد', WAREHOUSE: 'مخزن', STORE: 'متجر' };
 
-export async function expensesAnalysis(client: Client, p: Period, scope: Scope): Promise<{ total: string; byType: TypeRow[]; byLevel: LevelRow[] }> {
+export async function expensesAnalysis(client: Client, p: Period, scope: Scope): Promise<{ total: string; byType: TypeRow[]; byLevel: LevelRow[]; needsRate: UnratedNote | null }> {
   const live = await liveExpenses(client, p);
+  const needsRate = await unratedExpenses(client, live);
   const per = new Map<string, { amount: Dec; ids: Set<string> }>();
   const lv = new Map<string, { amount: Dec; ids: Set<string> }>();
   const bump = (m: Map<string, { amount: Dec; ids: Set<string> }>, key: string, v: Dec, id: string) => {
@@ -70,7 +72,7 @@ export async function expensesAnalysis(client: Client, p: Period, scope: Scope):
     .map(([typeId, v]) => ({ typeId, name: t.get(typeId)?.name ?? '—', group: t.get(typeId)?.group ?? '', amount: fixed(v.amount, 3), count: v.ids.size, share: total.isZero() ? null : fixed(v.amount.dividedBy(total).times(100), 1) }))
     .sort((a, b) => D(b.amount).comparedTo(D(a.amount)));
   const byLevel: LevelRow[] = ['GENERAL', 'COUNTRY', 'WAREHOUSE', 'STORE'].filter((l) => lv.has(l)).map((l) => ({ level: l, label: LEVEL_LABELS[l]!, amount: fixed(lv.get(l)!.amount, 3), count: lv.get(l)!.ids.size }));
-  return { total: fixed(total, 3), byType, byLevel };
+  return { total: fixed(total, 3), byType, byLevel, needsRate };
 }
 
 export const EXPENSES_FORMULA = [

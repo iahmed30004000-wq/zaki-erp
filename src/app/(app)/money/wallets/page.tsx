@@ -4,6 +4,7 @@ import { db } from '@/core/db';
 import { viewOf } from '@/core/layout/store';
 import { baseCurrency, knownCurrencies, todayOf } from '@/core/rates/rates';
 import { WALLET_KINDS } from '@/core/wallets/labels';
+import { NeedsRate } from '@/components/ui/NeedsRate';
 import { listWallets, totalsOf } from '@/core/wallets/wallets';
 import { createWalletAction, recordMovementAction } from './actions';
 
@@ -42,6 +43,7 @@ export default async function WalletsPage({ searchParams }: { searchParams: Prom
         <h1>المحافظ</h1>
         <p>كل محفظة بتنعمل مرة وحدة وبتنربط بمتجر أو أكتر. رصيدها هو مجموع حركاتها، مافي رقم تاني.</p>
       </div>
+      <NeedsRate note={totals.needsRate} />
       <WalletsBrowser
         rows={rows}
         totals={{ ...totals, baseCurrency: base }}

@@ -13,6 +13,7 @@
  * must agree to the last digit: `check` carries both, and the nightly job fails loudly when they do not.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { needsRateSentence, type UnratedNote, unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed } from '../money/decimal';
 import { dayToDate } from '../rates/rates';
 
@@ -33,6 +34,8 @@ export interface RealProfit {
   fx: string;
   /** The same real profit read from the income side; equal to `real` unless the books are broken. */
   check: { fromLines: string; agrees: boolean };
+  /** Fix 1d: lines of the period with no rate, which no figure above could count. */
+  needsRate: UnratedNote | null;
 }
 
 const EQUITY = ['EQUITY_OPENING', 'EQUITY_PARTNER'];
@@ -60,6 +63,7 @@ export async function realProfit(client: Client, p: Period): Promise<RealProfit>
   const recv = await total(client, RECEIVABLES, p, true);
   const real = cash.plus(stock).plus(recv);
   const fromLines = (await total(client, RESULT, p, true)).negated();
+  const needsRate = await unratedOf(client, { account: { in: [...STOCKISH, ...RECEIVABLES, ...RESULT, 'WALLET', 'FX_DIFF'] }, entry: entryIn(p, false) });
   return {
     period: p,
     cash: fixed(cash, 3),
@@ -68,6 +72,7 @@ export async function realProfit(client: Client, p: Period): Promise<RealProfit>
     real: fixed(real, 3),
     fx: fixed((await total(client, ['FX_DIFF'], p, false)).negated(), 3),
     check: { fromLines: fixed(fromLines, 3), agrees: fromLines.minus(real).abs().lessThan(D('0.0005')) },
+    needsRate,
   };
 }
 
@@ -84,6 +89,7 @@ export function explainProfit(r: RealProfit): string[] {
     `الربح الحقيقي = ${r.cash} + (${r.stockDelta}) + (${r.receivablesDelta}) = ${r.real}.`,
   ];
   if (!D(r.fx).isZero()) steps.push(`فرق الصرف بالمدة ${r.fx} — لحاله، ما دخل بالربح.`);
+  if (r.needsRate) steps.push(`${needsRateSentence(r.needsRate)}. اكتب سعر الصرف من «أسعار الصرف» وبتنحسب.`);
   if (!r.check.agrees) steps.push(`تنبيه: لما انقرى من جهة الإيراد والمصاريف طلع ${r.check.fromLines} — الدفاتر ما بتسكّر.`);
   return steps;
 }

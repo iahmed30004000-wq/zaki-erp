@@ -1,6 +1,8 @@
 import { PartnersScreen } from '@/components/screens/PartnersScreen';
+import { NeedsRate } from '@/components/ui/NeedsRate';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
+import { mergeNotes } from '@/core/ledger/unrated';
 import { listMoves, statementOf } from '@/core/partners/partners';
 import { profitSinceLaunch } from '@/core/profit/real';
 import { todayOf } from '@/core/rates/rates';
@@ -10,9 +12,9 @@ import { previewMoveAction, recordMoveAction, reverseMoveAction, saveSharesActio
 export default async function PartnersPage() {
   const me = await requirePermission('partners.draw');
   const today = await todayOf(db);
-  const [statement, moves, wallets, stores] = await Promise.all([
+  const [{ statement, profitNeedsRate }, moves, wallets, stores] = await Promise.all([
     // a partner's share is of the real profit since the launch (02 §7)
-    profitSinceLaunch(db, today).then((p) => statementOf(db, p.real)),
+    profitSinceLaunch(db, today).then(async (p) => ({ statement: await statementOf(db, p.real), profitNeedsRate: p.needsRate })),
     listMoves(db),
     db.wallet.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, currencyCode: true } }),
     db.storeMirror.findMany({ where: { isTest: false, goneAt: null }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
@@ -23,6 +25,7 @@ export default async function PartnersPage() {
         <h1>الشركاء</h1>
         <p>نصيب كل شريك من الربح الحقيقي، وشو سحب. السحب فوق النسبة بيتسجّل، وبيظهر «مكسور عليه».</p>
       </div>
+      <NeedsRate note={mergeNotes(profitNeedsRate, statement.needsRate)} />
       <PartnersScreen
         statement={statement}
         moves={moves.rows}
