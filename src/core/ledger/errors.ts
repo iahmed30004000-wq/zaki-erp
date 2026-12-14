@@ -1,5 +1,6 @@
 export type LedgerCode =
   | 'RATE_REQUIRED'
+  | 'UNRATED'
   | 'UNBALANCED'
   | 'BAD_AMOUNT'
   | 'BAD_RATE'

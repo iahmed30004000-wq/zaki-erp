@@ -155,7 +155,7 @@ export async function listMovements(client: Client, walletId: string, f: Movemen
     return {
       entryId: e.id, seq: String(e.seq), day: dateToDay(e.occurredOn), docType: e.docType,
       label: docLabel(e.docType, net.isNegative() ? 'OUT' : 'IN'), number: e.number, memo: e.memo,
-      net: fixed(net, 3), commission: fixed(commission.abs(), 3), balanceAfter: fixed(running, 3), rate: D(main.rate).toString(),
+      net: fixed(net, 3), commission: fixed(commission.abs(), 3), balanceAfter: fixed(running, 3), rate: main.rate === null ? '—' : D(main.rate).toString(),
       storeId: main.storeId, countryId: main.countryId, reversed: !!e.reversedBy, isReversal: !!e.reversalOfId,
       reversible: (REVERSIBLE_DOCS as readonly string[]).includes(e.docType) && !e.reversedBy && !e.reversalOfId,
     };

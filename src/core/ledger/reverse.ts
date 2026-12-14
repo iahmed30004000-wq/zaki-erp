@@ -42,8 +42,9 @@ export async function reverse(
           account: l.account,
           amount: fixed(D(l.amount).negated(), 3),
           currencyCode: l.currencyCode,
-          rate: D(l.rate).toString(),
-          amountBase: fixed(D(l.amountBase).negated(), 6),
+          // an unrated line is reversed unrated (it is rated later with its twin); a rated one at its own frozen rate
+          rate: l.rate === null ? null : D(l.rate).toString(),
+          amountBase: l.amountBase === null ? null : fixed(D(l.amountBase).negated(), 6),
           walletId: l.walletId,
           warehouseId: l.warehouseId,
           itemId: l.itemId,

@@ -7,6 +7,7 @@ import type { PrismaClient } from '@prisma/client';
 import { nodeCosts } from '../expenses/expenses';
 import { D, ZERO, fixed } from '../money/decimal';
 import { baseCurrency } from '../rates/rates';
+import { baseOf } from '../ledger/unrated';
 
 export interface StoreSummary { store_id: string; month: string; currency: string; income: string; cogs: string; expenses: string; net: string; formula: string; tag: 'real' | 'estimate' }
 
@@ -15,7 +16,7 @@ export async function storeSummary(client: PrismaClient, storeId: string, month:
   const next = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
   const sum = async (account: string) => {
     const lines = await client.journalLine.findMany({ where: { account, storeId, entry: { occurredOn: { gte: from, lt: next } } }, select: { amountBase: true } });
-    return lines.reduce((a, l) => a.plus(D(l.amountBase)), ZERO);
+    return lines.reduce((a, l) => a.plus(baseOf(l)), ZERO);
   };
   const income = (await sum('INCOME_SALES')).negated();
   const cogs = await sum('COGS');
