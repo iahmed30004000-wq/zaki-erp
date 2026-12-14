@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { type UnratedNote, unratedOf } from '../ledger/unrated';
 import { D } from '../money/decimal';
 import { dayToDate } from '../rates/rates';
 import type { Period } from '../profit/real';
@@ -23,3 +24,7 @@ export function percent(part: string, whole: string): string | null {
   if (w.isZero()) return null;
   return D(part).dividedBy(w).times(100).toDecimalPlaces(1).toString();
 }
+
+/** Fix 1d: the expense lines of these expenses that have no rate yet — an expense with only such lines would read as zero otherwise. */
+export const unratedExpenses = (client: Client, live: { entryId: string }[]): Promise<UnratedNote | null> =>
+  live.length === 0 ? Promise.resolve(null) : unratedOf(client, { account: 'EXPENSE', entryId: { in: live.map((e) => e.entryId) } });

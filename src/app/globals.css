@@ -127,6 +127,9 @@ a.card:active, button.card:active { transform: scale(.985); }
 .chip-ok { background: var(--sys-success-soft); color: var(--sys-success); }
 .chip-warn { background: var(--sys-warning-soft); color: var(--sys-warning); }
 .chip-bad { background: var(--sys-destructive-soft); color: var(--sys-destructive); }
+.needs-rate { background: var(--sys-warning-soft); color: var(--sys-warning); border-radius: 12px; padding: 12px 14px; font-size: 16px; line-height: 1.6; }
+.needs-rate p { margin: 0; }
+.needs-rate a { color: inherit; text-decoration: underline; display: inline-block; min-height: 44px; line-height: 44px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chipbtn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--sys-border); background: var(--sys-surface); color: var(--sys-foreground); cursor: pointer; }
 .chipbtn[aria-pressed='true'], .chipbtn[aria-selected='true'] { background: var(--sys-primary-soft); border-color: var(--sys-primary); color: var(--sys-heading); }

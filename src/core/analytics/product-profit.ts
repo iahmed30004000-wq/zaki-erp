@@ -5,10 +5,11 @@
  * A figure on fewer confirmed orders than `analytics.minSample` carries «عيّنة صغيرة». The level only chooses the stores read; the formula never changes.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { addNotes, type UnratedNote, unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed } from '../money/decimal';
 import type { Period } from '../profit/real';
 import { getSetting } from '../settings/settings';
-import { entryPeriod, instantRange, liveExpenses, percent } from './common';
+import { entryPeriod, instantRange, liveExpenses, percent, unratedExpenses } from './common';
 import type { Scope } from './scope';
 
 type Client = PrismaClient | Prisma.TransactionClient;
@@ -44,8 +45,8 @@ export async function orderCounts(client: Client, p: Period, scope: Scope): Prom
 }
 
 /** What reached each product from expenses in the period: `[all, ads]` per item. */
-export async function itemExpenseShares(client: Client, p: Period, scope: Scope): Promise<Map<string, { all: Dec; ads: Dec }>> {
-  const live = await liveExpenses(client, p);
+export async function itemExpenseShares(client: Client, p: Period, scope: Scope, liveOf?: Awaited<ReturnType<typeof liveExpenses>>): Promise<Map<string, { all: Dec; ads: Dec }>> {
+  const live = liveOf ?? (await liveExpenses(client, p));
   const out = new Map<string, { all: Dec; ads: Dec }>();
   if (live.length === 0) return out;
   const ads = new Set(live.filter((e) => e.source === 'ADS').map((e) => e.id));
@@ -62,14 +63,19 @@ export async function itemExpenseShares(client: Client, p: Period, scope: Scope)
   return out;
 }
 
-export async function productProfit(client: Client, p: Period, scope: Scope): Promise<{ rows: ProductRow[]; minSample: number }> {
+export async function productProfit(client: Client, p: Period, scope: Scope): Promise<{ rows: ProductRow[]; minSample: number; needsRate: UnratedNote | null }> {
   const minSample = await getSetting(client, 'analytics.minSample');
   const g = await client.journalLine.groupBy({
     by: ['account', 'itemId'],
     where: { account: { in: ['INCOME_SALES', 'COGS'] }, itemId: { not: null }, entry: entryPeriod(p), ...(scope.stores ? { storeId: { in: scope.stores } } : {}) },
     _sum: { amountBase: true },
   });
-  const shares = await itemExpenseShares(client, p, scope);
+  const live = await liveExpenses(client, p); // once for the shares and for the note
+  const needsRate = addNotes(
+    await unratedOf(client, { account: { in: ['INCOME_SALES', 'COGS'] }, itemId: { not: null }, entry: entryPeriod(p), ...(scope.stores ? { storeId: { in: scope.stores } } : {}) }),
+    await unratedExpenses(client, live),
+  );
+  const shares = await itemExpenseShares(client, p, scope, live);
   const counts = await orderCounts(client, p, scope);
   const by = new Map<string, { income: Dec; cost: Dec }>();
   for (const r of g) {
@@ -99,7 +105,7 @@ export async function productProfit(client: Client, p: Period, scope: Scope): Pr
     };
   });
   rows.sort((a, b) => D(b.profit).comparedTo(D(a.profit)));
-  return { rows, minSample };
+  return { rows, minSample, needsRate };
 }
 
 export const PRODUCT_FORMULA = [

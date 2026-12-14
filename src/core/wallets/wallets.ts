@@ -6,6 +6,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
 import { walletBalance } from '../ledger/balance';
+import { type UnratedNote, unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed } from '../money/decimal';
 import { isCode, normCode } from '../rates/rates';
 import { inTx } from '../tx';
@@ -170,19 +171,23 @@ export interface Totals {
   base: string;
   /** Per currency, in that currency. */
   perCurrency: { currencyCode: string; amount: string }[];
+  /** Fix 1d: wallet lines the base figure could not count (no rate yet). The per-currency amounts are whole. */
+  needsRate: UnratedNote | null;
 }
 
 /** The sum of the shown wallets' balances; under a store or country filter, of the movement that filter holds. */
 export async function totalsOf(client: Client, walletIds: string[], dims: { storeId?: string; countryId?: string } = {}): Promise<Totals> {
-  if (walletIds.length === 0) return { base: '0.000000', perCurrency: [] };
+  if (walletIds.length === 0) return { base: '0.000000', perCurrency: [], needsRate: null };
   const where = { account: 'WALLET', walletId: { in: walletIds }, ...(dims.storeId ? { storeId: dims.storeId } : {}), ...(dims.countryId ? { countryId: dims.countryId } : {}) };
-  const [all, per] = await Promise.all([
+  const [all, per, needsRate] = await Promise.all([
     client.journalLine.aggregate({ where, _sum: { amountBase: true } }),
     client.journalLine.groupBy({ by: ['currencyCode'], where, _sum: { amount: true }, orderBy: { currencyCode: 'asc' } }),
+    unratedOf(client, where),
   ]);
   const zero: Dec = ZERO;
   return {
     base: fixed(all._sum.amountBase ? D(all._sum.amountBase) : zero, 6),
     perCurrency: per.map((r) => ({ currencyCode: r.currencyCode, amount: fixed(r._sum.amount ? D(r._sum.amount) : zero, 3) })),
+    needsRate,
   };
 }

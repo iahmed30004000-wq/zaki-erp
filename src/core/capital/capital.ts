@@ -11,6 +11,7 @@
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { AccountCode } from '../ledger/accounts';
+import { addNotes, needsRateSentence, noteOf, type UnratedNote, unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed, sum } from '../money/decimal';
 import { baseCurrency, dayToDate, rateFor, todayOf } from '../rates/rates';
 
@@ -59,6 +60,8 @@ export interface CapitalResult {
   outside: { shippedOut: string | null; deliveredNoStatement: { amount: string; orders: number } | null };
   /** Currencies that had no rate on the day: their rows use the frozen rate. */
   unrated: string[];
+  /** Fix 1d: lines with no rate at all, which the figure could not count (stock lines, or a currency with no rate on the day). */
+  needsRate: UnratedNote | null;
 }
 
 const dateLte = (day: string) => ({ entry: { occurredOn: { lte: dayToDate(day) } } });
@@ -92,6 +95,8 @@ export async function capitalOf(client: Client, f: CapitalFilter = {}): Promise<
   const base = await baseCurrency(client);
   const sc = await scope(client, f);
   const unrated = new Set<string>();
+  const left: { currencyCode: string; lines: number }[] = [];
+  const notes: (UnratedNote | null)[] = [];
   const rateCache = new Map<string, Dec | null>();
   const rate = async (code: string) => {
     if (!rateCache.has(code)) rateCache.set(code, (await rateFor(client, day, code))?.rate ?? null);
@@ -115,11 +120,13 @@ export async function capitalOf(client: Client, f: CapitalFilter = {}): Promise<
       by: ['walletId', 'currencyCode'],
       where: { account: 'WALLET', ...(sc.wallets ? { walletId: { in: sc.wallets } } : {}), ...dateLte(day) },
       _sum: { amount: true, amountBase: true },
+      _count: { _all: true, amountBase: true },
     });
     const a = amounts.get('wallets')!;
     const seen = new Set<string>();
     for (const r of g) {
       a.at = a.at.plus(await convert(r.currencyCode, num(r._sum.amount), num(r._sum.amountBase)));
+      if (r._count._all > r._count.amountBase && (await rate(r.currencyCode)) === null) left.push({ currencyCode: r.currencyCode, lines: r._count._all - r._count.amountBase });
       a.ledger = a.ledger.plus(num(r._sum.amountBase));
       if (r.walletId) seen.add(r.walletId);
     }
@@ -128,9 +135,11 @@ export async function capitalOf(client: Client, f: CapitalFilter = {}): Promise<
 
   // goods: base currency, by warehouse; goods on the road carry their transfer, and belong to the warehouse that sent them
   if (sc.warehouses === null || sc.warehouses.length > 0) {
+    const stockWhere = { account: { in: STOCK_ACCOUNTS }, ...(sc.warehouses ? { OR: [{ warehouseId: { in: sc.warehouses } }, { account: 'TRANSIT', warehouseId: null }] } : {}), ...dateLte(day) };
+    notes.push(await unratedOf(client, stockWhere));
     const g = await client.journalLine.groupBy({
       by: ['account', 'warehouseId', 'transferId'],
-      where: { account: { in: STOCK_ACCOUNTS }, ...(sc.warehouses ? { OR: [{ warehouseId: { in: sc.warehouses } }, { account: 'TRANSIT', warehouseId: null }] } : {}), ...dateLte(day) },
+      where: stockWhere,
       _sum: { amountBase: true },
     });
     const sender = await senders(client, g.map((r) => r.transferId));
@@ -155,6 +164,7 @@ export async function capitalOf(client: Client, f: CapitalFilter = {}): Promise<
       by: ['currencyCode', 'countryId', 'storeId', 'receivableId'],
       where: { account: { in: RECEIVABLE_ACCOUNTS }, ...dateLte(day) },
       _sum: { amount: true, amountBase: true },
+      _count: { _all: true, amountBase: true },
     });
     const a = amounts.get('receivables')!;
     const seen = new Set<string>();
@@ -164,6 +174,7 @@ export async function capitalOf(client: Client, f: CapitalFilter = {}): Promise<
       const own = num(r._sum.amount);
       if (own.isZero() && num(r._sum.amountBase).isZero()) continue;
       a.at = a.at.plus(await convert(r.currencyCode, own, num(r._sum.amountBase)));
+      if (r._count._all > r._count.amountBase && (await rate(r.currencyCode)) === null) left.push({ currencyCode: r.currencyCode, lines: r._count._all - r._count.amountBase });
       a.ledger = a.ledger.plus(num(r._sum.amountBase));
       if (r.receivableId) seen.add(r.receivableId);
     }
@@ -181,6 +192,7 @@ export async function capitalOf(client: Client, f: CapitalFilter = {}): Promise<
   const unfiltered = !f.countryId && !f.warehouseId;
   let shippedOut: string | null = null;
   if (unfiltered) {
+    notes.push(await unratedOf(client, { account: 'SHIPPED_OUT', ...dateLte(day) }));
     const s = await client.journalLine.aggregate({ where: { account: 'SHIPPED_OUT', ...dateLte(day) }, _sum: { amountBase: true } });
     shippedOut = fixed(num(s._sum.amountBase), 3);
   }
@@ -195,6 +207,7 @@ export async function capitalOf(client: Client, f: CapitalFilter = {}): Promise<
     rows,
     outside: { shippedOut, deliveredNoStatement: delivered },
     unrated: [...unrated].sort(),
+    needsRate: addNotes(noteOf(left), ...notes),
   };
 }
 
@@ -233,6 +246,7 @@ export function explainCapital(c: CapitalResult): string[] {
     `المستحقات: اللي على شركات الشحن واللي ننتظر تعويضه = ${by.receivables!.amount}.`,
     `المجموع: ${c.rows.map((r) => r.amount).join(' + ')} = ${c.total}.`,
   ];
+  if (c.needsRate) steps.push(`${needsRateSentence(c.needsRate)}. اكتب سعر الصرف من «أسعار الصرف» وبتنحسب.`);
   if (c.unrated.length > 0) steps.push(`ما في سعر صرف يوم ${c.day} لـ ${c.unrated.join('، ')}: انحسبت بالسعر اللي انكتبت فيه قيودها.`);
   if (c.outside.shippedOut !== null || c.outside.deliveredNoStatement !== null) steps.push('السطرين الرماديين تحت الرقم ما بينضافوا عليه.');
   return steps;

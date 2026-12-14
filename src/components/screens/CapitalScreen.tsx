@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { Explain } from '@/components/ui/Explain';
+import { NeedsRate } from '@/components/ui/NeedsRate';
+import type { UnratedNote } from '@/core/ledger/unrated';
 import type { CapitalResult, RowKey } from '@/core/capital/capital';
 import type { DrillRow } from '@/core/capital/drill';
 import { formatDecimalString } from '@/core/money/format';
@@ -20,7 +22,7 @@ export function CapitalScreen(p: {
   countryId: string;
   warehouseId: string;
   open: RowKey | null;
-  drill: { rows: DrillRow[]; more: boolean } | null;
+  drill: { rows: DrillRow[]; more: boolean; needsRate: UnratedNote | null } | null;
   more: number;
   take: number;
 }) {
@@ -53,6 +55,7 @@ export function CapitalScreen(p: {
           {p.change ? <span className={`chip chip-dot ${up ? 'chip-ok' : 'chip-warn'}`}>{up ? 'زاد' : 'نقص'} {ltr(fig(p.change.change.replace('-', '')))} عن {ltr(p.change.since)}</span> : null}
         </span>
       </section>
+      <NeedsRate note={cap.needsRate} />
 
       <div className="order-list" role="list" aria-label="مكوّنات رأس المال">
         {cap.rows.map((r) => {
@@ -69,6 +72,7 @@ export function CapitalScreen(p: {
       {p.drill && p.open && (
         <section className="card" aria-label="صفوف البند">
           <h2>{cap.rows.find((r) => r.key === p.open)!.label}</h2>
+          <NeedsRate note={p.drill.needsRate} />
           {p.drill.rows.length === 0 ? (
             <p className="note">ما في صفوف هون.</p>
           ) : (

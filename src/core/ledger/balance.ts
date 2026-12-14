@@ -3,6 +3,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { type Dec, D, ZERO, fixed } from '../money/decimal';
 import { dayToDate } from '../rates/rates';
 import type { AccountCode } from './accounts';
+import { type UnratedNote, unratedOf } from './unrated';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -30,11 +31,14 @@ export interface Sum {
   /** In the base currency. */
   amountBase: Dec;
   lines: number;
+  /** Fix 1d: lines in the filter with no rate, which `amountBase` could not count. */
+  needsRate: UnratedNote | null;
 }
 
 export async function sumLines(client: Client, filter: LineFilter): Promise<Sum> {
-  const r = await client.journalLine.aggregate({ where: where(filter), _sum: { amount: true, amountBase: true }, _count: true });
-  return { amount: r._sum.amount ? D(r._sum.amount) : ZERO, amountBase: r._sum.amountBase ? D(r._sum.amountBase) : ZERO, lines: r._count };
+  const w = where(filter);
+  const [r, needsRate] = await Promise.all([client.journalLine.aggregate({ where: w, _sum: { amount: true, amountBase: true }, _count: true }), unratedOf(client, w)]);
+  return { amount: r._sum.amount ? D(r._sum.amount) : ZERO, amountBase: r._sum.amountBase ? D(r._sum.amountBase) : ZERO, needsRate, lines: r._count };
 }
 
 /** A wallet's balance: the sum of its WALLET lines in each currency it ever held (normally one). */
@@ -45,6 +49,7 @@ export async function walletBalance(client: Client, walletId: string, upTo?: str
 
 /** The books close when every base amount in the ledger adds up to zero. Anything else is a red alert (02 §6, job `ledger-integrity`). */
 export async function ledgerIsBalanced(client: Client): Promise<{ ok: boolean; sumBase: string }> {
-  const s = await sumLines(client, {});
-  return { ok: s.amountBase.isZero(), sumBase: fixed(s.amountBase, 6) };
+  const r = await client.journalLine.aggregate({ _sum: { amountBase: true } }); // rated lines only: each entry balances in them (trigger); the unrated count is the integrity check's own figure
+  const sumBase = r._sum.amountBase ? D(r._sum.amountBase) : ZERO;
+  return { ok: sumBase.isZero(), sumBase: fixed(sumBase, 6) };
 }

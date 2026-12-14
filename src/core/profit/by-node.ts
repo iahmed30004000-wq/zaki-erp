@@ -9,6 +9,7 @@
  * differs from the real profit of the period by the goods shipped and not yet paid for.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { type UnratedNote, unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed, sum } from '../money/decimal';
 import { dayToDate } from '../rates/rates';
 import type { Period } from './real';
@@ -35,6 +36,8 @@ export interface ByNode {
   rows: NodeProfit[];
   /** What no node carries (a general expense with nowhere to land, a line with no store…), so the rows add to `all`. */
   rest: { income: string; cost: string; loss: string; expenses: string; profit: string } | null;
+  /** Fix 1d: income / cost / loss / expense lines of the period with no rate, which no figure here could count. */
+  needsRate: UnratedNote | null;
 }
 
 const UNASSIGNED = '-';
@@ -44,7 +47,7 @@ const blank = (): Parts => ({ income: ZERO, cost: ZERO, loss: ZERO, expenses: ZE
 const profitOf = (p: Parts) => p.income.minus(p.cost).minus(p.loss).minus(p.expenses);
 const show = (p: Parts) => ({ income: fixed(p.income, 3), cost: fixed(p.cost, 3), loss: fixed(p.loss, 3), expenses: fixed(p.expenses, 3), profit: fixed(profitOf(p), 3) });
 
-export async function profitByNode(client: Client, p: Period, kind: NodeKind): Promise<ByNode> {
+export async function profitByNode(client: Client, p: Period, kind: NodeKind, o: { note?: boolean } = {}): Promise<ByNode> {
   const entry = { occurredOn: { gte: dayToDate(p.from), lte: dayToDate(p.to) } };
   const storeCountry = new Map((await client.storeMirror.findMany({ select: { id: true, countryId: true } })).map((s) => [s.id, s.countryId]));
 
@@ -109,7 +112,9 @@ export async function profitByNode(client: Client, p: Period, kind: NodeKind): P
   };
   const rest: Parts = { income: all.income.minus(carried.income), cost: all.cost.minus(carried.cost), loss: all.loss.minus(carried.loss), expenses: all.expenses.minus(carried.expenses) };
   const restZero = [rest.income, rest.cost, rest.loss, rest.expenses].every((x) => x.abs().lessThan(D('0.0005')));
-  return { period: p, kind, all: show(all), rows, rest: restZero ? null : show(rest) };
+  // `note: false` for a second call over the same period (the snapshot reads two kinds): the first one already said it
+  const needsRate = o.note === false ? null : await unratedOf(client, { account: { in: ['INCOME_SALES', 'INCOME_OTHER', 'COGS', 'LOSS_DAMAGE', 'EXPENSE'] }, entry });
+  return { period: p, kind, all: show(all), rows, rest: restZero ? null : show(rest), needsRate };
 }
 
 export function explainNode(r: NodeProfit): string[] {

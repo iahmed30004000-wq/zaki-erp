@@ -8,6 +8,7 @@ import { type Dec, D, MoneyError, fixed, placesOf } from '../money/decimal';
 import { getSetting } from '../settings/settings';
 import { inTx } from '../tx';
 import { mirrorChanged } from '../links/mirror';
+import { needsRateSentence } from '../ledger/unrated';
 import { warehouseHolds } from './holds';
 import { type ListDef, type ListKey, LISTS, type Opt, normName } from './lists';
 
@@ -293,6 +294,7 @@ async function updateRowIn(client: Client, key: ListKey, id: string, raw: Raw, u
   await assertUnique(client, key, data, id);
   if (key === 'warehouses' && data.countryId !== before.countryId) {
     const h = await warehouseHolds(client, id);
+    if (h.needsRate && h.units.isZero() && h.value.isZero()) throw new RegistryError(`ما بنقدر نغيّر بلد المخزن: ${needsRateSentence(h.needsRate)}. اكتب سعر الصرف من «أسعار الصرف» وجرّب تاني`);
     if (!h.units.isZero() || !h.value.isZero()) throw new RegistryError('المخزن فيه مخزون، ما بنقدر نغيّر بلده');
   }
   await delegate(client, def).update({ where: { id }, data: toDb(data) });
@@ -310,6 +312,7 @@ async function setActiveIn(client: Client, key: ListKey, id: string, active: boo
     if (key === 'warehouses') {
       const h = await warehouseHolds(client, id);
       if (h.units.greaterThan(0)) throw new RegistryError(`ما بنقدر نوقّف المخزن: فيه ${h.units.toString()} وحدة من المخزون`);
+      if (h.needsRate) throw new RegistryError(`ما بنقدر نوقّف المخزن: ${needsRateSentence(h.needsRate)}. اكتب سعر الصرف من «أسعار الصرف» وجرّب تاني`);
       if (!h.value.isZero()) {
         const base = (await getSetting(client, 'baseCurrency')).toUpperCase();
         throw new RegistryError(`ما بنقدر نوقّف المخزن: فيه مخزون بقيمة ${fixed(h.value, 2)} ${base}`);

@@ -13,7 +13,7 @@ import { stockFigures } from '../stock/figures';
 import { listWallets } from '../wallets/wallets';
 import { entryPeriod } from '../analytics/common';
 import { baseCurrency } from '../rates/rates';
-import { baseOf } from '../ledger/unrated';
+import { isRated, mergeNotes, needsRateSentence, noteOf } from '../ledger/unrated';
 
 export interface CommandSnapshot {
   system: 'erp';
@@ -48,7 +48,7 @@ export async function commandSnapshot(client: PrismaClient, range: Period, now: 
     capitalOf(client, { day: today }),
     realProfit(client, range),
     profitByNode(client, range, 'STORE'),
-    profitByNode(client, range, 'ITEM'),
+    profitByNode(client, range, 'ITEM', { note: false }),
     listWallets(client, {}),
     baseCurrency(client),
     getSetting(client, 'doors.receivableBuckets'),
@@ -63,9 +63,14 @@ export async function commandSnapshot(client: PrismaClient, range: Period, now: 
     const cur = recv.get(k) ?? { count: 0, amount: ZERO };
     recv.set(k, { count: cur.count + 1, amount: cur.amount.plus(D(r.amountBase)) });
   }
-  const lines = await client.journalLine.findMany({ where: { account: 'EXPENSE', entry: entryPeriod(range) }, select: { amountBase: true, entry: { select: { occurredOn: true } } } });
+  const lines = await client.journalLine.findMany({ where: { account: 'EXPENSE', entry: entryPeriod(range) }, select: { amountBase: true, currencyCode: true, entry: { select: { occurredOn: true } } } });
+  const leftExpenses: { currencyCode: string; lines: number }[] = [];
   const daily = new Map<string, Dec>();
-  for (const l of lines) { const d = dateToDay(l.entry.occurredOn); daily.set(d, (daily.get(d) ?? ZERO).plus(baseOf(l))); }
+  for (const l of lines) {
+    if (!isRated(l)) { leftExpenses.push({ currencyCode: l.currencyCode, lines: 1 }); continue; }
+    const d = dateToDay(l.entry.occurredOn);
+    daily.set(d, (daily.get(d) ?? ZERO).plus(l.amountBase!));
+  }
 
   const figs = await stockFigures(client, { withCost: true, now });
   const meta = new Map((await client.item.findMany({ select: { id: true, sku: true, name: true } })).map((i) => [i.id, i]));
@@ -74,14 +79,16 @@ export async function commandSnapshot(client: PrismaClient, range: Period, now: 
     const cur = byItem.get(f.itemId) ?? { qty: ZERO, value: ZERO };
     byItem.set(f.itemId, { qty: cur.qty.plus(D(f.onHand)), value: cur.value.plus(f.valueBase ? D(f.valueBase) : ZERO) });
   }
-  const tag = prof.check.agrees ? 'real' : 'estimate';
+  // the profit's own note (the capital carries its own tag and formula): lines of the range only, never an old wallet line from before it
+  const needsRate = mergeNotes(prof.needsRate, stores.needsRate, noteOf(leftExpenses));
+  const tag = prof.check.agrees && !needsRate ? 'real' : 'estimate';
   const node = (r: { nodeId: string; name: string; income: string; cost: string; expenses: string; profit: string }): Node => ({ id: r.nodeId, name: r.name, income: r.income, cost: r.cost, expenses: r.expenses, profit: r.profit });
   return {
     system: 'erp', version: '1', generated_at: now.toISOString(), range,
     data: {
       currency: base,
       capital: {
-        day: cap.day, total: cap.total, formula: explainCapital(cap).join(' '), tag: cap.unrated.length ? 'estimate' : 'real',
+        day: cap.day, total: cap.total, formula: explainCapital(cap).join(' '), tag: cap.unrated.length || cap.needsRate ? 'estimate' : 'real',
         rows: cap.rows.map((r) => ({ key: r.key, label: r.label, amount: r.amount, count: r.count })),
         shipped_out: cap.outside.shippedOut, delivered_not_statemented: cap.outside.deliveredNoStatement?.amount ?? null, unrated_currencies: cap.unrated,
       },
@@ -89,7 +96,7 @@ export async function commandSnapshot(client: PrismaClient, range: Period, now: 
       receivables: [...recv.entries()].map(([k, v]) => { const [kind, age] = k.split('|'); return { kind: kind!, age_bucket: age!, count: v.count, amount_base: fixed(v.amount, 3) }; }).sort((a, b) => (a.kind + a.age_bucket < b.kind + b.age_bucket ? -1 : 1)),
       expenses_daily: [...daily.entries()].map(([day, v]) => ({ day, amount_base: fixed(v, 3) })).sort((a, b) => (a.day < b.day ? -1 : 1)),
       stock: [...byItem.entries()].map(([id, v]) => ({ item_id: id, code: meta.get(id)?.sku ?? '', name: meta.get(id)?.name ?? '', on_hand: fixed(v.qty, 3), value_base: fixed(v.value, 3) })).sort((a, b) => (a.code < b.code ? -1 : 1)),
-      profit: { cash: prof.cash, real: prof.real, formula: explainProfit(prof).join(' '), tag, by_store: stores.rows.map(node), by_item: items.rows.map(node) },
+      profit: { cash: prof.cash, real: prof.real, formula: [...explainProfit(prof), ...(needsRate && !prof.needsRate ? [`${needsRateSentence(needsRate)}.`] : [])].join(' '), tag, by_store: stores.rows.map(node), by_item: items.rows.map(node) },
     },
   };
 }
