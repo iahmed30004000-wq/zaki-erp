@@ -182,3 +182,8 @@ Each line: what · where it was seen · why it was not done now.
 
 ## From S21 (noticed, not fixed)
 - Four DB tests read the wall clock (`tests/db/analytics.test.ts` storage time, `tests/db/links.test.ts` ×2, `tests/db/money-link.test.ts`): red when a run straddles midnight UTC. Inject the clock.
+
+## From Fix 1d (15/12, the owner's word via the coordinator)
+- **Profit per piece, item by item.** `profit_per_piece_30d` of `items-economics` is `null` («—») for EVERY product while any unrated line exists in the period/scope — a missing figure beats a short one (ruled). Later: group the unrated count by `itemId` so only the products that hold an unrated line go blank (the expense-share note stays global).
+- Capital: `TRANSIT` lines with no warehouse are counted in every warehouse's note, and the grey `SHIPPED_OUT` line sits in the note though outside the total (both conservative). A warehouse with unrated stock lines that net to zero is still refused «stop / move country» until they are rated.
+- 1e must handle the saved capital snapshot (`SNAPSHOT_CHANGED` after a line is rated).
