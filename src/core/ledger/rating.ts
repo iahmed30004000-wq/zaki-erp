@@ -1,0 +1,101 @@
+/**
+ * Fix 1e — the rating pass, the ledger half. An «unrated» line (Fix 1a/1b) gets its rate and base figure ONCE, when a rate exists for its day:
+ *   · every unrated line of an entry is rated in one go, at the rate of the ENTRY'S day (a reversal: the rate its original froze — or, when the original is
+ *     still unrated, the original's day — and the mirror of the original's figure, so the pair nets to exactly zero);
+ *   · a rate is read the way a posting reads it (`rateFor`: a typed rate beats a fetched one) — never a guess, never the nearest day;
+ *   · the figure is `round6(amount × rate)`, the very one the database's guard demands; an entry whose rated lines would not add up to EXACTLY zero afterwards
+ *     (a rounding residue of three or more lines in one currency) is left unrated and reported — this pass never invents a balancing line;
+ *   · nothing is deleted or rewritten: the only update is NULL → value, the one exception migration 0021 allows.
+ * The stock half (cost rows, releasing a waiting batch) is `stock/rating-pass.ts`.
+ */
+import { Prisma } from '@prisma/client';
+import { type Dec, D, ZERO, fixed, sum } from '../money/decimal';
+import { round6 } from '../money/round';
+import { dateToDay, isCode, isDay, normCode, rateFor } from '../rates/rates';
+
+export interface EntryRated {
+  entryId: string;
+  /** Lines of the entry that got their figure now. */
+  lines: number;
+  /** The rate each currency of the entry was rated at (code → rate as written on the line). */
+  rates: Record<string, string>;
+}
+
+export interface EntrySkipped {
+  entryId: string;
+  why: 'NOT_BALANCED_AFTER_RATING';
+}
+
+export interface RateEntriesResult {
+  rated: EntryRated[];
+  skipped: EntrySkipped[];
+  /** True when the pass stopped at its cap: run it again for the rest (each pass is its own short transaction). */
+  more: boolean;
+  /** The `seq` of the last entry looked at: pass it as `afterSeq` to continue (an entry left unrated on purpose is not looked at again by the same run). */
+  lastSeq: string | null;
+}
+
+/** Entries one pass handles at most: each costs a lock, a read and an update per line, and the pass is one transaction. */
+export const ENTRIES_PER_PASS = 200;
+
+/** Rates the waiting lines. `code` and `day` narrow it to what one typed rate can reach (the entry's own day, or its original's for a reversal). */
+export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?: string; day?: string; limit?: number; afterSeq?: string } = {}): Promise<RateEntriesResult> {
+  const code = filter.code ? normCode(filter.code) : undefined;
+  if (code !== undefined && !isCode(code)) return { rated: [], skipped: [], more: false, lastSeq: null };
+  if (filter.day !== undefined && !isDay(filter.day)) return { rated: [], skipped: [], more: false, lastSeq: null };
+  const byCode = code ? Prisma.sql`AND l."currencyCode" = ${code}` : Prisma.empty;
+  const byDay = filter.day ? Prisma.sql`AND COALESCE(o."occurredOn", e."occurredOn") = ${filter.day}::date` : Prisma.empty;
+  const limit = filter.limit ?? ENTRIES_PER_PASS;
+  // the oldest first: an original is always rated before its reversal
+  const after = filter.afterSeq && /^\d+$/.test(filter.afterSeq) ? Prisma.sql`AND e."seq" > ${BigInt(filter.afterSeq)}` : Prisma.empty;
+  const ids = await tx.$queryRaw<{ id: string; seq: bigint }[]>`
+    SELECT e."id", e."seq" FROM journal_line l JOIN journal_entry e ON e."id" = l."entryId" LEFT JOIN journal_entry o ON o."id" = e."reversalOfId"
+    WHERE l."amountBase" IS NULL ${byCode} ${byDay} ${after} GROUP BY e."id", e."seq" ORDER BY e."seq" LIMIT ${limit}`;
+
+  const rated: EntryRated[] = [];
+  const skipped: EntrySkipped[] = [];
+  const known = new Map<string, Dec | null>();
+  const rateOn = async (day: string, cur: string) => {
+    const k = `${day}|${cur}`;
+    if (!known.has(k)) known.set(k, (await rateFor(tx, day, cur))?.rate ?? null);
+    return known.get(k)!;
+  };
+
+  for (const { id } of ids) {
+    // two passes (or a posting) must not judge one entry at once: the second waits for the first, then reads it whole
+    await tx.$executeRaw`SELECT "id" FROM journal_entry WHERE "id" = ${id} FOR NO KEY UPDATE`;
+    const entry = await tx.journalEntry.findUnique({ where: { id }, include: { lines: { orderBy: { pos: 'asc' } }, reversalOf: { include: { lines: true } } } });
+    if (!entry) continue;
+    const day = dateToDay(entry.reversalOf ? entry.reversalOf.occurredOn : entry.occurredOn);
+
+    const give: { id: string; rate: Dec; base: Dec; currency: string }[] = [];
+    for (const l of entry.lines) {
+      if (l.amountBase !== null) continue;
+      if (code && l.currencyCode !== code) continue; // a pass for one currency leaves the others for their own rate
+      const twin = entry.reversalOf?.lines.find((o) => o.pos === l.pos && o.currencyCode === l.currencyCode);
+      if (twin && twin.rate !== null && twin.amountBase !== null) {
+        give.push({ id: l.id, rate: D(twin.rate), base: D(twin.amountBase).negated(), currency: l.currencyCode });
+        continue;
+      }
+      const rate = await rateOn(day, l.currencyCode);
+      if (rate === null) continue;
+      give.push({ id: l.id, rate, base: round6(D(l.amount).times(rate)), currency: l.currencyCode });
+    }
+    if (give.length === 0) continue;
+
+    // what the entry would add up to afterwards — in the base currency, over every line that has its figure (the same test the database makes at commit)
+    const chosen = new Map(give.map((g) => [g.id, g.base]));
+    const total: Dec = sum(entry.lines.flatMap((l) => (l.amountBase !== null ? [D(l.amountBase)] : chosen.has(l.id) ? [chosen.get(l.id)!] : [])));
+    if (!total.equals(ZERO)) {
+      skipped.push({ entryId: id, why: 'NOT_BALANCED_AFTER_RATING' });
+      continue;
+    }
+    const used: Record<string, string> = {};
+    for (const g of give) {
+      await tx.journalLine.update({ where: { id: g.id }, data: { rate: g.rate.toString(), amountBase: fixed(g.base, 6) } });
+      used[g.currency] = g.rate.toString();
+    }
+    rated.push({ entryId: id, lines: give.length, rates: used });
+  }
+  return { rated, skipped, more: ids.length >= limit, lastSeq: ids.length ? String(ids[ids.length - 1]!.seq) : null };
+}

@@ -11,6 +11,7 @@ import { audit } from '../audit/log';
 import { getSetting, readSecret } from '../settings/settings';
 import { type Dec, D, Decimal } from '../money/decimal';
 import { roundTo } from '../money/round';
+import { ratingSentence, rateWaitingSafely } from '../stock/rating-pass';
 import { baseCurrency, dayToDate, isCode, knownCurrencies, manualOnlyCodes, normCode, todayOf } from './rates';
 
 type Client = PrismaClient | Prisma.TransactionClient;
@@ -64,7 +65,7 @@ export type RefreshResult =
   | { status: 'NO_PROVIDER' }
   | { status: 'TOO_SOON' }
   | { status: 'FAILED'; reason: string }
-  | { status: 'OK'; written: string[]; skipped: string[] };
+  | { status: 'OK'; written: string[]; skipped: string[]; /** Fix 1e: what the fetched rates finished (lines that were waiting for a rate), as a sentence. */ rated?: string | null };
 
 export async function refreshRates(
   client: Client,
@@ -134,7 +135,10 @@ export async function refreshRates(
   }
   await putState(client, 'rates.lastError', '');
   await audit(client, { userId: opts.userId ?? null, action: 'rate.refresh', entity: 'ExchangeRate', entityId: day, after: { written, skipped } });
-  return { status: 'OK', written, skipped };
+  // Fix 1e: lines written without a rate (a country's own currency) get the day's rate now; a failure here never undoes the fetch (the rates are saved, a later pass finds the rest)
+  const rating = written.length ? await rateWaitingSafely(client, { userId: opts.userId ?? null }) : null;
+  const rated = rating ? (rating.error ?? ratingSentence(rating.report)) : null;
+  return rated ? { status: 'OK', written, skipped, rated } : { status: 'OK', written, skipped };
 }
 
 /** Bookkeeping settings are written without an audit row each (they would drown the log); the refresh itself is audited. */
