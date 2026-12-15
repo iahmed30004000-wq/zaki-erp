@@ -15,6 +15,8 @@ import { WalletError } from '@/core/wallets/errors';
 export interface DamageState {
   error?: string;
   ok?: boolean;
+  /** The save worked but something waits (the exchange rate): said to the person before the sheet closes. */
+  note?: string;
 }
 
 const text = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
@@ -46,18 +48,19 @@ export async function requestAction(_prev: DamageState, fd: FormData): Promise<D
 
 export async function approveAction(id: string, _prev: DamageState, fd: FormData): Promise<DamageState> {
   const me = await requirePermission('damage.approve');
+  let note: string | undefined;
   try {
-    await approveDamage(db, {
+    note = (await approveDamage(db, {
       orderId: id, outcome: text(fd, 'outcome'), debtorKind: text(fd, 'debtorKind') || undefined, debtorRef: text(fd, 'debtorRef'), partnerId: text(fd, 'partnerId') || undefined,
       walletId: text(fd, 'walletId') || undefined, soldAmount: text(fd, 'soldAmount'), expenseTypeId: text(fd, 'expenseTypeId') || undefined, note: text(fd, 'note'),
-    }, me.id);
+    }, me.id)).pendingRate ?? undefined;
   } catch (e) {
     const s = sentence(e);
     if (s) return { error: s };
     throw e;
   }
   for (const p of refresh) revalidatePath(p);
-  return { ok: true };
+  return { ok: true, note };
 }
 
 /** «ارفض» by the one who decides, or «اسحب طلبي» by the one who asked. */

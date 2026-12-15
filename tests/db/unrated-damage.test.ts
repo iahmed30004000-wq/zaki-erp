@@ -43,7 +43,8 @@ describe.runIf(hasDb)('damage settle and sold-outside in a currency with no rate
     await buy(p, '10', '4');
     const req = await ask(p, '5', 'بيع برّا النظام');
     const cogs0 = await acct('COGS');
-    await approveDamage(c(), { orderId: req.id, outcome: 'SOLD_OUTSIDE', walletId: syp, soldAmount: '4000' } as never, checker);
+    const sold = await approveDamage(c(), { orderId: req.id, outcome: 'SOLD_OUTSIDE', walletId: syp, soldAmount: '4000' } as never, checker);
+    expect(sold.pendingRate).toMatch(/سعر صرف/);
     expect((await acct('COGS')).minus(cogs0).toString()).toBe('2');
     expect((await walletBalance(c(), syp)).SYP).toBe('4000.000');
     expect(await c().journalLine.count({ where: { account: 'INCOME_OTHER', amountBase: null } })).toBe(1);

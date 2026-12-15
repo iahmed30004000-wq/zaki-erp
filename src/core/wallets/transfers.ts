@@ -145,6 +145,8 @@ export interface TransferRow {
   commission: string;
   note: string | null;
   reversed: boolean;
+  /** Fix 1c-4: a line of this transfer still waits for its exchange rate. */
+  ratePending: boolean;
 }
 
 export async function listTransfers(client: Client, f: { walletId?: string; from?: string; to?: string; take?: number } = {}): Promise<TransferRow[]> {
@@ -158,10 +160,11 @@ export async function listTransfers(client: Client, f: { walletId?: string; from
   });
   const wallets = new Map((await client.wallet.findMany({ select: { id: true, name: true, currencyCode: true } })).map((w) => [w.id, w]));
   const reversed = new Set((await client.journalEntry.findMany({ where: { reversalOfId: { in: rows.map((r) => r.entryId) } }, select: { reversalOfId: true } })).map((e) => e.reversalOfId));
+  const waiting = new Set((await client.journalLine.findMany({ where: { entryId: { in: rows.map((r) => r.entryId) }, amountBase: null }, select: { entryId: true }, distinct: ['entryId'] })).map((l) => l.entryId));
   const ref = (id: string) => ({ id, name: wallets.get(id)?.name ?? '—', currencyCode: wallets.get(id)?.currencyCode ?? '' });
   return rows.map((r) => ({
     id: r.id, number: r.number, day: dateToDay(r.occurredOn), from: ref(r.fromWalletId), to: ref(r.toWalletId),
     amountOut: fixed(D(r.amountOut), 3), amountIn: fixed(D(r.amountIn), 3), rate: D(r.rate).toString(), commission: fixed(D(r.commission), 3),
-    note: r.note, reversed: reversed.has(r.entryId),
+    note: r.note, reversed: reversed.has(r.entryId), ratePending: waiting.has(r.entryId),
   }));
 }
