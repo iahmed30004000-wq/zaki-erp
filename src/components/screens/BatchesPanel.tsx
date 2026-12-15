@@ -49,13 +49,13 @@ export function BatchesPanel({ rows, baseCurrency, wallets, today, canAddCost, a
               {b.variants.length > 0 && <p className="note">{b.variants.map((v) => `${v.label}: ${fig(v.qtyOnHand)}`).join(' · ')}</p>}
               {b.valueBase !== null && <p className="note">قيمة اللي ضل: {ltr(fig(b.valueBase))} {ltr(baseCurrency)}</p>}
               {b.costLines?.map((l) => (
-                <p key={l.id} className="note">{l.costTypeName}: {ltr(fig(l.amountBase))}{l.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(l.commissionBase))}</> : null} · {l.day} · {APPLIES[l.appliesTo] ?? ''}</p>
+                <p key={l.id} className="note">{l.costTypeName}: {l.amountBase === null ? <>{ltr(fig(l.amount))} {ltr(l.currencyCode)} — بده سعر صرف{l.commissionAmount ? <> (+ عمولة {ltr(fig(l.commissionAmount))})</> : null}</> : ltr(fig(l.amountBase))}{l.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(l.commissionBase))}</> : null} · {l.day} · {APPLIES[l.appliesTo] ?? ''}</p>
               ))}
               {b.corrections > 1 && <p className="note">تصحيحات السعر: {b.corrections - 1}</p>}
               {b.proofFileId ? <p className="note"><a href={`/api/stock/proof/${b.proofFileId}`} target="_blank" rel="noreferrer">صورة الاستلام</a></p> : b.proofNote ? <p className="note">بدون صورة: {b.proofNote}</p> : null}
               {canAddCost && b.status !== 'CLOSED' && (
                 <div className="btn-row">
-                  {b.costPending ? <button type="button" className="btn" onClick={() => setOpen({ kind: 'price', row: b })}>اكتب السعر</button> : (
+                  {b.costPending && b.ratePending ? <span className="chip chip-warn">بينتظر سعر الصرف</span> : b.costPending ? <button type="button" className="btn" onClick={() => setOpen({ kind: 'price', row: b })}>اكتب السعر</button> : (
                     <>
                       <button type="button" className="btn" onClick={() => setOpen({ kind: 'cost', row: b })}>أضف كلفة</button>
                       <button type="button" className="btn btn-ghost" onClick={() => setOpen({ kind: 'fix', row: b })}>صحّح السعر</button>

@@ -80,7 +80,7 @@ export async function previewReceiptAction(fd: FormData): Promise<{ preview?: Re
   const variants: { qty: string }[] = [];
   for (const [k, v] of fd.entries()) if (k.startsWith('variant:')) variants.push({ qty: String(v) });
   try {
-    const preview = await previewReceipt(db, { qty: text(fd, 'qty'), day, variants, hasVariants: text(fd, 'hasVariants') === '1', costLines: withCost ? readLines(fd) : [], opening: text(fd, 'opening') === '1' && me.permissions.has('counts.approve') }, await baseCurrency(db));
+    const preview = await previewReceipt(db, { qty: text(fd, 'qty'), day, variants, hasVariants: text(fd, 'hasVariants') === '1', costLines: withCost ? readLines(fd) : [], opening: text(fd, 'opening') === '1' && me.permissions.has('counts.approve'), allowUnrated: true }, await baseCurrency(db));
     return { preview };
   } catch (e) {
     const s = sentence(e);

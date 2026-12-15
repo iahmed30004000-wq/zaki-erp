@@ -11,6 +11,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
 import { type LineInput, post } from '../ledger/post';
+import { baseOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed, sum } from '../money/decimal';
 import { round3 } from '../money/round';
 import { baseCurrency } from '../rates/rates';
@@ -45,7 +46,7 @@ export async function bookDifference(tx: Prisma.TransactionClient, a: { batch: {
 /** The whole cost of a batch as it stands: its cost lines, plus what every correction added. */
 export async function totalOf(client: Client, batchId: string): Promise<Dec> {
   const [lines, corrections] = await Promise.all([client.batchCostLine.findMany({ where: { batchId } }), client.batchPriceCorrection.findMany({ where: { batchId } })]);
-  return sum([...lines.map((l) => D(l.amountBase).plus(D(l.commissionBase ?? '0'))), ...corrections.map((c) => D(c.deltaBase))]);
+  return sum([...lines.map((l) => baseOf(l).plus(D(l.commissionBase ?? '0'))), ...corrections.map((c) => D(c.deltaBase))]);
 }
 
 /** The first price of a batch received «بدون سعر». Written once. */
@@ -56,6 +57,8 @@ export function priceBatch(client: Client, input: { batchId: string; lines: Cost
     if (!batch) throw new StockError('NOT_FOUND', 'الدفعة مو موجودة');
     if (!batch.costPending) throw new StockError('NOT_ALLOWED', 'الدفعة مسعّرة من قبل — لتغيير سعرها استعمل «تصحيح السعر»');
     if (input.lines.length === 0) throw new StockError('BAD_INPUT', 'أضف كلفة وحدة على الأقل');
+    // Fix 1b: a batch received with a cost line that has no rate yet is not «بدون سعر» — its price is written, it waits for the exchange rate (the rating pass), and a second price would count it twice
+    if (await tx.batchCostLine.findFirst({ where: { batchId: batch.id }, select: { id: true } })) throw new StockError('NOT_ALLOWED', 'سعر الدفعة مكتوب وبينتظر سعر الصرف — اكتب سعر الصرف من «أسعار الصرف» وبعدها بيتحسب سعرها');
     const item = await tx.item.findUniqueOrThrow({ where: { id: batch.itemId } });
     const day = await assertRealDay(tx, input.day);
     let total: Dec = ZERO;

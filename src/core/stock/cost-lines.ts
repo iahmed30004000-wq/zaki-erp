@@ -41,11 +41,30 @@ export interface PostedLine {
   rate: Dec;
 }
 
-/** Posts the line against the batch and writes its row. `appliesTo` says whether it was spread over every unit or only the ones left. */
-export async function postCostLine(
-  tx: Prisma.TransactionClient,
-  a: { batchId: string; itemKind: string; itemId: string; warehouseId: string; day: string; line: CostLineInput; appliesTo: 'ALL_UNITS' | 'REMAINING_UNITS'; userId: string | null; memo?: string }
-): Promise<PostedLine> {
+/** A line posted with `allowUnrated` (Fix 1b): its currency may have had NO rate that day, and then `rate` and the base figures are null — never zero. */
+export interface MaybeUnratedLine {
+  rowId: string;
+  entryId: string;
+  amountBase: Dec | null;
+  commissionBase: Dec | null;
+  currencyCode: string;
+  rate: Dec | null;
+}
+
+type CostLineArgs = { batchId: string; itemKind: string; itemId: string; warehouseId: string; day: string; line: CostLineInput; appliesTo: 'ALL_UNITS' | 'REMAINING_UNITS'; userId: string | null; memo?: string };
+
+/** Posts the line against the batch and writes its row. `appliesTo` says whether it was spread over every unit or only the ones left. A day with no rate for the wallet's currency is refused. */
+export async function postCostLine(tx: Prisma.TransactionClient, a: CostLineArgs): Promise<PostedLine> {
+  const p = await postCostLineMayBeUnrated(tx, a, false);
+  return { ...p, amountBase: p.amountBase!, commissionBase: p.commissionBase ?? ZERO, rate: p.rate! };
+}
+
+/**
+ * Fix 1b — the receipt's own door: a currency with no rate for the day does NOT refuse the line. The entry is written unrated (the wallet's balance is true in its own
+ * currency at once), the cost row keeps the own-currency amount with no rate and no base figure, and the caller leaves the batch `costPending` until the rating pass (1e).
+ * With a rate for the day the line is exactly what `postCostLine` writes.
+ */
+export async function postCostLineMayBeUnrated(tx: Prisma.TransactionClient, a: CostLineArgs, allowUnrated = true): Promise<MaybeUnratedLine> {
   const c = await checkLine(tx, a.line);
   const id = randomUUID();
   const dims = { itemId: a.itemId, batchId: a.batchId, warehouseId: a.warehouseId };
@@ -61,18 +80,19 @@ export async function postCostLine(
       { account: 'WALLET', amount: `-${c.commission}`, currencyCode: c.wallet.currencyCode, walletId: c.wallet.id, isCommission: true, ...dims }
     );
   }
-  const { entry } = await post(tx, { key: `batch-cost:${id}`, occurredOn: a.day, docType: 'BATCH', docId: a.batchId, memo: a.memo, createdById: a.userId, lines });
+  const { entry } = await post(tx, { key: `batch-cost:${id}`, occurredOn: a.day, docType: 'BATCH', docId: a.batchId, memo: a.memo, createdById: a.userId, lines, allowUnrated });
   const main = entry.lines.find((l) => l.account === stock && !l.isCommission)!;
   const comm = entry.lines.find((l) => l.account === stock && l.isCommission);
-  const amountBase = D(main.amountBase);
-  const commissionBase = comm ? D(comm.amountBase) : ZERO;
+  const rated = main.amountBase !== null && main.rate !== null;
+  const amountBase = rated ? D(main.amountBase!) : null;
+  const commissionBase = !rated ? null : comm ? D(comm.amountBase!) : ZERO;
   await tx.batchCostLine.create({
     data: {
-      id, batchId: a.batchId, costTypeId: c.type.id, amount: c.amount, currencyCode: c.wallet.currencyCode, rate: D(main.rate).toString(), amountBase: amountBase.toString(), walletId: c.wallet.id,
-      commissionAmount: hasCommission ? c.commission : null, commissionBase: hasCommission ? commissionBase.toString() : null, appliesTo: a.appliesTo, journalEntryId: entry.id, createdById: a.userId,
+      id, batchId: a.batchId, costTypeId: c.type.id, amount: c.amount, currencyCode: c.wallet.currencyCode, rate: rated ? D(main.rate!).toString() : null, amountBase: amountBase ? amountBase.toString() : null, walletId: c.wallet.id,
+      commissionAmount: hasCommission ? c.commission : null, commissionBase: hasCommission && commissionBase ? commissionBase.toString() : null, appliesTo: a.appliesTo, journalEntryId: entry.id, createdById: a.userId,
     },
   });
-  return { rowId: id, entryId: entry.id, amountBase, commissionBase, currencyCode: c.wallet.currencyCode, rate: D(main.rate) };
+  return { rowId: id, entryId: entry.id, amountBase, commissionBase, currencyCode: c.wallet.currencyCode, rate: rated ? D(main.rate!) : null };
 }
 
 /** «رصيد افتتاحي»: what a line says when the goods were paid for before the system — a cost type and an amount in the base currency, no wallet, no commission. */
