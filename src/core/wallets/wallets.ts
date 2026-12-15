@@ -5,6 +5,7 @@
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
+import { mirrorWallet } from '../links/mirror';
 import { walletBalance } from '../ledger/balance';
 import { type UnratedNote, unratedOf } from '../ledger/unrated';
 import { type Dec, D, ZERO, fixed } from '../money/decimal';
@@ -49,6 +50,7 @@ export function createWallet(client: Client, input: NewWallet, userId: string | 
       data: { name, currencyCode, kind: input.kind, countryId: country.id, createdById: userId, stores: { create: stores.map((storeId) => ({ storeId })) } },
     });
     await audit(tx, { userId, action: 'wallet.create', entity: 'Wallet', entityId: w.id, after: { name, currencyCode, kind: input.kind, countryId: country.id, stores } });
+    await mirrorWallet(tx, w.id);
     return w;
   });
 }
@@ -77,6 +79,7 @@ export function updateWallet(client: Client, id: string, patch: { name?: string;
     }
     await tx.wallet.update({ where: { id }, data });
     await audit(tx, { userId, action: 'wallet.update', entity: 'Wallet', entityId: id, before: { name: before.name, kind: before.kind, countryId: before.countryId }, after: data });
+    await mirrorWallet(tx, id);
   });
 }
 
@@ -92,6 +95,7 @@ export function setWalletStores(client: Client, id: string, storeIds: string[], 
     if (drop.length) await tx.walletStoreLink.deleteMany({ where: { walletId: id, storeId: { in: drop } } });
     if (add.length) await tx.walletStoreLink.createMany({ data: add.map((storeId) => ({ walletId: id, storeId })) });
     if (add.length || drop.length) await audit(tx, { userId, action: 'wallet.stores', entity: 'Wallet', entityId: id, before: { stores: have }, after: { stores: wanted } });
+    if (add.length || drop.length) await mirrorWallet(tx, id);
   });
 }
 
@@ -106,6 +110,7 @@ export function setWalletActive(client: Client, id: string, active: boolean, use
     }
     await tx.wallet.update({ where: { id }, data: { isActive: active } });
     await audit(tx, { userId, action: active ? 'wallet.restore' : 'wallet.stop', entity: 'Wallet', entityId: id, before: { isActive: w.isActive }, after: { isActive: active } });
+    await mirrorWallet(tx, id);
   });
 }
 

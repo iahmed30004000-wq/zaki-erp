@@ -19,28 +19,61 @@ const warehouseOut = (w: { id: string; countryId: string; name: string; isActive
   id: w.id, country_id: w.countryId, name: w.name, is_active: w.isActive,
 });
 
+type WalletRow = { id: string; name: string; currencyCode: string; kind: string; countryId: string; isActive: boolean; stores: { storeId: string }[]; country: { currencyCode: string } };
+/** The stores the order system really has: not gone from its list, not a stand-in sample. It answers 422 for the whole call when a wallet names a store it does not know. */
+async function liveStores(client: Client, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  return new Set((await client.storeMirror.findMany({ where: { id: { in: ids }, goneAt: null, isSample: false }, select: { id: true } })).map((s) => s.id));
+}
+/** Wallets and expense types ride their own ordering key: one the order system refuses must not stop the countries and warehouses behind it. */
+const WALLETS_KEY = 'mirror:wallets';
+
+/** The order system refuses a wallet whose currency is not its country's, so a wallet in another currency (a dollar wallet in Jordan) goes with no country: it is still tied to its stores. */
+const walletOut = (w: WalletRow, live: Set<string>) => ({ id: w.id, name: w.name, currency: w.currencyCode, kind: w.kind, country_id: w.country.currencyCode === w.currencyCode ? w.countryId : null, store_ids: w.stores.map((x) => x.storeId).filter((id) => live.has(id)).sort(), is_active: w.isActive });
+const expenseTypeOut = (t: { id: string; name: string; group: string; isActive: boolean }) => ({ id: t.id, name: t.name, group: t.group, is_active: t.isActive });
+
 const linkIsOn = async (client: Client) => !!(await client.systemLink.findUnique({ where: { code: OMS }, select: { enabled: true } }))?.enabled;
 
 /** Called by the registry service after a country or a warehouse changed, inside the same transaction. */
 export async function mirrorChanged(client: Client, list: string, id: string): Promise<void> {
-  if (list !== 'countries' && list !== 'warehouses') return;
+  if (list !== 'countries' && list !== 'warehouses' && list !== 'expense-types') return;
   if (!(await linkIsOn(client))) return;
   const body =
     list === 'countries'
       ? { countries: [countryOut((await client.country.findUniqueOrThrow({ where: { id } })))] }
-      : { warehouses: [warehouseOut(await client.warehouse.findUniqueOrThrow({ where: { id } }))] };
-  await enqueue(client, { target: OMS, method: 'PUT', path: 'api/v1/erp/mirror', body, orderingKey: 'mirror', key: randomUUID() });
+      : list === 'warehouses'
+        ? { warehouses: [warehouseOut(await client.warehouse.findUniqueOrThrow({ where: { id } }))] }
+        : { expense_types: [expenseTypeOut(await client.expenseType.findUniqueOrThrow({ where: { id } }))] };
+  await enqueue(client, { target: OMS, method: 'PUT', path: 'api/v1/erp/mirror', body, orderingKey: list === 'expense-types' ? WALLETS_KEY : 'mirror', key: randomUUID() });
+}
+
+/**
+ * The wallets the order system shows for each store (02 §10.2: «only the wallets linked to each store»): called by the wallet service after a wallet was created, renamed,
+ * re-linked to stores, stopped or restored, inside the same transaction. The order system takes a wallet's store list as exactly what is sent.
+ */
+export async function mirrorWallet(client: Client, id: string): Promise<void> {
+  if (!(await linkIsOn(client))) return;
+  const w = await client.wallet.findUniqueOrThrow({ where: { id }, include: { stores: { select: { storeId: true } }, country: { select: { currencyCode: true } } } });
+  await enqueue(client, { target: OMS, method: 'PUT', path: 'api/v1/erp/mirror', body: { wallets: [walletOut(w, await liveStores(client, w.stores.map((x) => x.storeId)))] }, orderingKey: WALLETS_KEY, key: randomUUID() });
 }
 
 /** Everything, once: on enabling the link and on the button «ابعت القوائم من جديد». An upsert by id, so repeating it is harmless. */
 export async function enqueueFullMirror(client: Client): Promise<number> {
-  const [countries, warehouses] = await Promise.all([client.country.findMany({ orderBy: { createdAt: 'asc' } }), client.warehouse.findMany({ orderBy: { createdAt: 'asc' } })]);
-  if (countries.length + warehouses.length === 0) return 0;
-  await enqueue(client, {
-    target: OMS, method: 'PUT', path: 'api/v1/erp/mirror', orderingKey: 'mirror',
-    body: { countries: countries.map(countryOut), warehouses: warehouses.map(warehouseOut) },
-  });
-  return countries.length + warehouses.length;
+  const [countries, warehouses, wallets, expenseTypes] = await Promise.all([
+    client.country.findMany({ orderBy: { createdAt: 'asc' } }),
+    client.warehouse.findMany({ orderBy: { createdAt: 'asc' } }),
+    client.wallet.findMany({ orderBy: { createdAt: 'asc' }, include: { stores: { select: { storeId: true } }, country: { select: { currencyCode: true } } } }),
+    client.expenseType.findMany({ orderBy: { createdAt: 'asc' } }),
+  ]);
+  if (countries.length + warehouses.length + wallets.length + expenseTypes.length === 0) return 0;
+  if (countries.length + warehouses.length > 0) {
+    await enqueue(client, { target: OMS, method: 'PUT', path: 'api/v1/erp/mirror', orderingKey: 'mirror', body: { countries: countries.map(countryOut), warehouses: warehouses.map(warehouseOut) } });
+  }
+  if (wallets.length + expenseTypes.length > 0) {
+    const live = await liveStores(client, [...new Set(wallets.flatMap((w) => w.stores.map((x) => x.storeId)))]);
+    await enqueue(client, { target: OMS, method: 'PUT', path: 'api/v1/erp/mirror', orderingKey: WALLETS_KEY, body: { wallets: wallets.map((w) => walletOut(w, live)), expense_types: expenseTypes.map(expenseTypeOut) } });
+  }
+  return countries.length + warehouses.length + wallets.length + expenseTypes.length;
 }
 
 export interface ImportResult {
