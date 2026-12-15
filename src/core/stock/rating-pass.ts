@@ -15,6 +15,7 @@ import { LedgerError } from '../ledger/errors';
 import { type EntrySkipped, rateEntries } from '../ledger/rating';
 import { D, fixed } from '../money/decimal';
 import { round6 } from '../money/round';
+import { monthOf, spreadCommission } from '../ads/spread-commission';
 import { rebuildAllocations, reversals } from '../expenses/expenses';
 import { dateToDay, todayOf } from '../rates/rates';
 import { StockError } from './errors';
@@ -107,6 +108,23 @@ async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: s
       } catch (e) {
         await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT expense_spread');
         console.error('expense spread after rating failed', e);
+      }
+    }
+
+    // an ad top-up whose commission waited for the rate: that month of the ad account is split again, now with it
+    if (rated.length > 0) {
+      const transfers = await tx.walletTransfer.findMany({ where: { entryId: { in: rated.map((r) => r.entryId) } }, select: { id: true } });
+      const tops = transfers.length ? await tx.adTopUp.findMany({ where: { transferId: { in: transfers.map((t) => t.id) } }, select: { adWalletId: true, occurredOn: true } }) : [];
+      if (tops.length > 0) {
+        await tx.$executeRawUnsafe('SAVEPOINT commission_spread');
+        try {
+          const keys = new Set(tops.map((t) => `${monthOf(dateToDay(t.occurredOn))}|${t.adWalletId}`));
+          for (const k of [...keys].sort()) { const [m, w] = k.split('|'); await spreadCommission(tx, m!, w!); }
+          await tx.$executeRawUnsafe('RELEASE SAVEPOINT commission_spread');
+        } catch (e) {
+          await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT commission_spread');
+          console.error('commission spread after rating failed', e);
+        }
       }
     }
 
