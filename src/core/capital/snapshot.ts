@@ -20,29 +20,41 @@ type Client = PrismaClient | Prisma.TransactionClient;
 const num = (v: Prisma.Decimal | null | undefined): Dec => (v ? D(v) : ZERO);
 const CAPITAL_ACCOUNTS = ['WALLET', 'STOCK_FINISHED', 'STOCK_MATERIALS', 'WIP', 'TRANSIT', 'RECEIVABLE_COURIER', 'RECEIVABLE_COMPENSATION'];
 
-/** Write tonight's snapshot (once per day). Returns the existing one when the day already has it. */
-export async function takeSnapshot(client: PrismaClient, day?: string) {
+/**
+ * Write tonight's snapshot (once per day). Returns the existing one when the day already has it.
+ * It takes the rating pass's lock first (`try`, never waits inside the snapshot's own view): a pass in flight finishes before the night is read, and a later pass stamps its lines
+ * after the night's moment — so «rated after the night» (`ratedAt`) is exactly what the night did not see. If a pass is running, it tries again shortly.
+ */
+export async function takeSnapshot(client: PrismaClient, day?: string, opts: { tries?: number; waitMs?: number } = {}) {
   const d = day ?? (await todayOf(client));
   const have = await client.capitalSnapshot.findUnique({ where: { day: dayToDate(d) } });
   if (have) return have;
-  // One consistent look at the ledger, stamped with the database's own clock: the proof later reads «everything posted up to this stamp».
-  return client.$transaction(
-    async (tx) => {
-      const [{ t }] = await tx.$queryRaw<{ t: Date }[]>`SELECT now() AS t`;
-      const c = await capitalOf(tx, { day: d });
-      return tx.capitalSnapshot.create({
-        data: {
-          day: dayToDate(d),
-          capital: c.total,
-          ledgerBase: c.ledgerTotal,
-          rows: Object.fromEntries(c.rows.map((r) => [r.key, r.amount])),
-          outside: { shippedOut: c.outside.shippedOut, deliveredNoStatement: c.outside.deliveredNoStatement },
-          createdAt: t,
-        },
-      });
-    },
-    { isolationLevel: 'RepeatableRead' },
-  );
+  const tries = opts.tries ?? 20;
+  for (let i = 0; i < tries; i++) {
+    // One consistent look at the ledger, stamped with the database's own clock: the proof later reads «everything posted up to this stamp».
+    const made = await client.$transaction(
+      async (tx) => {
+        const [{ ok }] = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('rating-pass')) AS ok`;
+        if (!ok) return null;
+        const [{ t }] = await tx.$queryRaw<{ t: Date }[]>`SELECT now() AS t`;
+        const c = await capitalOf(tx, { day: d });
+        return tx.capitalSnapshot.create({
+          data: {
+            day: dayToDate(d),
+            capital: c.total,
+            ledgerBase: c.ledgerTotal,
+            rows: Object.fromEntries(c.rows.map((r) => [r.key, r.amount])),
+            outside: { shippedOut: c.outside.shippedOut, deliveredNoStatement: c.outside.deliveredNoStatement },
+            createdAt: t,
+          },
+        });
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+    if (made) return made;
+    await new Promise((r) => setTimeout(r, opts.waitMs ?? 250));
+  }
+  throw new Error('تسعير الحركات شغّال هلق — جرّب اللقطة بعد شوي');
 }
 
 /** The capital of about a month ago, to say how much it moved: the latest snapshot at least `days` old; null when there is none yet. */
@@ -66,6 +78,8 @@ export interface Integrity {
 
 /** The ledger as it stood when a snapshot was taken: entries dated up to its day and posted before it was written. */
 const asOf = (day: Date, at: Date): Prisma.JournalLineWhereInput['entry'] => ({ occurredOn: { lte: day }, postedAt: { lte: at } });
+/** Fix 1c: a line rated AFTER that night had no figure on it — leave it out, or rating a line later would turn an old night red (migration 0024 stamps `ratedAt`). */
+const ratedBy = (at: Date): Prisma.JournalLineWhereInput => ({ OR: [{ ratedAt: null }, { ratedAt: { lte: at } }] });
 
 export async function checkIntegrity(client: PrismaClient): Promise<Integrity> {
   const problems: Problem[] = [];
@@ -87,14 +101,14 @@ export async function checkIntegrity(client: PrismaClient): Promise<Integrity> {
   const snap = await client.capitalSnapshot.findFirst({ orderBy: { day: 'desc' } });
   if (snap) {
     const entry = asOf(snap.day, snap.createdAt);
-    const cap = num((await client.journalLine.aggregate({ where: { account: { in: CAPITAL_ACCOUNTS }, entry }, _sum: { amountBase: true } }))._sum.amountBase);
+    const cap = num((await client.journalLine.aggregate({ where: { account: { in: CAPITAL_ACCOUNTS }, entry, ...ratedBy(snap.createdAt) }, _sum: { amountBase: true } }))._sum.amountBase);
     figures.snapshotDay = snap.day.toISOString().slice(0, 10);
     figures.snapshotLedger = fixed(D(snap.ledgerBase), 6);
     figures.recomputedLedger = fixed(cap, 6);
     if (!cap.equals(D(snap.ledgerBase))) problems.push({ code: 'SNAPSHOT_CHANGED', message: `رأس المال المحفوظ ليوم ${figures.snapshotDay} كان ${fixed(D(snap.ledgerBase), 3)} وهلق طلع ${fixed(cap, 3)}.` });
 
     // capital = − (everything that is not capital): the real profit, the exchange gaps and the owners' equity
-    const sum = async (accounts: string[]) => num((await client.journalLine.aggregate({ where: { account: { in: accounts }, entry }, _sum: { amountBase: true } }))._sum.amountBase);
+    const sum = async (accounts: string[]) => num((await client.journalLine.aggregate({ where: { account: { in: accounts }, entry, ...ratedBy(snap.createdAt) }, _sum: { amountBase: true } }))._sum.amountBase);
     const result = (await sum(['INCOME_SALES', 'INCOME_OTHER', 'COGS', 'EXPENSE', 'LOSS_DAMAGE', 'SHIPPED_OUT'])).negated();
     const fx = await sum(['FX_DIFF']);
     const equity = await sum(['EQUITY_OPENING', 'EQUITY_PARTNER']);
