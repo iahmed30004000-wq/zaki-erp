@@ -67,15 +67,37 @@ describe.runIf(hasDb)('a receipt in a currency with no rate waits for the rate (
     expect((await capitalOf(c(), { day: today })).rows.find((r) => r.key === 'finished')?.amount ?? '0').toMatch(/^0/);
   });
 
-  it('a line with a commission waits the same way; a mixed receipt (one rated, one not) waits whole — no half price', async () => {
+  it('a line with a commission waits the same way; a mixed receipt (one currency with a rate, one without) is refused whole — never half a price', async () => {
     const a = await receive(await mk('قطع بعمولة'), '4', [line('1000', syp, '50')]);
     const row = await c().batchCostLine.findFirstOrThrow({ where: { batchId: a.id } });
     expect([row.amountBase, row.commissionAmount?.toString(), row.commissionBase]).toEqual([null, '50', null]);
-    const m = await receive(await mk('قطع مختلطة'), '4', [line('40', usd), line('2000', syp)]);
-    expect(m.costPending).toBe(true);
-    expect(m.valueBase.toString()).toBe('0');
-    const rows = await c().batchCostLine.findMany({ where: { batchId: m.id }, orderBy: { createdAt: 'asc' } });
-    expect(rows.map((r) => r.amountBase?.toString() ?? null)).toEqual(['40', null]); // the rated line keeps its figure
+    const item = await mk('قطع مختلطة');
+    const e = await receive(item, '4', [line('40', usd), line('2000', syp)]).then(() => null, (x: unknown) => x as Error);
+    expect(String(e?.message)).toContain('SYP');
+    expect(await c().batch.count({ where: { itemId: item } })).toBe(0); // nothing written
+    // two lines in the same currency without a rate wait together
+    const both = await receive(await mk('قطع بليرة مرتين'), '4', [line('1000', syp), line('200', syp)]);
+    expect(both.costPending).toBe(true);
+  });
+
+  it('the database keeps the cost row written-once: one figure alone is refused; an unrated line may be rated ONCE, at exactly amount × rate; nothing else changes', async () => {
+    const b = await receive(await mk('قطع للتسعير'), '4', [line('1000', syp, '50')]);
+    const row = await c().batchCostLine.findFirstOrThrow({ where: { batchId: b.id } });
+    const bad = (p: Promise<unknown>) => p.then(() => 'ok', (x: unknown) => String((x as Error).message));
+    // only one of the two figures
+    expect(await bad(c().$executeRaw`UPDATE batch_cost_line SET rate = 0.0001 WHERE id = ${row.id}`)).toMatch(/written once|rated_together/);
+    // a wrong figure (not amount × rate)
+    expect(await bad(c().$executeRaw`UPDATE batch_cost_line SET rate = 0.0001, "amountBase" = 1, "commissionBase" = 0.005 WHERE id = ${row.id}`)).toMatch(/written once/);
+    // another column changed along with the rating
+    expect(await bad(c().$executeRaw`UPDATE batch_cost_line SET rate = 0.0001, "amountBase" = 0.1, "commissionBase" = 0.005, amount = 999 WHERE id = ${row.id}`)).toMatch(/written once/);
+    // a delete
+    expect(await bad(c().$executeRaw`DELETE FROM batch_cost_line WHERE id = ${row.id}`)).toMatch(/written once/);
+    // the right rating, once
+    expect(await bad(c().$executeRaw`UPDATE batch_cost_line SET rate = 0.0001, "amountBase" = 0.1, "commissionBase" = 0.005 WHERE id = ${row.id}`)).toBe('ok');
+    const rated = await c().batchCostLine.findUniqueOrThrow({ where: { id: row.id } });
+    expect([rated.rate?.toString(), rated.amountBase?.toString(), rated.commissionBase?.toString()]).toEqual(['0.0001', '0.1', '0.005']);
+    // never again
+    expect(await bad(c().$executeRaw`UPDATE batch_cost_line SET rate = 0.0002, "amountBase" = 0.2, "commissionBase" = 0.01 WHERE id = ${row.id}`)).toMatch(/written once/);
   });
 
   it('a rate typed for the day first: the same wallet receives rated, as before', async () => {
