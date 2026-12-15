@@ -204,6 +204,8 @@ model JournalLine {
   /// NULL = «unrated» (written with no exchange rate for its day); rate and amountBase are both set or both NULL, and an unrated line is rated ONCE (migration 0021).
   rate            Decimal?     @db.Decimal(24, 12)
   amountBase      Decimal?     @db.Decimal(18, 6)
+  /// When an unrated line was rated (stamped by the database guard, once). NULL = never waited. A saved night leaves out what was rated after it (migration 0024).
+  ratedAt         DateTime?    @db.Timestamptz
   walletId        String?
   warehouseId     String?
   itemId          String?

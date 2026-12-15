@@ -66,6 +66,8 @@ export interface Integrity {
 
 /** The ledger as it stood when a snapshot was taken: entries dated up to its day and posted before it was written. */
 const asOf = (day: Date, at: Date): Prisma.JournalLineWhereInput['entry'] => ({ occurredOn: { lte: day }, postedAt: { lte: at } });
+/** Fix 1c: a line rated AFTER that night had no figure on it — leave it out, or rating a line later would turn an old night red (migration 0024 stamps `ratedAt`). */
+const ratedBy = (at: Date): Prisma.JournalLineWhereInput => ({ OR: [{ ratedAt: null }, { ratedAt: { lte: at } }] });
 
 export async function checkIntegrity(client: PrismaClient): Promise<Integrity> {
   const problems: Problem[] = [];
@@ -87,14 +89,14 @@ export async function checkIntegrity(client: PrismaClient): Promise<Integrity> {
   const snap = await client.capitalSnapshot.findFirst({ orderBy: { day: 'desc' } });
   if (snap) {
     const entry = asOf(snap.day, snap.createdAt);
-    const cap = num((await client.journalLine.aggregate({ where: { account: { in: CAPITAL_ACCOUNTS }, entry }, _sum: { amountBase: true } }))._sum.amountBase);
+    const cap = num((await client.journalLine.aggregate({ where: { account: { in: CAPITAL_ACCOUNTS }, entry, ...ratedBy(snap.createdAt) }, _sum: { amountBase: true } }))._sum.amountBase);
     figures.snapshotDay = snap.day.toISOString().slice(0, 10);
     figures.snapshotLedger = fixed(D(snap.ledgerBase), 6);
     figures.recomputedLedger = fixed(cap, 6);
     if (!cap.equals(D(snap.ledgerBase))) problems.push({ code: 'SNAPSHOT_CHANGED', message: `رأس المال المحفوظ ليوم ${figures.snapshotDay} كان ${fixed(D(snap.ledgerBase), 3)} وهلق طلع ${fixed(cap, 3)}.` });
 
     // capital = − (everything that is not capital): the real profit, the exchange gaps and the owners' equity
-    const sum = async (accounts: string[]) => num((await client.journalLine.aggregate({ where: { account: { in: accounts }, entry }, _sum: { amountBase: true } }))._sum.amountBase);
+    const sum = async (accounts: string[]) => num((await client.journalLine.aggregate({ where: { account: { in: accounts }, entry, ...ratedBy(snap.createdAt) }, _sum: { amountBase: true } }))._sum.amountBase);
     const result = (await sum(['INCOME_SALES', 'INCOME_OTHER', 'COGS', 'EXPENSE', 'LOSS_DAMAGE', 'SHIPPED_OUT'])).negated();
     const fx = await sum(['FX_DIFF']);
     const equity = await sum(['EQUITY_OPENING', 'EQUITY_PARTNER']);

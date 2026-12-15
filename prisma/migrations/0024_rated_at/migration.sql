@@ -1,0 +1,19 @@
+-- 0024_rated_at (Fix 1c, 15/12): WHEN an unrated ledger line was rated. A saved capital snapshot is true «as of its night»: a line rated after that night was NULL then, so the proof
+-- (`checkIntegrity`) must leave it out when it recomputes that night — otherwise rating a line (the owner types a rate later) would turn an old night red (SNAPSHOT_CHANGED).
+-- Additive: one NULLABLE column (NULL = never waited, or rated before this migration — every row there is). The stamp is written by the guard itself, in the one update it allows
+-- (NULL rate → rated), with the database's clock; nobody can write it by hand, because every other change of that row is refused.
+ALTER TABLE "journal_line" ADD COLUMN "ratedAt" TIMESTAMPTZ;
+
+CREATE OR REPLACE FUNCTION journal_line_guard() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'UPDATE'
+     AND OLD."rate" IS NULL AND OLD."amountBase" IS NULL AND OLD."ratedAt" IS NULL
+     AND NEW."rate" IS NOT NULL AND NEW."amountBase" IS NOT NULL AND NEW."rate" > 0
+     AND NEW."amountBase" = round(NEW."amount" * NEW."rate", 6)
+     AND (to_jsonb(NEW) - 'rate' - 'amountBase' - 'ratedAt') = (to_jsonb(OLD) - 'rate' - 'amountBase' - 'ratedAt') THEN
+    NEW."ratedAt" := clock_timestamp();
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION '% is append-only: post a reversing entry instead (an unrated line may only be rated once)', TG_TABLE_NAME;
+END;
+$$ LANGUAGE plpgsql;
