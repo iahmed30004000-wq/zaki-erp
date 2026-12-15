@@ -8,14 +8,21 @@ import { unratedOf } from '@/core/ledger/unrated';
 import { createItem } from '@/core/items/items';
 import { D } from '@/core/money/decimal';
 import { setManualRate } from '@/core/rates/rates';
-import { setSetting } from '@/core/settings/settings';
+import { refreshRates, PROVIDER_LINK_KEY } from '@/core/rates/refresh-job';
+import { getSetting, putSecret, setSetting } from '@/core/settings/settings';
 import { issueFifo } from '@/core/stock/issue';
-import { rateWaiting, rateWaitingSafely, ratingSentence } from '@/core/stock/rating-pass';
+import { emptyReport, rateWaiting, rateWaitingSafely, ratingSentence } from '@/core/stock/rating-pass';
 import { receiveBatch } from '@/core/stock/receive';
 import { createWallet } from '@/core/wallets/wallets';
 import { hasDb, makeDb } from '../helpers/tempdb';
 
 vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32));
+// a switch that makes the first pricing of a batch fail, to prove one bad batch never undoes the rest
+vi.mock('@/core/stock/pricing', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@/core/stock/pricing')>();
+  const { StockError } = await import('@/core/stock/errors');
+  return { ...m, settleFirstPrice: (...a: Parameters<typeof m.settleFirstPrice>) => ((globalThis as { __failPricing?: boolean }).__failPricing ? Promise.reject(new StockError('BAD_INPUT', 'فشل تجريبي')) : m.settleFirstPrice(...a)) };
+});
 
 /**
  * Fix 1e (15/12): the rating pass. A rate typed for a day finishes what waited for it — the entries' lines, the cost rows, and the batch that was held at «بدون سعر» —
@@ -139,6 +146,7 @@ describe.runIf(hasDb)('the rating pass (real Postgres)', () => {
     const day = '2026-11-08';
     const b = await receive(day, [line('5000', syp)]);
     await issueFifo(c(), { warehouseId: wh, itemId: b.itemId, qty: '2', type: 'PULL', docType: 'TEST', docId: 'r8', key: 'rate-pass-8', userId: user });
+    const was = await getSetting(c(), 'stock.priceDifferenceType');
     await setSetting(c(), 'stock.priceDifferenceType', 'نوع غير موجود', null);
     await type(day, '0.001');
     const r = await rateWaiting(c(), { code: 'SYP', day });
@@ -146,7 +154,7 @@ describe.runIf(hasDb)('the rating pass (real Postgres)', () => {
     expect(r.released).toHaveLength(0);
     expect((await batchOf(b.id)).costPending).toBe(true);
     expect(await unratedOf(c(), { batchId: b.id })).toBeNull(); // the rates are written
-    await setSetting(c(), 'stock.priceDifferenceType', 'فرق أسعار الدفعات', null);
+    await setSetting(c(), 'stock.priceDifferenceType', was, null);
     const again = await rateWaiting(c(), {});
     expect(again.released.map((x) => x.batchId)).toEqual([b.id]);
     expect((await batchOf(b.id)).valueBase.toString()).toBe('4');
@@ -179,6 +187,37 @@ describe.runIf(hasDb)('the rating pass (real Postgres)', () => {
     }
     expect([done, passes]).toEqual([5, 3]);
     expect(await unratedOf(c(), { entry: { docType: 'TEST', docId: { startsWith: 'many' } } })).toBeNull();
+  });
+
+  it('one batch that cannot be priced does not undo the rates of the others: they stay rated, the batch waits with the reason, and a later pass prices it', async () => {
+    const day = '2026-11-11';
+    const bad = await receive(day, [line('2000', syp)]);
+    (globalThis as { __failPricing?: boolean }).__failPricing = true;
+    await type(day, '0.001');
+    const r = await rateWaiting(c(), { code: 'SYP', day });
+    (globalThis as { __failPricing?: boolean }).__failPricing = false;
+    expect([r.entries, r.released.length, r.waiting.map((w) => w.why)]).toEqual([1, 0, ['فشل تجريبي']]);
+    expect(await unratedOf(c(), { batchId: bad.id })).toBeNull();
+    expect((await batchOf(bad.id)).costPending).toBe(true);
+    expect((await rateWaiting(c(), {})).released.map((x) => x.batchId)).toEqual([bad.id]);
+    expect((await batchOf(bad.id)).valueBase.toString()).toBe('2');
+  });
+
+  it('the daily fetch ends with the pass: a line waiting for a fetched rate is rated and its batch priced; the result says so', async () => {
+    const day = '2026-11-13';
+    await setSetting(c(), 'timezone', 'UTC', null);
+    const b = await receive(day, [line('50000', lbp)]);
+    await putSecret(c(), PROVIDER_LINK_KEY, 'https://rates.example.test/latest?key=abcd1234', null);
+    const fetcher = (async () => new Response(JSON.stringify({ result: 'success', base_code: 'USD', rates: { LBP: 100000 } }), { status: 200 })) as unknown as typeof fetch;
+    const r = await refreshRates(c(), { now: new Date('2026-11-13T08:00:00Z'), fetcher, force: true });
+    expect(r).toMatchObject({ status: 'OK', written: expect.arrayContaining(['LBP']) });
+    expect((r as { rated?: string | null }).rated).toMatch(/اتسعّرت/);
+    expect((await batchOf(b.id)).costPending).toBe(false);
+    expect((await batchOf(b.id)).valueBase.toString()).toBe('0.5');
+  });
+
+  it('a pass cut at its cap says that more waits', () => {
+    expect(ratingSentence({ ...emptyReport(), more: true })).toMatch(/كمان حركات بتنتظر/);
   });
 
   it('the safe wrapper hands back a sentence and never throws', async () => {

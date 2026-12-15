@@ -63,7 +63,7 @@ export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?:
 
   for (const { id } of ids) {
     // two passes (or a posting) must not judge one entry at once: the second waits for the first, then reads it whole
-    await tx.$executeRaw`SELECT "id" FROM journal_entry WHERE "id" = ${id} FOR UPDATE`;
+    await tx.$executeRaw`SELECT "id" FROM journal_entry WHERE "id" = ${id} FOR NO KEY UPDATE`;
     const entry = await tx.journalEntry.findUnique({ where: { id }, include: { lines: { orderBy: { pos: 'asc' } }, reversalOf: { include: { lines: true } } } });
     if (!entry) continue;
     const day = dateToDay(entry.reversalOf ? entry.reversalOf.occurredOn : entry.occurredOn);

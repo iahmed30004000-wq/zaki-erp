@@ -16,7 +16,6 @@ import { type EntrySkipped, rateEntries } from '../ledger/rating';
 import { D, fixed } from '../money/decimal';
 import { round6 } from '../money/round';
 import { todayOf } from '../rates/rates';
-import { inTx } from '../tx';
 import { StockError } from './errors';
 import { getSetting } from '../settings/settings';
 import { settleFirstPrice, totalOf } from './pricing';
@@ -49,6 +48,7 @@ export function ratingSentence(r: RatingReport): string | null {
   if (r.lines > 0) parts.push(`اتسعّرت ${r.lines} حركة كانت بتنتظر السعر`);
   if (r.released.length > 0) parts.push(`وانفتحت ${r.released.length} دفعة (انحسب سعرها)`);
   if (r.waiting.length > 0) parts.push(`و${r.waiting.length} دفعة لسا ما انفتحت: ${r.waiting[0]!.why}`);
+  if (r.more) parts.push('وفي كمان حركات بتنتظر — اكتب السعر أو اجلب الأسعار مرة ثانية');
   if (r.skipped.length > 0) parts.push(`و${r.skipped.length} قيد انترك بلا سعر لأنو ما بيتوازن بعد التسعير — راجعه`);
   return parts.length ? parts.join('، ') : null;
 }
@@ -61,7 +61,6 @@ export function rateWaiting(client: Client, opts: { code?: string; day?: string;
 }
 
 async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: string; userId?: string | null; afterSeq?: string }): Promise<RatingReport> {
-  {
     // one pass at a time: two typed rates at once must not both release the same batch
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('rating-pass'))`;
     const report = emptyReport();
@@ -102,18 +101,26 @@ async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: s
           continue;
         }
       }
-      const item = await tx.item.findUniqueOrThrow({ where: { id: batch.itemId } });
-      const total = await totalOf(tx, batchId);
-      if (total.isNegative()) throw new StockError('BAD_INPUT', `سعر الدفعة ${batch.number} طلع سالب`);
-      const { left } = await settleFirstPrice(tx, { batch, item, total, day, userId: opts.userId ?? null });
-      await audit(tx, { userId: opts.userId ?? null, action: 'batch.price_by_rate', entity: 'Batch', entityId: batchId, after: { total: fixed(total, 6), left: fixed(left, 6), day } });
-      report.released.push({ batchId, number: batch.number, valueBase: fixed(left, 6) });
+      // one batch that cannot be priced must not undo the rates of the rest of the page: its pricing runs under a savepoint, and the failure is a sentence
+      await tx.$executeRawUnsafe('SAVEPOINT price_batch');
+      try {
+        const item = await tx.item.findUniqueOrThrow({ where: { id: batch.itemId } });
+        const total = await totalOf(tx, batchId);
+        if (total.isNegative()) throw new StockError('BAD_INPUT', `سعر الدفعة ${batch.number} طلع سالب`);
+        const { left } = await settleFirstPrice(tx, { batch, item, total, day, userId: opts.userId ?? null });
+        await audit(tx, { userId: opts.userId ?? null, action: 'batch.price_by_rate', entity: 'Batch', entityId: batchId, after: { total: fixed(total, 6), left: fixed(left, 6), day } });
+        await tx.$executeRawUnsafe('RELEASE SAVEPOINT price_batch');
+        report.released.push({ batchId, number: batch.number, valueBase: fixed(left, 6) });
+      } catch (e) {
+        await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT price_batch');
+        console.error('rating pass: a batch could not be priced', e instanceof StockError || e instanceof LedgerError ? e.code : 'unknown');
+        report.waiting.push({ batchId, number: batch.number, why: e instanceof StockError || e instanceof LedgerError ? e.message : 'ما انحسب سعرها — جرّب مرة ثانية' });
+      }
     }
 
     if (report.entries + report.released.length + report.waiting.length + report.skipped.length === 0) return report; // nothing waited: nothing to write
     await audit(tx, { userId: opts.userId ?? null, action: 'rate.rating_pass', entity: 'ExchangeRate', entityId: `${opts.day ?? 'all'}:${opts.code ?? 'all'}`, after: { entries: report.entries, lines: report.lines, costRows: report.costRows, released: report.released.length, waiting: report.waiting.length, skipped: report.skipped.length } });
     return report;
-  }
 }
 
 /** The pass for a caller that must not fail because of it (typing a rate, the daily fetch): a failure is a sentence, the rate stays saved, and a later pass finds the rest. */
@@ -136,6 +143,7 @@ export async function rateWaitingSafely(client: Client, opts: { code?: string; d
     }
     return { report: total };
   } catch (e) {
+    console.error('rating pass failed', e instanceof Error ? e.name : 'unknown', e instanceof StockError || e instanceof LedgerError ? e.code : ''); // the operator sees it; no amount, no entry text
     return { report: total, error: e instanceof StockError || e instanceof LedgerError ? e.message : 'السعر انحفظ، بس تسعير الحركات اللي كانت بتنتظره ما تم — جرّب مرة ثانية' };
   }
 }

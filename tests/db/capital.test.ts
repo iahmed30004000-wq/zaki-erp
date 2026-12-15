@@ -216,13 +216,14 @@ describe.runIf(hasDb)('capital and profit on a seeded book (real Postgres)', () 
     expect((await checkIntegrity(c())).ok).toBe(true);
     // an unbalanced book is a red alert
     await c().$executeRawUnsafe(`ALTER TABLE journal_line DISABLE TRIGGER USER`);
-    await c().$executeRawUnsafe(`UPDATE journal_line SET "amountBase" = "amountBase" + 1 WHERE id = (SELECT id FROM journal_line WHERE account = 'WALLET' LIMIT 1)`);
+    const [{ id: touched }] = await c().$queryRaw<{ id: string }[]>`SELECT id FROM journal_line WHERE account = 'WALLET' ORDER BY id LIMIT 1`; // one named row, so the undo below hits the same one whatever plan the database picks
+    await c().$executeRawUnsafe(`UPDATE journal_line SET "amountBase" = "amountBase" + 1 WHERE id = '${touched}'`);
     const bad = await runIntegrity(c(), today);
     expect(bad.ok).toBe(false);
     expect(bad.problems.map((p) => p.code)).toEqual(expect.arrayContaining(['LEDGER_UNBALANCED', 'ENTRY_UNBALANCED', 'SNAPSHOT_CHANGED']));
     expect((await openAlert(c()))?.day).toBe(today);
     expect(await c().auditLog.count({ where: { action: 'integrity.failed' } })).toBe(1);
-    await c().$executeRawUnsafe(`UPDATE journal_line SET "amountBase" = "amountBase" - 1 WHERE id = (SELECT id FROM journal_line WHERE account = 'WALLET' LIMIT 1)`);
+    await c().$executeRawUnsafe(`UPDATE journal_line SET "amountBase" = "amountBase" - 1 WHERE id = '${touched}'`);
     await c().$executeRawUnsafe(`ALTER TABLE journal_line ENABLE TRIGGER USER`);
     expect((await runIntegrity(c(), today)).ok).toBe(true);
     expect(await openAlert(c())).toBeNull(); // a later passing run clears it
