@@ -66,9 +66,15 @@ function RateForm({ code, day, current, save, done }: { code: string; day: strin
       </div>
       <p className="note">السعر اللي بتكتبه بيمشي على هاليوم وبيغلب السعر التلقائي. القيود اللي انسجلت قبل ما بتتغيّر.</p>
       {state.error && <p className="err" role="alert">{state.error}</p>}
+      {state.confirm && (
+        <>
+          <input type="hidden" name="confirm" value={state.confirmKey ?? ''} />
+          <p className="err" role="alert">⚠️ {state.confirm}</p>
+        </>
+      )}
       {state.ok && state.note && <p className="note" role="status">انحفظ السعر. {state.note}</p>}
       {/* one main button: «احفظ السعر», and once the note is shown, «تمام» closes the sheet */}
-      <button className="btn btn-primary" type={state.ok && state.note ? 'button' : 'submit'} disabled={pending} onClick={state.ok && state.note ? done : undefined}>{pending ? 'لحظة…' : state.ok && state.note ? 'تمام' : 'احفظ السعر'}</button>
+      <button className="btn btn-primary" type={state.ok && state.note ? 'button' : 'submit'} disabled={pending} onClick={state.ok && state.note ? done : undefined}>{pending ? 'لحظة…' : state.ok && state.note ? 'تمام' : state.confirm ? 'أكّد وسجّل' : 'احفظ السعر'}</button>
     </form>
   );
 }
