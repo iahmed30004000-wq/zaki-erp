@@ -42,11 +42,13 @@ export function TransfersScreen({ rows, wallets, today, filters, canMake, create
                 <b><bdi dir="ltr">{fig(r.amountOut)} {r.from.currencyCode}</bdi></b>
               </div>
               {r.reversed && <span className="chip chip-warn">معكوس</span>}
+              {r.ratePending && !r.reversed && <span className="chip chip-warn">⚠️ بينتظر سعر الصرف</span>}
               <details>
                 <summary>تفاصيل</summary>
                 <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
                   <p className="note">وصل: <bdi dir="ltr">{fig(r.amountIn)} {r.to.currencyCode}</bdi></p>
                   <p className="note">السعر: <bdi dir="ltr">{r.rate}</bdi></p>
+                  {r.ratePending && !r.reversed && <p className="note">⚠️ ما في سعر صرف لإحدى العملتين: المبلغ انحفظ بعملة كل محفظة، وفرق الصرف بيتكتب لما يتكتب السعر. 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>}
                   {r.commission !== '0.000' && <p className="note">عمولة: <bdi dir="ltr">{fig(r.commission)} {r.from.currencyCode}</bdi></p>}
                   {r.note && <p className="note">{r.note}</p>}
                   {canMake && !r.reversed && <div className="btn-row"><button type="button" className="btn" onClick={() => setUndoing(r.id)}>عكس</button></div>}
