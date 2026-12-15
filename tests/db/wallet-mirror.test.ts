@@ -10,7 +10,7 @@ describe.runIf(hasDb)('the wallets and expense types go to the order system thro
   let h: NonNullable<Awaited<ReturnType<typeof makeDb>>>;
   let jo = '';
   const c = () => h.client;
-  const sent = async () => (await c().outbox.findMany({ where: { orderingKey: 'mirror' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map((r) => r.body as Record<string, unknown>);
+  const sent = async () => (await c().outbox.findMany({ where: { orderingKey: { in: ['mirror', 'mirror:wallets'] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map((r) => r.body as Record<string, unknown>);
 
   beforeAll(async () => {
     h = (await makeDb())!;
@@ -43,9 +43,17 @@ describe.runIf(hasDb)('the wallets and expense types go to the order system thro
     const last = (await sent()).at(-1) as { wallets: { currency: string; country_id: string | null }[] };
     expect(last.wallets[0]).toMatchObject({ currency: 'USD', country_id: null });
     await c().expenseType.create({ data: { name: 'نوع للمرآة', group: 'عام', defaultLevel: 'STORE', defaultSplit: 'EQUAL' } });
+    await c().storeMirror.update({ where: { id: 'sm-b' }, data: { goneAt: new Date() } });
     expect(await enqueueFullMirror(c())).toBeGreaterThanOrEqual(4);
     const full = (await sent()).at(-1) as { wallets: unknown[]; expense_types: { name: string; group: string; is_active: boolean }[] };
     expect(full.wallets).toHaveLength(3);
     expect(full.expense_types.some((t) => t.name === 'نوع للمرآة' && t.group === 'عام' && t.is_active)).toBe(true);
+  });
+
+  it('a store the order system no longer has is left out of the wallet’s store list, and wallets ride their own ordering key', async () => {
+    const rows = await c().outbox.findMany({ where: { orderingKey: 'mirror:wallets' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    const full = rows.at(-1)!.body as { wallets: { store_ids: string[] }[] };
+    expect(full.wallets.every((w) => !w.store_ids.includes('sm-b'))).toBe(true);
+    expect(full.wallets.some((w) => w.store_ids.includes('sm-a'))).toBe(true);
   });
 });
