@@ -3,7 +3,7 @@ import { ledgerIsBalanced, walletBalance } from '@/core/ledger/balance';
 import { D } from '@/core/money/decimal';
 import { setManualRate, todayOf } from '@/core/rates/rates';
 import { rateWaiting } from '@/core/stock/rating-pass';
-import { createTransfer, reverseTransfer } from '@/core/wallets/transfers';
+import { createTransfer, listTransfers, reverseTransfer } from '@/core/wallets/transfers';
 import { createWallet } from '@/core/wallets/wallets';
 import { hasDb, makeDb } from '../helpers/tempdb';
 
@@ -35,6 +35,7 @@ describe.runIf(hasDb)('a wallet transfer in currencies with no rate (real Postgr
     expect((await walletBalance(c(), syp)).SYP).toBe('-1000000.000');
     expect((await walletBalance(c(), jod)).JOD).toBe('100.000');
     expect(await c().journalLine.count({ where: { entryId: t.entryId, amountBase: null } })).toBe(4);
+    expect((await listTransfers(c())).find((r) => r.id === t.id)?.ratePending).toBe(true);
     expect((await ledgerIsBalanced(c())).ok).toBe(true);
     // rates typed: 1 000 000 SYP × 0.0001 = 100 USD out; 100 JOD × 1.41 = 141 USD in → 41 USD of difference (the same figure the rated path writes)
     await setManualRate(c(), { day, code: 'SYP', rate: '0.0001', userId: null });
@@ -43,6 +44,7 @@ describe.runIf(hasDb)('a wallet transfer in currencies with no rate (real Postgr
     expect(r.entries).toBeGreaterThanOrEqual(1);
     expect(await c().journalLine.count({ where: { entryId: t.entryId, amountBase: null } })).toBe(0);
     expect((await fx(t.entryId)).toString()).toBe('-41');
+    expect((await listTransfers(c())).find((r) => r.id === t.id)?.ratePending).toBe(false);
     const all = await c().journalLine.findMany({ where: { entryId: t.entryId } });
     expect(all.reduce((s, l) => s.plus(D(l.amountBase!)), D('0')).toString()).toBe('0');
   });

@@ -205,3 +205,4 @@ Each line: what · where it was seen · why it was not done now.
 - **For the order-system session:** `docs/links/oms-money-swap-prompts.md` (S29 store expense + wallet pickers, S30 statement money, S31 payouts) — the ERP side is built; nothing there reads the wallet mirror yet.
 - **From 1c-4 review:** `TransferRow` has no «بينتظر سعر الصرف» flag yet (a waiting transfer looks complete on the transfers screen); an ad top-up WITH a commission is refused until the from-currency has a rate (the commission spread needs it), a plain top-up waits like any transfer.
 - **Done (16/12):** the damage sheet and the receivables sheet say «بينتظر سعر الصرف» after saving (`pendingRate` → `note`).
+- **Done (16/12):** the transfers screen now says «بينتظر سعر الصرف» (`TransferRow.ratePending`).
