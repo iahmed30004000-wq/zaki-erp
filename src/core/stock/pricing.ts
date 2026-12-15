@@ -58,7 +58,7 @@ export function priceBatch(client: Client, input: { batchId: string; lines: Cost
     if (!batch.costPending) throw new StockError('NOT_ALLOWED', 'الدفعة مسعّرة من قبل — لتغيير سعرها استعمل «تصحيح السعر»');
     if (input.lines.length === 0) throw new StockError('BAD_INPUT', 'أضف كلفة وحدة على الأقل');
     // Fix 1b: a batch received with a cost line that has no rate yet is not «بدون سعر» — its price is written, it waits for the exchange rate (the rating pass), and a second price would count it twice
-    if (await tx.batchCostLine.findFirst({ where: { batchId: batch.id }, select: { id: true } })) throw new StockError('NOT_ALLOWED', 'سعر الدفعة مكتوب وبينتظر سعر الصرف — اكتب السعر من «أسعار الصرف» وبتنحسب كلفتها');
+    if (await tx.batchCostLine.findFirst({ where: { batchId: batch.id }, select: { id: true } })) throw new StockError('NOT_ALLOWED', 'سعر الدفعة مكتوب وبينتظر سعر الصرف — اكتب سعر الصرف من «أسعار الصرف» وبعدها بيتحسب سعرها');
     const item = await tx.item.findUniqueOrThrow({ where: { id: batch.itemId } });
     const day = await assertRealDay(tx, input.day);
     let total: Dec = ZERO;

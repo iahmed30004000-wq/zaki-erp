@@ -78,6 +78,8 @@ export interface BatchRow {
   unitCost: string | null;
   valueBase: string | null;
   costPending: boolean;
+  /** Fix 1b: the batch has a cost line with no exchange rate yet (it waits for the rate, not for a price typed by hand). */
+  ratePending: boolean;
   /** The next one out of its warehouse (the oldest that still holds some). */
   isNext: boolean;
   variants: { itemVariantId: string; label: string; qtyOnHand: string }[];
@@ -116,7 +118,7 @@ export async function batchesOfItem(client: Client, itemId: string, o: { withCos
     return {
       id: b.id, number: b.number, warehouseId: b.warehouseId, warehouseName: wn.get(b.warehouseId) ?? '—', supplierName: b.supplierId ? sn.get(b.supplierId) ?? null : null, kind: b.kind, status: b.status,
       receivedAt: b.receivedAt.toISOString(), ageDays: Math.max(0, Math.floor((now.getTime() - b.fifoAt.getTime()) / DAY)), qtyIn: fixed(D(b.qtyIn), 3), qtyOnHand: fixed(D(b.qtyOnHand), 3),
-      unitCost: o.withCost && uc ? fixed(uc, 6) : null, valueBase: o.withCost && !b.costPending ? fixed(D(b.valueBase), 6) : null, costPending: b.costPending, isNext: nextOf.has(b.id),
+      unitCost: o.withCost && uc ? fixed(uc, 6) : null, valueBase: o.withCost && !b.costPending ? fixed(D(b.valueBase), 6) : null, costPending: b.costPending, ratePending: b.costLines.some((l) => l.amountBase === null), isNext: nextOf.has(b.id),
       variants: b.variants.map((v) => ({ itemVariantId: v.itemVariantId, label: vn.get(v.itemVariantId) ?? '—', qtyOnHand: fixed(D(v.qtyOnHand), 3) })),
       hasProof: !!b.proofFileId, proofFileId: b.proofFileId, proofNote: b.proofNote, corrections: b.corrections.length,
       costLines: o.withCost ? b.costLines.map((l) => ({ id: l.id, costTypeName: tn.get(l.costTypeId) ?? '—', amount: fixed(D(l.amount), 3), currencyCode: l.currencyCode, commissionAmount: l.commissionAmount ? fixed(D(l.commissionAmount), 3) : null, amountBase: l.amountBase === null ? null : fixed(D(l.amountBase), 6), commissionBase: fixed(D(l.commissionBase ?? '0'), 6), appliesTo: l.appliesTo, day: l.createdAt.toISOString().slice(0, 10) })) : null,

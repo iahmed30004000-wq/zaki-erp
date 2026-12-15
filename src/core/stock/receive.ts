@@ -63,6 +63,18 @@ export function variantsProblem(total: string, variants: { qty: string }[]): str
   return `المجموع ${got.toString()} والدفعة ${want.toString()} — الفرق ${d.abs().toString()}`;
 }
 
+/**
+ * Fix 1b: a receipt is either every line rated or every line waiting for a rate — never half: a rated line would raise the stock in the ledger while the batch has no
+ * value. Returns the sentence when the wallets' currencies are mixed (some with a rate for the day, some without). Used by the save and by the preview, so they agree.
+ */
+export async function mixedRateProblem(client: Client, day: string, walletIds: string[]): Promise<string | null> {
+  if (walletIds.length < 2) return null;
+  const wallets = await client.wallet.findMany({ where: { id: { in: walletIds } }, select: { currencyCode: true } });
+  const checked = await Promise.all([...new Set(wallets.map((w) => w.currencyCode))].map(async (code) => [code, !!(await rateFor(client, day, code))] as const));
+  if (!(checked.some(([, ok]) => ok) && checked.some(([, ok]) => !ok))) return null;
+  return `ما في سعر صرف لـ${checked.filter(([, ok]) => !ok).map(([code]) => code).join('، ')} بهاليوم وباقي الكلف إلها سعر — اكتب سعر الصرف من «أسعار الصرف» أو خلّي كل كلف الدفعة بعملة وحدة`;
+}
+
 async function checkReceipt(tx: Prisma.TransactionClient, input: ReceiveInput) {
   const item = await tx.item.findUnique({ where: { id: input.itemId }, include: { variants: { where: { isActive: true } } } });
   if (!item || !item.isActive) throw new StockError('BAD_INPUT', 'اختار الصنف');
@@ -106,13 +118,9 @@ async function checkReceipt(tx: Prisma.TransactionClient, input: ReceiveInput) {
 export function receiveBatch(client: Client, input: ReceiveInput, userId: string | null) {
   return inTx(client, async (tx) => {
     const c = await checkReceipt(tx, input);
-    // Fix 1b: a receipt is either every line rated or every line waiting for a rate — never half: a rated line would raise the stock in the ledger while the batch has no value
-    if (!input.opening && c.lines.length > 1) {
-      const wallets = await tx.wallet.findMany({ where: { id: { in: c.lines.map((l) => l.walletId) } }, select: { currencyCode: true } });
-      const withRate = await Promise.all([...new Set(wallets.map((w) => w.currencyCode))].map(async (code) => [code, !!(await rateFor(tx, c.day, code))] as const));
-      if (withRate.some(([, ok]) => ok) && withRate.some(([, ok]) => !ok)) {
-        throw new StockError('BAD_INPUT', `ما في سعر صرف لـ${withRate.filter(([, ok]) => !ok).map(([code]) => code).join('، ')} بهاليوم وباقي الكلف إلها سعر — اكتب سعر الصرف من «أسعار الصرف» أو خلّي كل كلف الدفعة بعملة وحدة`);
-      }
+    if (!input.opening) {
+      const mixed = await mixedRateProblem(tx, c.day, c.lines.map((l) => l.walletId));
+      if (mixed) throw new StockError('BAD_INPUT', mixed);
     }
     const at = await momentOf(tx, c.day);
     const [{ n }] = await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('batch_number_seq') AS n`;
@@ -137,7 +145,7 @@ export function receiveBatch(client: Client, input: ReceiveInput, userId: string
       else total = total.plus(p.amountBase).plus(p.commissionBase ?? ZERO);
     }
     // the batch is born `costPending` (the database lets it go priced ONCE, never back): it is released here only when every line has its rate
-    if (waitsForRate) total = ZERO;
+    if (waitsForRate) total = ZERO; // every line waited (a mixed receipt was refused above; this is also the fallback if a rate lands between the check and the post)
     else if (c.lines.length > 0) await tx.batch.update({ where: { id }, data: { valueBase: fixed(total, 6), costPending: false } });
 
     // one RECEIPT move per variant (the value split by quantity, adding up to the batch's), or one for an item without variants
@@ -170,6 +178,10 @@ export async function previewReceipt(client: Client, input: { qty: string; day: 
   const out: ReceiptPreview = { baseCurrency: base, lines: [], total: '0', qty: input.qty, unitCost: null, variantsProblem: null, missing: null, pendingRate: null };
   let total: Dec = ZERO;
   let pending = false;
+  if (input.allowUnrated && !input.opening) {
+    const mixed = await mixedRateProblem(client, input.day, (input.costLines ?? []).filter((l) => l.walletId).map((l) => l.walletId));
+    if (mixed) out.missing = mixed;
+  }
   for (const l of input.costLines ?? []) {
     if (input.opening) {
       // an opening line is already in the base currency: no wallet, no rate, no commission
@@ -191,7 +203,7 @@ export async function previewReceipt(client: Client, input: { qty: string; day: 
         // the receipt screen: it saves anyway, the wallet is true in its own currency, the batch waits for a rate (no guess, no zero)
         assertAmount(l.amount, 'مبلغ الكلفة', { positive: true });
         if (l.commission?.trim()) assertAmount(l.commission, 'العمولة');
-        out.pendingRate = `ما في سعر صرف لـ${wallet.currencyCode} بهاليوم — الدفعة بتنحفظ «بدون سعر» والمبلغ بينسحب من المحفظة بعملتها، وبتنحسب كلفتها لما تكتب السعر من «أسعار الصرف»`;
+        out.pendingRate = `ما في سعر صرف لـ${wallet.currencyCode} بهاليوم — الدفعة بتنحفظ «بدون سعر» والمبلغ بينسحب من المحفظة بعملتها، وبتضل بدون سعر لحد ما تكتب سعر الصرف من «أسعار الصرف» ويتحسب سعرها`;
         pending = true;
         continue;
       }

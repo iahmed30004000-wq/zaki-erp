@@ -55,7 +55,7 @@ export function BatchesPanel({ rows, baseCurrency, wallets, today, canAddCost, a
               {b.proofFileId ? <p className="note"><a href={`/api/stock/proof/${b.proofFileId}`} target="_blank" rel="noreferrer">صورة الاستلام</a></p> : b.proofNote ? <p className="note">بدون صورة: {b.proofNote}</p> : null}
               {canAddCost && b.status !== 'CLOSED' && (
                 <div className="btn-row">
-                  {b.costPending && b.costLines?.some((l) => l.amountBase === null) ? <span className="chip chip-warn">بينتظر سعر الصرف</span> : b.costPending ? <button type="button" className="btn" onClick={() => setOpen({ kind: 'price', row: b })}>اكتب السعر</button> : (
+                  {b.costPending && b.ratePending ? <span className="chip chip-warn">بينتظر سعر الصرف</span> : b.costPending ? <button type="button" className="btn" onClick={() => setOpen({ kind: 'price', row: b })}>اكتب السعر</button> : (
                     <>
                       <button type="button" className="btn" onClick={() => setOpen({ kind: 'cost', row: b })}>أضف كلفة</button>
                       <button type="button" className="btn btn-ghost" onClick={() => setOpen({ kind: 'fix', row: b })}>صحّح السعر</button>

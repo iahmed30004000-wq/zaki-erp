@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { walletBalance } from '@/core/ledger/balance';
+import { sumLines, walletBalance } from '@/core/ledger/balance';
 import { capitalOf } from '@/core/capital/capital';
 import { addVariant, createItem } from '@/core/items/items';
 import { setManualRate, todayOf } from '@/core/rates/rates';
@@ -63,8 +63,11 @@ describe.runIf(hasDb)('a receipt in a currency with no rate waits for the rate (
     // the totals say so (Fix 1d): the wallet total and the capital count the line
     expect((await totalsOf(c(), [syp])).needsRate).toEqual({ lines: 1, currencies: ['SYP'] });
     expect((await capitalOf(c(), { day: today })).needsRate?.currencies).toContain('SYP');
-    // the stock of the batch is outside every cost figure
-    expect((await capitalOf(c(), { day: today })).rows.find((r) => r.key === 'finished')?.amount ?? '0').toMatch(/^0/);
+    // the stock of the batch is outside every cost figure: its RECEIPT move is value 0, and no capital row holds a base value for it
+    const moves = await c().stockMove.findMany({ where: { batchId: b.id } });
+    expect(moves.map((m) => [m.type, m.valueBase.toString()])).toEqual([['RECEIPT', '0']]);
+    expect((await sumLines(c(), { account: 'STOCK_MATERIALS', batchId: b.id })).amountBase.toString()).toBe('0');
+    expect((await sumLines(c(), { account: 'STOCK_MATERIALS', batchId: b.id })).needsRate).toEqual({ lines: 1, currencies: ['SYP'] });
   });
 
   it('a line with a commission waits the same way; a mixed receipt (one currency with a rate, one without) is refused whole — never half a price', async () => {
@@ -100,6 +103,24 @@ describe.runIf(hasDb)('a receipt in a currency with no rate waits for the rate (
     expect(await bad(c().$executeRaw`UPDATE batch_cost_line SET rate = 0.0002, "amountBase" = 0.2, "commissionBase" = 0.01 WHERE id = ${row.id}`)).toMatch(/written once/);
   });
 
+  it('an item with colours waits as a whole (each colour\'s move is value 0); an opening receipt stays rated and released', async () => {
+    const item = await createItem(c(), { name: 'قميص بالليرة', kind: 'PRODUCT', hasVariants: true } as never, user);
+    const v = await Promise.all(['أحمر', 'أزرق'].map((l) => addVariant(c(), item.id, l, [l], user)));
+    const b = await receive(item.id, '10', [line('9000', syp)], { variants: [{ itemVariantId: v[0]!.id, qty: '6' }, { itemVariantId: v[1]!.id, qty: '4' }] });
+    expect(b.costPending).toBe(true);
+    const moves = await c().stockMove.findMany({ where: { batchId: b.id } });
+    expect(moves.map((m) => m.valueBase.toString())).toEqual(['0', '0']);
+    // opening: base currency, no wallet — rated and released exactly as before
+    const o = await receiveBatch(c(), { itemId: await mk('قطع افتتاحية'), warehouseId: wh, day: today, qty: '5', costLines: [{ costTypeId: goods, amount: '50', walletId: '' }], opening: true, proofNote: 'بدون صورة — جرد ورقي قديم' }, user);
+    expect([o.costPending, o.valueBase.toString()]).toEqual([false, '50']);
+  });
+
+  it('the database refuses a cost row with only one of the two figures', async () => {
+    const b = await receive(await mk('قطع للفحص'), '2', [line('10', syp)]);
+    const e = await c().$executeRaw`INSERT INTO batch_cost_line (id, "batchId", "costTypeId", amount, "currencyCode", rate, "amountBase", "appliesTo") VALUES (gen_random_uuid()::text, ${b.id}, ${goods}, 5, 'SYP', 0.0001, NULL, 'ALL_UNITS')`.then(() => null, (x: unknown) => String((x as Error).message));
+    expect(e).toMatch(/rated_together|check/i);
+  });
+
   it('a rate typed for the day first: the same wallet receives rated, as before', async () => {
     await setManualRate(c(), { day: today, code: 'SYP', rate: '0.0001', userId: null });
     const b = await receive(await mk('قطع بعد السعر'), '10', [line('5000', syp)]);
@@ -124,6 +145,9 @@ describe.runIf(hasDb)('a receipt in a currency with no rate waits for the rate (
     expect(open.pendingRate).toContain('EUR');
     expect(open.missing).toBeNull();
     expect(open.unitCost).toBeNull();
+    // a mixed receipt (one currency with a rate, one without) says the same refusal as the save
+    const mixed = await previewReceipt(c(), { qty: '5', day: today, costLines: [line('30', eur), line('5', usd)], allowUnrated: true }, 'USD');
+    expect(mixed.missing).toContain('EUR');
     const old = await previewReceipt(c(), input, 'USD');
     expect(old.missing).toContain('EUR');
     expect(old.pendingRate).toBeNull();
