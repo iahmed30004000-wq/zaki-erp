@@ -6,6 +6,7 @@ import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
 import { RateInputError, baseCurrency, isCode, normCode, parseList, setManualRate } from '@/core/rates/rates';
 import { PROVIDER_LINK_KEY, refreshRates } from '@/core/rates/refresh-job';
+import { rateWaitingSafely, ratingSentence } from '@/core/stock/rating-pass';
 import { getSetting, putSecret, setSetting } from '@/core/settings/settings';
 
 export interface RateState {
@@ -26,8 +27,11 @@ export async function setRate(_prev: RateState, formData: FormData): Promise<Rat
     if (e instanceof RateInputError) return { error: e.message };
     throw e;
   }
+  // Fix 1e: lines that waited for this rate (a receipt from a wallet in this currency) are rated now, and a batch that waited for them is priced
+  const rating = await rateWaitingSafely(db, { code: parsed.data.code, day: parsed.data.day, userId: me.id });
   revalidatePath('/admin/rates');
-  return { ok: true };
+  const note = rating.error ?? ratingSentence(rating.report);
+  return note ? { ok: true, note } : { ok: true };
 }
 
 export async function addCurrency(_prev: RateState, formData: FormData): Promise<RateState> {
@@ -56,6 +60,6 @@ export async function refreshNow(): Promise<RateState> {
   revalidatePath('/admin/rates');
   if (r.status === 'NO_PROVIDER') return { error: 'ما في مصدر مكتوب: اكتب رابط المصدر أول' };
   if (r.status === 'FAILED') return { error: r.reason };
-  if (r.status === 'OK') return { ok: true, note: r.written.length ? 'انجابت الأسعار' : 'ما في عملة بتنجاب تلقائي' };
+  if (r.status === 'OK') return { ok: true, note: r.written.length ? ['انجابت الأسعار', r.rated].filter(Boolean).join(' — ') : 'ما في عملة بتنجاب تلقائي' };
   return { ok: true };
 }

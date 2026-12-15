@@ -8,7 +8,7 @@
  * finished keeps the cost it was frozen with): it is booked as a visible price difference (`EXPENSE ← STOCK`, the expense type named by the setting
  * `stock.priceDifferenceType`), so the wallet, the stock account and the profit all stay true. Open assembly orders are re-priced by the assembly step.
  */
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Batch, Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
 import { type LineInput, post } from '../ledger/post';
 import { baseOf } from '../ledger/unrated';
@@ -49,6 +49,23 @@ export async function totalOf(client: Client, batchId: string): Promise<Dec> {
   return sum([...lines.map((l) => baseOf(l).plus(D(l.commissionBase ?? '0'))), ...corrections.map((c) => D(c.deltaBase))]);
 }
 
+/**
+ * The first price of a batch is known (typed lines, or — Fix 1e — rated at last): what is left carries its share; the share of units that already left is booked as a
+ * price difference, never pushed into a finished cost; units an assembly order took while the lot had no price carry their share into that order. Then the batch is
+ * priced once (`costPending` off), the first correction row and the PRICED move are written.
+ */
+export async function settleFirstPrice(tx: Prisma.TransactionClient, a: { batch: Batch; item: { kind: string }; total: Dec; day: string; userId: string | null }): Promise<{ used: Dec; left: Dec }> {
+  const { batch, total, day, userId } = a;
+  const used = round3(total.minus(takeValue(total, batch.qtyIn, batch.qtyOnHand)));
+  const toOrders = await repriceAssemblyPulls(tx, { batch, total, day, userId, book: bookDifference });
+  await bookDifference(tx, { batch, itemKind: a.item.kind, share: used.minus(toOrders), day, key: `batch-price-diff:${batch.id}:1`, userId });
+  const left = total.minus(used);
+  await tx.batch.update({ where: { id: batch.id }, data: { valueBase: fixed(left, 6), costPending: false } });
+  await tx.batchPriceCorrection.create({ data: { batchId: batch.id, seq: 1, totalBase: fixed(total, 6), deltaBase: '0', reason: 'السعر الأول', createdById: userId } });
+  await writeMove(tx, { at: await momentOf(tx, day), warehouseId: batch.warehouseId, itemId: batch.itemId, batchId: batch.id, type: 'PRICED', qty: '0', valueBase: left, docType: 'BATCH', docId: batch.id, key: `priced:${batch.id}`, userId });
+  return { used, left };
+}
+
 /** The first price of a batch received «بدون سعر». Written once. */
 export function priceBatch(client: Client, input: { batchId: string; lines: CostLineInput[]; day: string }, userId: string | null) {
   return inTx(client, async (tx) => {
@@ -66,15 +83,7 @@ export function priceBatch(client: Client, input: { batchId: string; lines: Cost
       const p = await postCostLine(tx, { batchId: batch.id, itemKind: item.kind, itemId: item.id, warehouseId: batch.warehouseId, day, line, appliesTo: 'ALL_UNITS', userId, memo: `${batch.number} — السعر الأول` });
       total = total.plus(p.amountBase).plus(p.commissionBase);
     }
-    // what is left carries its share; the share of units that already left is booked as a price difference, never pushed into a finished cost
-    const used = round3(total.minus(takeValue(total, batch.qtyIn, batch.qtyOnHand)));
-    // units an assembly order took while the lot had no price carry their share into that order; only the rest is a price difference
-    const toOrders = await repriceAssemblyPulls(tx, { batch, total, day, userId, book: bookDifference });
-    await bookDifference(tx, { batch, itemKind: item.kind, share: used.minus(toOrders), day, key: `batch-price-diff:${batch.id}:1`, userId });
-    const left = total.minus(used);
-    await tx.batch.update({ where: { id: batch.id }, data: { valueBase: fixed(left, 6), costPending: false } });
-    await tx.batchPriceCorrection.create({ data: { batchId: batch.id, seq: 1, totalBase: fixed(total, 6), deltaBase: '0', reason: 'السعر الأول', createdById: userId } });
-    await writeMove(tx, { at: await momentOf(tx, day), warehouseId: batch.warehouseId, itemId: batch.itemId, batchId: batch.id, type: 'PRICED', qty: '0', valueBase: left, docType: 'BATCH', docId: batch.id, key: `priced:${batch.id}`, userId });
+    const { used, left } = await settleFirstPrice(tx, { batch, item, total, day, userId });
     await audit(tx, { userId, action: 'batch.price', entity: 'Batch', entityId: batch.id, after: { total: fixed(total, 6), left: fixed(left, 6), usedShare: fixed(used, 3), day } });
     return { batchId: batch.id, total: fixed(total, 6), valueBase: fixed(left, 6) };
   });

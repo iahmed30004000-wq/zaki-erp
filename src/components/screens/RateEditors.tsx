@@ -50,7 +50,7 @@ export function RateEditButton({ code, day, current, label, history, save }: {
 function RateForm({ code, day, current, save, done }: { code: string; day: string; current: string; save: Act; done: () => void }) {
   const [state, action, pending] = useActionState<RateState, FormData>(async (p, fd) => {
     const r = await save(p, fd);
-    if (r.ok) done();
+    if (r.ok && !r.note) done(); // a note (what the new rate finished) stays on screen until it is read
     return r;
   }, {});
   return (
@@ -66,7 +66,9 @@ function RateForm({ code, day, current, save, done }: { code: string; day: strin
       </div>
       <p className="note">السعر اللي بتكتبه بيمشي على هاليوم وبيغلب السعر التلقائي. القيود اللي انسجلت قبل ما بتتغيّر.</p>
       {state.error && <p className="err" role="alert">{state.error}</p>}
-      <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'احفظ السعر'}</button>
+      {state.ok && state.note && <p className="note" role="status">انحفظ السعر. {state.note}</p>}
+      {/* one main button: «احفظ السعر», and once the note is shown, «تمام» closes the sheet */}
+      <button className="btn btn-primary" type={state.ok && state.note ? 'button' : 'submit'} disabled={pending} onClick={state.ok && state.note ? done : undefined}>{pending ? 'لحظة…' : state.ok && state.note ? 'تمام' : 'احفظ السعر'}</button>
     </form>
   );
 }
