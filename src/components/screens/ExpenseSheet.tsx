@@ -225,10 +225,14 @@ export function ExpenseSheet({ wallets, tree, types, today, baseCurrency, action
         <section aria-label="وين بينزل هالمصروف" style={{ display: 'grid', gap: 8 }}>
           <h3 style={{ fontSize: 16, color: 'var(--sys-heading)' }}>وين بينزل هالمصروف</h3>
           {shown.preview && f.amount.trim() ? (
-            <>
-              <p className="note">بعملة الحساب (<bdi dir="ltr">{baseCurrency}</bdi>): <b><bdi dir="ltr">{fig(shown.preview.baseAmount)}</bdi></b></p>
-              <SplitLines rows={shown.preview.rows} />
-            </>
+            shown.preview.baseAmount === null ? (
+              <p className="note" role="status">⚠️ {shown.preview.pendingRate}</p>
+            ) : (
+              <>
+                <p className="note">بعملة الحساب (<bdi dir="ltr">{baseCurrency}</bdi>): <b><bdi dir="ltr">{fig(shown.preview.baseAmount)}</bdi></b></p>
+                <SplitLines rows={shown.preview.rows} />
+              </>
+            )
           ) : (
             <p className="note" role="status">{!f.amount.trim() ? 'اكتب المبلغ وبتشوف وين بينزل' : shown.hint ?? 'لحظة…'}</p>
           )}

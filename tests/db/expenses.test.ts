@@ -152,14 +152,16 @@ describe.runIf(hasDb)('expenses and their split down the levels (real Postgres)'
     await expect(setStoreWarehouses(c(), 'st-a', ['nope'], user)).rejects.toThrow('مو موجود');
   });
 
-  it('refuses a future day, a zero amount, a stopped wallet, a missing node and a missing rate', async () => {
+  it('refuses a future day, a zero amount, a stopped wallet and a missing node (a missing rate now waits)', async () => {
     const next = new Date(dayToDate(today).getTime() + 3 * 86_400_000).toISOString().slice(0, 10);
     await expect(createExpense(c(), input({ amount: '5', day: next }), user)).rejects.toThrow('بالمستقبل');
     await expect(createExpense(c(), input({ amount: '0' }), user)).rejects.toThrow('أكبر من صفر');
     await expect(createExpense(c(), input({ amount: '5', level: 'COUNTRY' }), user)).rejects.toThrow('اختار البلد');
     await expect(createExpense(c(), input({ amount: '5', level: 'STORE', storeId: 'nope' }), user)).rejects.toThrow('اختار المتجر');
     const jod = (await createWallet(c(), { name: 'محفظة بعملة بلا سعر', currencyCode: 'JOD', kind: 'BANK', countryId: c1, storeIds: [] }, user)).id;
-    await expect(createExpense(c(), input({ amount: '5', walletId: jod }), user)).rejects.toThrow();
+    // 1c-2: a wallet whose currency has no rate no longer refuses — the expense is saved and waits for the rate (see unrated-expense.test.ts)
+    const waiting = await createExpense(c(), input({ amount: '5', walletId: jod }), user);
+    expect(await c().expenseAllocation.count({ where: { expenseId: waiting.id } })).toBe(0);
     await c().wallet.update({ where: { id: wallet }, data: { isActive: false } });
     await expect(createExpense(c(), input({ amount: '5' }), user)).rejects.toThrow('موقوفة');
     await c().wallet.update({ where: { id: wallet }, data: { isActive: true } });

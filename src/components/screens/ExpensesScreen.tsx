@@ -32,11 +32,11 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, wallets, types, 
   canVoid: boolean;
   create: FormAction;
   preview: (fd: FormData) => Promise<{ preview?: Preview; hint?: string }>;
-  explain: (id: string) => Promise<{ rows: TreeRow[]; baseAmount: string } | { error: string }>;
+  explain: (id: string) => Promise<{ rows: TreeRow[]; baseAmount: string | null } | { error: string }>;
   voidIt: (id: string, prev: ExpenseState, fd: FormData) => Promise<ExpenseState>;
 }) {
   const [sheet, setSheet] = useState<'new' | 'filters' | null>(null);
-  const [why, setWhy] = useState<{ row: ExpenseListRow; rows?: TreeRow[]; base?: string; error?: string } | null>(null);
+  const [why, setWhy] = useState<{ row: ExpenseListRow; rows?: TreeRow[]; base?: string | null; error?: string } | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
   const [, start] = useTransition();
   const active = Object.values(filters).filter(Boolean).length;
@@ -64,6 +64,7 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, wallets, types, 
                 <b><bdi dir="ltr">{fig(r.amount)} {r.currencyCode}</bdi></b>
               </div>
               {r.voided && <span className="chip chip-warn">ملغي</span>}
+              {r.ratePending && !r.voided && <span className="chip chip-warn">بينتظر سعر الصرف</span>}
               <details>
                 <summary>تفاصيل</summary>
                 <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
@@ -146,6 +147,7 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, wallets, types, 
             <p><b>{why.row.typeName}</b> · <bdi dir="ltr">{fig(why.row.amount)} {why.row.currencyCode}</bdi><br /><small className="note">انكتب على: {why.row.levelLabel === 'عام' ? 'كل البلدان' : why.row.where}</small></p>
             {why.error ? <p className="err" role="alert">{why.error}</p> : why.rows ? (
               <>
+                {why.row.ratePending && !why.error && <p className="note">⚠️ بينتظر سعر الصرف: بينقسم على المتاجر لما تكتب السعر. 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>}
                 {why.base && <p className="note">بعملة الحساب (<bdi dir="ltr">{baseCurrency}</bdi>): <b><bdi dir="ltr">{fig(why.base)}</bdi></b></p>}
                 <SplitLines rows={why.rows} />
               </>

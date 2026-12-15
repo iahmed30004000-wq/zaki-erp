@@ -197,3 +197,6 @@ Each line: what · where it was seen · why it was not done now.
 - Entries left unrated on purpose (`skipped`) are looked at again by every broad run: more than ~5000 of them would starve newer ones (the cursor protects one run, not the next).
 - `rateWaitingSafely` takes the client it is given: pass `db`, never an open transaction (a swallowed database error would leave that transaction aborted).
 - `journal_line_unrated_idx` (0023) is a partial index Prisma's schema cannot declare; the migration linter accepts it, and `CREATE INDEX` is not `CONCURRENTLY` (a brief write lock on a table that is small today).
+
+- **For Ahmad — transfer between two currencies with no rate (proposal, no code):** one intermediate (clearing) account per currency, so each currency balances by itself: wallet A −X SYP ↔ clearing +X SYP, and wallet B +Y JOD ↔ clearing −Y JOD; the clearing accounts net out when the rate is typed.
+- **From 1c-2 (noticed, not fixed):** the ads approval's `spreadCommission` still refuses an unrated commission; a waiting expense is outside allocation-based totals until rated (it is noted, never guessed); the same «ما في سعر» refusal remains on damage/settlement, statements and cross-currency transfers (next pieces, after Ahmad's word).

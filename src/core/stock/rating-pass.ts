@@ -15,7 +15,8 @@ import { LedgerError } from '../ledger/errors';
 import { type EntrySkipped, rateEntries } from '../ledger/rating';
 import { D, fixed } from '../money/decimal';
 import { round6 } from '../money/round';
-import { todayOf } from '../rates/rates';
+import { rebuildAllocations } from '../expenses/expenses';
+import { dateToDay, todayOf } from '../rates/rates';
 import { StockError } from './errors';
 import { getSetting } from '../settings/settings';
 import { settleFirstPrice, totalOf } from './pricing';
@@ -28,6 +29,8 @@ export interface RatingReport {
   lines: number;
   /** Cost rows of batches that got their rate. */
   costRows: number;
+  /** Fix 1c: expenses that were saved waiting for a rate and are spread over the tree now. */
+  expenses: number;
   /** Batches that left «بدون سعر» now, each with the value it carries on. */
   released: { batchId: string; number: string; valueBase: string }[];
   /** Batches whose rows are rated but which could not be priced yet, with the reason in words. */
@@ -40,12 +43,13 @@ export interface RatingReport {
   next: string | null;
 }
 
-export const emptyReport = (): RatingReport => ({ entries: 0, lines: 0, costRows: 0, released: [], waiting: [], skipped: [], more: false, next: null });
+export const emptyReport = (): RatingReport => ({ entries: 0, lines: 0, costRows: 0, expenses: 0, released: [], waiting: [], skipped: [], more: false, next: null });
 
 /** One sentence for the screen that typed the rate; null when the pass had nothing to do. */
 export function ratingSentence(r: RatingReport): string | null {
   const parts: string[] = [];
   if (r.lines > 0) parts.push(`اتسعّرت ${r.lines} حركة كانت بتنتظر السعر`);
+  if (r.expenses > 0) parts.push(`وانقسم ${r.expenses} مصروف على المتاجر`);
   if (r.released.length > 0) parts.push(`وانفتحت ${r.released.length} دفعة (انحسب سعرها)`);
   if (r.waiting.length > 0) parts.push(`و${r.waiting.length} دفعة لسا ما انفتحت: ${r.waiting[0]!.why}`);
   if (r.more) parts.push('وفي كمان حركات بتنتظر — اكتب السعر أو اجلب الأسعار مرة ثانية');
@@ -87,6 +91,13 @@ async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: s
       report.costRows += 1;
     }
 
+    // expenses saved while their currency had no rate: spread them now (their month is rebuilt; the rebuild skips what still waits)
+    if (rated.length > 0) {
+      const spent = await tx.expense.findMany({ where: { entryId: { in: rated.map((r) => r.entryId) } }, select: { occurredOn: true } });
+      for (const month of new Set(spent.map((e) => dateToDay(e.occurredOn).slice(0, 7)))) await rebuildAllocations(tx, month);
+      report.expenses = spent.length;
+    }
+
     const day = await todayOf(tx);
     for (const batchId of [...batchIds].sort()) {
       await tx.$executeRaw`SELECT id FROM batch WHERE id = ${batchId} FOR UPDATE`;
@@ -118,7 +129,7 @@ async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: s
       }
     }
 
-    if (report.entries + report.released.length + report.waiting.length + report.skipped.length === 0) return report; // nothing waited: nothing to write
+    if (report.entries + report.expenses + report.released.length + report.waiting.length + report.skipped.length === 0) return report; // nothing waited: nothing to write
     await audit(tx, { userId: opts.userId ?? null, action: 'rate.rating_pass', entity: 'ExchangeRate', entityId: `${opts.day ?? 'all'}:${opts.code ?? 'all'}`, after: { entries: report.entries, lines: report.lines, costRows: report.costRows, released: report.released.length, waiting: report.waiting.length, skipped: report.skipped.length } });
     return report;
 }
@@ -134,6 +145,7 @@ export async function rateWaitingSafely(client: Client, opts: { code?: string; d
       total.entries += r.entries;
       total.lines += r.lines;
       total.costRows += r.costRows;
+      total.expenses += r.expenses;
       total.released.push(...r.released);
       total.waiting.push(...r.waiting);
       total.skipped.push(...r.skipped);
