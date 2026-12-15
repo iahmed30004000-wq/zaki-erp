@@ -207,3 +207,6 @@ Each line: what · where it was seen · why it was not done now.
 - **Done (16/12):** a typed rate far from the last known one (setting `rates.confirmJumpPercent`, default 30, 0 = off) asks «أكّد وسجّل» first (`rates/jump.ts`).
 - **Done (16/12):** the damage sheet and the receivables sheet say «بينتظر سعر الصرف» after saving (`pendingRate` → `note`).
 - **Done (16/12):** the transfers screen now says «بينتظر سعر الصرف» (`TransferRow.ratePending`).
+
+- **Done 16/12:** the ad commission now rates with its top-up (#61); `expense_allocation` has its unique key (#62, migration 0025, not for ITEM rows: a store linked to two warehouses is reached twice and gets its item rows once per path); the switch «سعّر المنتظر بالسعر التلقائي» (#63, `rates.rateWaitingByAuto`, on = as always).
+- **Noticed, not fixed (16/12):** `tests/db/capital.test.ts › the nightly snapshot is kept once…` failed once in a full local run and once alone, then passed five times in a row: a flake under load, not a time-of-day one. If it reds in CI, rerun first. The OMS `ads.manual_spend` has no cancel/correction event: a corrected hand-written spend arrives as a second pending day (a person approves each, so no money moves twice by itself).
