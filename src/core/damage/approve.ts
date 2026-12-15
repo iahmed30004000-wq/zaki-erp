@@ -186,7 +186,7 @@ function approveIn(client: Client, d: Decision, userId: string) {
           { account: 'INCOME_OTHER', amount: `-${sold!}`, currencyCode: wallet!.currencyCode, ...dims }
         );
       }
-      entryId = (await post(tx, { key: `damage:${o!.id}`, occurredOn: day, docType: 'DAMAGE', docId: o!.id, memo: `${o!.number} — ${reason.name}`, createdById: userId, lines })).entry.id;
+      entryId = (await post(tx, { key: `damage:${o!.id}`, occurredOn: day, docType: 'DAMAGE', docId: o!.id, memo: `${o!.number} — ${reason.name}`, createdById: userId, lines, allowUnrated: true })).entry.id;
     }
 
     // the units that go to be re-made
