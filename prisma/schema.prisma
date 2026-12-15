@@ -733,6 +733,7 @@ model Expense {
 }
 
 /// Where an expense lands, level by level, for one month: derived, rebuilt on change and nightly (02 §5.6). Never summed with the expense itself.
+/// The unique index `expense_allocation_share_key` (expense, level, node, parent; not for ITEM rows) lives only in migration 0025: Prisma cannot declare an expression index, so never drop it from a diff.
 model ExpenseAllocation {
   id         String   @id @default(uuid())
   expenseId  String
