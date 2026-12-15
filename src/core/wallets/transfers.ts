@@ -7,7 +7,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
-import { LedgerError } from '../ledger/errors';
 import { type LineInput, post } from '../ledger/post';
 import { reverse } from '../ledger/reverse';
 import { type Dec, D, Decimal, fixed } from '../money/decimal';
@@ -79,12 +78,7 @@ export function createTransfer(client: Client, input: NewTransfer, userId: strin
     const base = await baseCurrency(tx);
     const rateA = await rateFor(tx, day, from.currencyCode);
     const rateB = await rateFor(tx, day, to.currencyCode);
-    for (const [r, code] of [[rateA, from.currencyCode], [rateB, to.currencyCode]] as const) {
-      if (!r) throw new LedgerError('RATE_REQUIRED', `ما في سعر صرف لـ${code} بتاريخ ${day} — اكتب السعر من شاشة أسعار الصرف`, { day, currency: code });
-    }
-    const outBase = round6(D(out).times(rateA!.rate));
-    const inBase = round6(d.amountIn.times(rateB!.rate));
-    const fx = outBase.minus(inBase);
+    const waiting = !rateA || !rateB; // Fix 1c-4: a currency with no rate no longer stops the transfer — it is saved unrated and the rating pass finishes it
 
     const id = randomUUID();
     const number = await nextTransferNumber(tx);
@@ -92,11 +86,24 @@ export function createTransfer(client: Client, input: NewTransfer, userId: strin
       { account: 'WALLET', amount: `-${out}`, currencyCode: from.currencyCode, walletId: from.id, countryId: from.countryId },
       { account: 'WALLET', amount: fixed(d.amountIn, 3), currencyCode: to.currencyCode, walletId: to.id, countryId: to.countryId },
     ];
-    if (!fx.isZero()) {
-      // An amount has three places, a base figure six: a line of ±0.001 at the rate that makes its base amount the exact difference.
-      const code = from.currencyCode !== base ? from.currencyCode : to.currencyCode;
-      const walletId = code === from.currencyCode ? from.id : to.id;
-      lines.push({ account: 'FX_DIFF', amount: fx.isNegative() ? '-0.001' : '0.001', currencyCode: code, rate: fx.abs().times(1000).toString(), walletId });
+    if (waiting) {
+      // Each currency balances by itself through «فرق صرف» (+out, −in); once both rates exist the base total of those two lines is exactly the difference the rated path writes.
+      if (!same) {
+        lines.push(
+          { account: 'FX_DIFF', amount: fixed(D(out), 3), currencyCode: from.currencyCode, walletId: from.id },
+          { account: 'FX_DIFF', amount: `-${fixed(d.amountIn, 3)}`, currencyCode: to.currencyCode, walletId: to.id }
+        );
+      }
+    } else {
+      const outBase = round6(D(out).times(rateA!.rate));
+      const inBase = round6(d.amountIn.times(rateB!.rate));
+      const fx = outBase.minus(inBase);
+      if (!fx.isZero()) {
+        // An amount has three places, a base figure six: a line of ±0.001 at the rate that makes its base amount the exact difference.
+        const code = from.currencyCode !== base ? from.currencyCode : to.currencyCode;
+        const walletId = code === from.currencyCode ? from.id : to.id;
+        lines.push({ account: 'FX_DIFF', amount: fx.isNegative() ? '-0.001' : '0.001', currencyCode: code, rate: fx.abs().times(1000).toString(), walletId });
+      }
     }
     if (!D(commission).isZero()) {
       const expenseTypeId = await commissionTypeId(tx, input.commissionType);
@@ -105,7 +112,7 @@ export function createTransfer(client: Client, input: NewTransfer, userId: strin
         { account: 'WALLET', amount: `-${commission}`, currencyCode: from.currencyCode, isCommission: true, walletId: from.id, countryId: from.countryId }
       );
     }
-    const { entry } = await post(tx, { key: `wallet-transfer:${id}`, occurredOn: day, docType: 'WALLET_TRANSFER', docId: id, number, memo: clean(input.note) || undefined, createdById: userId, lines });
+    const { entry } = await post(tx, { key: `wallet-transfer:${id}`, occurredOn: day, docType: 'WALLET_TRANSFER', docId: id, number, memo: clean(input.note) || undefined, createdById: userId, lines, allowUnrated: true });
     const row = await tx.walletTransfer.create({
       data: { id, number, fromWalletId: from.id, toWalletId: to.id, amountOut: out, amountIn: fixed(d.amountIn, 3), rate: d.rate.toString(), commission, occurredOn: dayToDate(day), note: clean(input.note) || null, entryId: entry.id, createdById: userId },
     });
