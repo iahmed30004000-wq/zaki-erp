@@ -198,7 +198,7 @@ describe.runIf(hasDb)('wallets, movements, transfers and the daily closing (real
     await expect(c().$executeRawUnsafe(`UPDATE wallet_transfer SET note = 'x' WHERE id = '${t.id}'`)).rejects.toThrow('written once');
   });
 
-  it('a transfer is refused when it makes no sense: the same wallet, both figures, no figure, a rate-less day', async () => {
+  it('a transfer is refused when it makes no sense: the same wallet, both figures, no figure (a rate-less day now waits: see unrated-transfer.test.ts)', async () => {
     const a = await wallet('تحويل س1', 'JOD', jo, [], 'BANK');
     const b = await wallet('تحويل س2', 'JOD', jo, [], 'BANK');
     const usd = await wallet('تحويل دولار', 'USD', jo, [], 'BANK');
@@ -206,7 +206,6 @@ describe.runIf(hasDb)('wallets, movements, transfers and the daily closing (real
     await refuse(createTransfer(c(), { fromWalletId: a.id, toWalletId: usd.id, amountOut: '1', rate: '1.4', amountIn: '1.4', day: today }, user), 'امسح واحد منهم');
     await refuse(createTransfer(c(), { fromWalletId: a.id, toWalletId: usd.id, amountOut: '1', day: today }, user), 'اكتب السعر أو المبلغ الواصل');
     await refuse(createTransfer(c(), { fromWalletId: a.id, toWalletId: b.id, amountOut: '10', amountIn: '9', day: today }, user), 'بيساوي الطالع');
-    await expect(createTransfer(c(), { fromWalletId: a.id, toWalletId: usd.id, amountOut: '1', rate: '1.4', day: addDays(today, -40) }, user)).rejects.toBeInstanceOf(LedgerError);
     const t = await createTransfer(c(), { fromWalletId: a.id, toWalletId: b.id, amountOut: '10', day: today }, user);
     expect(t.amountIn.toString()).toBe('10');
     expect(await c().journalLine.count({ where: { entryId: t.entryId, account: 'FX_DIFF' } })).toBe(0);
