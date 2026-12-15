@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
 import { RateInputError, baseCurrency, isCode, normCode, parseList, setManualRate } from '@/core/rates/rates';
+import { checkRateJump } from '@/core/rates/jump';
 import { PROVIDER_LINK_KEY, refreshRates } from '@/core/rates/refresh-job';
 import { rateWaitingSafely, ratingSentence } from '@/core/stock/rating-pass';
 import { getSetting, putSecret, setSetting } from '@/core/settings/settings';
@@ -13,6 +14,10 @@ export interface RateState {
   error?: string;
   ok?: boolean;
   note?: string;
+  /** The typed rate is far from the last known one: say it, and save only when the person confirms. */
+  confirm?: string;
+  /** What was asked about (day, currency, rate): sent back with «أكّد وسجّل», so a changed figure is asked again. */
+  confirmKey?: string;
 }
 
 const SetRate = z.object({ code: z.string(), day: z.string(), rate: z.string() });
@@ -21,6 +26,11 @@ export async function setRate(_prev: RateState, formData: FormData): Promise<Rat
   const me = await requirePermission('rates.manage');
   const parsed = SetRate.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: 'اكتب السعر' };
+  const key = `${parsed.data.day}|${parsed.data.code}|${parsed.data.rate.trim()}`;
+  if (String(formData.get('confirm') ?? '') !== key) {
+    const jump = await checkRateJump(db, parsed.data);
+    if (jump.needsConfirm) return { confirm: jump.sentence, confirmKey: key };
+  }
   try {
     await setManualRate(db, { ...parsed.data, userId: me.id });
   } catch (e) {

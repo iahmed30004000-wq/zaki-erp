@@ -22,6 +22,8 @@ export const SETTING_DEFAULTS = {
   'rates.manualOnly': 'SYP',
   /** An automatic rate older than this many days is flagged on the screen. */
   'rates.staleDays': 3,
+  /** A typed rate that differs from the last known one of that currency by more than this percent asks «are you sure?» before it is saved (it rates every waiting movement of the day for good). 0 = never ask. */
+  'rates.confirmJumpPercent': 30,
   /** Bookkeeping of the daily fetch: when it was last tried, and the last failure (empty = none). Written by the job only. */
   'rates.attemptedAt': '',
   'rates.lastError': '',
