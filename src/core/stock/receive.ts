@@ -138,14 +138,18 @@ export function receiveBatch(client: Client, input: ReceiveInput, userId: string
     // Fix 1b: a wallet whose currency has no rate for the day does not refuse the receipt. Its line is written unrated (the wallet is true in its own currency at once)
     // and the batch waits `costPending` — outside every cost figure and the capital, value 0 — until the rating pass gives the line its rate. Never a guessed rate.
     let waitsForRate = false;
+    let ratedLines = 0;
     for (const line of c.lines) {
       const where = { batchId: id, itemKind: c.item.kind, itemId: c.item.id, warehouseId: c.wh.id, day: c.day, line, userId, memo: `${number} — ${c.item.name}` };
       const p = input.opening ? await postOpeningCostLine(tx, where) : await postCostLineMayBeUnrated(tx, { ...where, appliesTo: 'ALL_UNITS' });
       if (p.amountBase === null) waitsForRate = true;
-      else total = total.plus(p.amountBase).plus(p.commissionBase ?? ZERO);
+      else ratedLines += 1;
+      if (p.amountBase !== null) total = total.plus(p.amountBase).plus(p.commissionBase ?? ZERO);
     }
     // the batch is born `costPending` (the database lets it go priced ONCE, never back): it is released here only when every line has its rate
-    if (waitsForRate) total = ZERO; // every line waited (a mixed receipt was refused above; this is also the fallback if a rate lands between the check and the post)
+    // a rate typed between the mixed check and the post would leave a half-priced batch: refuse, the transaction rolls back
+    if (waitsForRate && ratedLines > 0) throw new StockError('BAD_INPUT', 'سعر الصرف تغيّر أثناء الحفظ — جرّب مرة ثانية.');
+    if (waitsForRate) total = ZERO; // every line waited
     else if (c.lines.length > 0) await tx.batch.update({ where: { id }, data: { valueBase: fixed(total, 6), costPending: false } });
 
     // one RECEIPT move per variant (the value split by quantity, adding up to the batch's), or one for an item without variants
@@ -179,7 +183,7 @@ export async function previewReceipt(client: Client, input: { qty: string; day: 
   let total: Dec = ZERO;
   let pending = false;
   if (input.allowUnrated && !input.opening) {
-    const mixed = await mixedRateProblem(client, input.day, (input.costLines ?? []).filter((l) => l.walletId).map((l) => l.walletId));
+    const mixed = await mixedRateProblem(client, input.day, (input.costLines ?? []).filter((l) => l.walletId && l.amount.trim()).map((l) => l.walletId));
     if (mixed) out.missing = mixed;
   }
   for (const l of input.costLines ?? []) {
