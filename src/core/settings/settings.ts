@@ -24,6 +24,8 @@ export const SETTING_DEFAULTS = {
   'rates.staleDays': 3,
   /** A typed rate that differs from the last known one of that currency by more than this percent asks «are you sure?» before it is saved (it rates every waiting movement of the day for good). 0 = never ask. */
   'rates.confirmJumpPercent': 30,
+  /** Movements that wait for a rate are rated with the fetched (automatic) rate when no typed one exists. Off = only a rate the owner typed rates them (they keep waiting). On is what the system always did. */
+  'rates.rateWaitingByAuto': true,
   /** Bookkeeping of the daily fetch: when it was last tried, and the last failure (empty = none). Written by the job only. */
   'rates.attemptedAt': '',
   'rates.lastError': '',

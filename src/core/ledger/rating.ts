@@ -39,7 +39,7 @@ export interface RateEntriesResult {
 export const ENTRIES_PER_PASS = 200;
 
 /** Rates the waiting lines. `code` and `day` narrow it to what one typed rate can reach (the entry's own day, or its original's for a reversal). */
-export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?: string; day?: string; limit?: number; afterSeq?: string } = {}): Promise<RateEntriesResult> {
+export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?: string; day?: string; limit?: number; afterSeq?: string; typedOnly?: boolean } = {}): Promise<RateEntriesResult> {
   const code = filter.code ? normCode(filter.code) : undefined;
   if (code !== undefined && !isCode(code)) return { rated: [], skipped: [], more: false, lastSeq: null };
   if (filter.day !== undefined && !isDay(filter.day)) return { rated: [], skipped: [], more: false, lastSeq: null };
@@ -57,7 +57,11 @@ export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?:
   const known = new Map<string, Dec | null>();
   const rateOn = async (day: string, cur: string) => {
     const k = `${day}|${cur}`;
-    if (!known.has(k)) known.set(k, (await rateFor(tx, day, cur))?.rate ?? null);
+    if (!known.has(k)) {
+      const found = await rateFor(tx, day, cur);
+      // «typed only»: a fetched rate does not rate what waits (the owner's switch)
+      known.set(k, found && (!filter.typedOnly || found.kind === 'MANUAL' || found.kind === 'FIXED') ? found.rate : null);
+    }
     return known.get(k)!;
   };
 

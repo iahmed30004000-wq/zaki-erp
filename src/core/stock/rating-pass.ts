@@ -69,7 +69,8 @@ async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: s
     // one pass at a time: two typed rates at once must not both release the same batch
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('rating-pass'))`;
     const report = emptyReport();
-    const { rated, skipped, more, lastSeq } = await rateEntries(tx, { code: opts.code, day: opts.day, afterSeq: opts.afterSeq });
+    const typedOnly = !(await getSetting(tx, 'rates.rateWaitingByAuto'));
+    const { rated, skipped, more, lastSeq } = await rateEntries(tx, { code: opts.code, day: opts.day, afterSeq: opts.afterSeq, typedOnly });
     report.skipped = skipped;
     report.more = more;
     report.next = more ? lastSeq : null;
