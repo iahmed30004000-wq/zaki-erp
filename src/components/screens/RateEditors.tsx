@@ -112,10 +112,11 @@ function AddForm({ add, done }: { add: Act; done: () => void }) {
 }
 
 /** The provider's link: written once, never shown again — only its last four characters. */
-export function ProviderButton({ hint, save, refresh, lastError }: { hint: string | null; save: Act; refresh: Act; lastError: string }) {
+export function ProviderButton({ hint, save, refresh, lastError, autoRating, saveAuto }: { hint: string | null; save: Act; refresh: Act; lastError: string; autoRating: boolean; saveAuto: Act }) {
   const [open, setOpen] = useState(false);
   const [sState, sAction, sPending] = useActionState<RateState, FormData>(save, {});
   const [rState, rAction, rPending] = useActionState<RateState, FormData>(refresh, {});
+  const [aState, aAction, aPending] = useActionState<RateState, FormData>(saveAuto, {});
   return (
     <>
       <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>مصدر الأسعار التلقائي</button>
@@ -136,6 +137,16 @@ export function ProviderButton({ hint, save, refresh, lastError }: { hint: strin
             {rState.error && <p className="err" role="alert">{rState.error}</p>}
             {rState.ok && <p className="note" role="status">{rState.note ?? 'تم'}</p>}
             <button className="btn" type="submit" disabled={rPending || !hint}>{rPending ? 'لحظة…' : 'جيب الأسعار هلق'}</button>
+          </form>
+          <form action={aAction} style={{ display: 'grid', gap: 10, borderTop: '1px solid var(--sys-border)', paddingTop: 14 }}>
+            <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <input type="checkbox" name="on" defaultChecked={autoRating} />
+              <span>سعّر الحركات المنتظرة بالسعر التلقائي</span>
+            </label>
+            <p className="note">إذا طفيته، الحركة اللي بتنتظر سعر الصرف بتضل منتظرة لحد ما تكتب سعرها بإيدك.</p>
+            {aState.error && <p className="err" role="alert">{aState.error}</p>}
+            {aState.ok && <p className="note" role="status">{aState.note ?? 'انحفظ'}</p>}
+            <button className="btn" type="submit" disabled={aPending}>احفظ</button>
           </form>
         </Sheet>
       )}

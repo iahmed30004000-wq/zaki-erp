@@ -6,7 +6,7 @@ import { db } from '@/core/db';
 import { baseCurrency, rateHistory, rateRows, todayOf } from '@/core/rates/rates';
 import { refreshRates } from '@/core/rates/refresh-job';
 import { getSetting, secretStatus } from '@/core/settings/settings';
-import { addCurrency, refreshNow, saveProvider, setRate } from './actions';
+import { addCurrency, refreshNow, saveAutoRating, saveProvider, setRate } from './actions';
 
 // Clarity check. Seen first: سعر كل عملة اليوم · Behind a tap: الأيام اللي فاتت، وكتابة سعر يدوي، ورابط المصدر.
 export default async function RatesPage() {
@@ -19,7 +19,7 @@ export default async function RatesPage() {
   });
   const rows = await rateRows(db, day);
   const histories = new Map(await Promise.all(rows.filter((r) => r.code !== base).map(async (r) => [r.code, await rateHistory(db, r.code, 15)] as const)));
-  const [provider, lastError] = await Promise.all([secretStatus(db, 'rates.providerUrl'), getSetting(db, 'rates.lastError')]);
+  const [provider, lastError, autoRating] = await Promise.all([secretStatus(db, 'rates.providerUrl'), getSetting(db, 'rates.lastError'), getSetting(db, 'rates.rateWaitingByAuto')]);
   return (
     <div className="page">
       <div className="page-head">
@@ -31,7 +31,7 @@ export default async function RatesPage() {
       {canEdit && (
         <div className="btn-row">
           <AddCurrencyButton add={addCurrency} primary />
-          <ProviderButton hint={provider.hint} save={saveProvider} refresh={refreshNow} lastError={lastError} />
+          <ProviderButton hint={provider.hint} save={saveProvider} refresh={refreshNow} lastError={lastError} autoRating={autoRating} saveAuto={saveAutoRating} />
         </div>
       )}
       <section aria-label="الأسعار">

@@ -73,3 +73,14 @@ export async function refreshNow(): Promise<RateState> {
   if (r.status === 'OK') return { ok: true, note: r.written.length ? ['انجابت الأسعار', r.rated].filter(Boolean).join(' — ') : 'ما في عملة بتنجاب تلقائي' };
   return { ok: true };
 }
+
+export async function saveAutoRating(_prev: RateState, formData: FormData): Promise<RateState> {
+  const me = await requirePermission('rates.manage');
+  const on = formData.get('on') === 'on';
+  await setSetting(db, 'rates.rateWaitingByAuto', on, me.id);
+  // turning it on rates what the fetched rates can already reach
+  const rating = on ? await rateWaitingSafely(db, { userId: me.id }) : null;
+  revalidatePath('/admin/rates');
+  const note = rating ? (rating.error ?? ratingSentence(rating.report)) : null;
+  return note ? { ok: true, note } : { ok: true };
+}
