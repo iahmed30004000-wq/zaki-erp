@@ -859,6 +859,7 @@ model BatchCostLine {
   batch            Batch    @relation(fields: [batchId], references: [id])
 
   @@index([batchId])
+  @@index([journalEntryId])
   @@map("batch_cost_line")
 }
 

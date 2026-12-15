@@ -35,9 +35,13 @@ export interface RatingReport {
   waiting: { batchId: string; number: string; why: string }[];
   /** Entries left unrated on purpose: they would not add up to zero. */
   skipped: EntrySkipped[];
+  /** The pass stopped at its cap; the safe wrapper runs it again. */
+  more: boolean;
+  /** Where the next pass continues (`afterSeq`). */
+  next: string | null;
 }
 
-export const emptyReport = (): RatingReport => ({ entries: 0, lines: 0, costRows: 0, released: [], waiting: [], skipped: [] });
+export const emptyReport = (): RatingReport => ({ entries: 0, lines: 0, costRows: 0, released: [], waiting: [], skipped: [], more: false, next: null });
 
 /** One sentence for the screen that typed the rate; null when the pass had nothing to do. */
 export function ratingSentence(r: RatingReport): string | null {
@@ -50,13 +54,21 @@ export function ratingSentence(r: RatingReport): string | null {
 }
 
 /** Rates what waits. `code`/`day` narrow it to the rate that was just written; without them it looks at everything that waits. */
-export function rateWaiting(client: Client, opts: { code?: string; day?: string; userId?: string | null } = {}): Promise<RatingReport> {
-  return inTx(client, async (tx) => {
+export function rateWaiting(client: Client, opts: { code?: string; day?: string; userId?: string | null; afterSeq?: string } = {}): Promise<RatingReport> {
+  const run = (tx: Prisma.TransactionClient) => pass(tx, opts);
+  // a bounded pass (ENTRIES_PER_PASS) in its own transaction, with room above Prisma's 5 s default for the locks and the trigger checks at commit
+  return '$transaction' in client ? (client as PrismaClient).$transaction(run, { timeout: 60_000, maxWait: 10_000 }) : run(client as Prisma.TransactionClient);
+}
+
+async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: string; userId?: string | null; afterSeq?: string }): Promise<RatingReport> {
+  {
     // one pass at a time: two typed rates at once must not both release the same batch
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('rating-pass'))`;
     const report = emptyReport();
-    const { rated, skipped } = await rateEntries(tx, { code: opts.code, day: opts.day });
+    const { rated, skipped, more, lastSeq } = await rateEntries(tx, { code: opts.code, day: opts.day, afterSeq: opts.afterSeq });
     report.skipped = skipped;
+    report.more = more;
+    report.next = more ? lastSeq : null;
     report.entries = rated.length;
     report.lines = rated.reduce((a, r) => a + r.lines, 0);
 
@@ -65,7 +77,8 @@ export function rateWaiting(client: Client, opts: { code?: string; day?: string;
     const rows = rated.length ? await tx.batchCostLine.findMany({ where: { journalEntryId: { in: rated.map((r) => r.entryId) }, amountBase: null } }) : [];
     const batchIds = new Set<string>();
     // a batch whose rows were rated by an earlier pass but could not be priced then (its price-difference type was missing) is tried again
-    for (const w of await tx.batch.findMany({ where: { costPending: true, costLines: { some: {}, none: { amountBase: null } } }, select: { id: true } })) batchIds.add(w.id);
+    // (only on a pass that rated something or looks at everything — a typed rate nobody waited for does not scan the batches)
+    if (rated.length > 0 || !opts.code) for (const w of await tx.batch.findMany({ where: { costPending: true, costLines: { some: {}, none: { amountBase: null } } }, select: { id: true } })) batchIds.add(w.id);
     for (const row of rows) {
       const rate = rateOfEntry.get(row.journalEntryId ?? '')?.[row.currencyCode];
       if (!rate) continue;
@@ -100,14 +113,29 @@ export function rateWaiting(client: Client, opts: { code?: string; day?: string;
     if (report.entries + report.released.length + report.waiting.length + report.skipped.length === 0) return report; // nothing waited: nothing to write
     await audit(tx, { userId: opts.userId ?? null, action: 'rate.rating_pass', entity: 'ExchangeRate', entityId: `${opts.day ?? 'all'}:${opts.code ?? 'all'}`, after: { entries: report.entries, lines: report.lines, costRows: report.costRows, released: report.released.length, waiting: report.waiting.length, skipped: report.skipped.length } });
     return report;
-  });
+  }
 }
 
 /** The pass for a caller that must not fail because of it (typing a rate, the daily fetch): a failure is a sentence, the rate stays saved, and a later pass finds the rest. */
 export async function rateWaitingSafely(client: Client, opts: { code?: string; day?: string; userId?: string | null } = {}): Promise<{ report: RatingReport; error?: string }> {
+  const total = emptyReport();
   try {
-    return { report: await rateWaiting(client, opts) };
+    // a backlog bigger than one pass is finished by more passes, each its own short transaction, each continuing after the last entry the one before looked at
+    let afterSeq: string | undefined;
+    for (let i = 0; i < 25; i++) {
+      const r = await rateWaiting(client, { ...opts, afterSeq });
+      total.entries += r.entries;
+      total.lines += r.lines;
+      total.costRows += r.costRows;
+      total.released.push(...r.released);
+      total.waiting.push(...r.waiting);
+      total.skipped.push(...r.skipped);
+      total.more = r.more;
+      if (!r.more || !r.next) break;
+      afterSeq = r.next;
+    }
+    return { report: total };
   } catch (e) {
-    return { report: emptyReport(), error: e instanceof StockError || e instanceof LedgerError ? e.message : 'السعر انحفظ، بس تسعير الحركات اللي كانت بتنتظره ما تم — جرّب مرة ثانية' };
+    return { report: total, error: e instanceof StockError || e instanceof LedgerError ? e.message : 'السعر انحفظ، بس تسعير الحركات اللي كانت بتنتظره ما تم — جرّب مرة ثانية' };
   }
 }

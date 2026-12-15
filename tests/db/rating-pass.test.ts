@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkIntegrity, takeSnapshot } from '@/core/capital/snapshot';
 import { ledgerIsBalanced } from '@/core/ledger/balance';
 import { post } from '@/core/ledger/post';
+import { rateEntries } from '@/core/ledger/rating';
 import { reverse } from '@/core/ledger/reverse';
 import { unratedOf } from '@/core/ledger/unrated';
 import { createItem } from '@/core/items/items';
@@ -160,6 +161,24 @@ describe.runIf(hasDb)('the rating pass (real Postgres)', () => {
     expect((await rateWaiting(c(), { code: 'SYP', day })).released.map((x) => x.batchId)).toEqual([b.id]);
     const after = await checkIntegrity(c());
     expect(after.problems).toEqual([]);
+  });
+
+  it('a backlog bigger than one pass is finished by more passes, each continuing after the last entry the one before looked at', async () => {
+    const day = '2026-11-10';
+    for (let i = 0; i < 5; i++) {
+      await c().$transaction((tx) => post(tx, { key: `rp-many-${i}`, occurredOn: day, docType: 'TEST', docId: `many${i}`, allowUnrated: true, lines: [{ account: 'EXPENSE', amount: '10', currencyCode: 'SYP' }, { account: 'WALLET', amount: '-10', currencyCode: 'SYP', walletId: syp }] }));
+    }
+    await type(day, '0.1');
+    let done = 0, after: string | undefined, passes = 0;
+    for (;;) {
+      const r = await c().$transaction((tx) => rateEntries(tx, { code: 'SYP', day, limit: 2, afterSeq: after }));
+      done += r.rated.length;
+      passes += 1;
+      if (!r.more || !r.lastSeq) break;
+      after = r.lastSeq;
+    }
+    expect([done, passes]).toEqual([5, 3]);
+    expect(await unratedOf(c(), { entry: { docType: 'TEST', docId: { startsWith: 'many' } } })).toBeNull();
   });
 
   it('the safe wrapper hands back a sentence and never throws', async () => {

@@ -29,19 +29,28 @@ export interface EntrySkipped {
 export interface RateEntriesResult {
   rated: EntryRated[];
   skipped: EntrySkipped[];
+  /** True when the pass stopped at its cap: run it again for the rest (each pass is its own short transaction). */
+  more: boolean;
+  /** The `seq` of the last entry looked at: pass it as `afterSeq` to continue (an entry left unrated on purpose is not looked at again by the same run). */
+  lastSeq: string | null;
 }
 
+/** Entries one pass handles at most: each costs a lock, a read and an update per line, and the pass is one transaction. */
+export const ENTRIES_PER_PASS = 200;
+
 /** Rates the waiting lines. `code` and `day` narrow it to what one typed rate can reach (the entry's own day, or its original's for a reversal). */
-export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?: string; day?: string } = {}): Promise<RateEntriesResult> {
+export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?: string; day?: string; limit?: number; afterSeq?: string } = {}): Promise<RateEntriesResult> {
   const code = filter.code ? normCode(filter.code) : undefined;
-  if (code !== undefined && !isCode(code)) return { rated: [], skipped: [] };
-  if (filter.day !== undefined && !isDay(filter.day)) return { rated: [], skipped: [] };
+  if (code !== undefined && !isCode(code)) return { rated: [], skipped: [], more: false, lastSeq: null };
+  if (filter.day !== undefined && !isDay(filter.day)) return { rated: [], skipped: [], more: false, lastSeq: null };
   const byCode = code ? Prisma.sql`AND l."currencyCode" = ${code}` : Prisma.empty;
   const byDay = filter.day ? Prisma.sql`AND COALESCE(o."occurredOn", e."occurredOn") = ${filter.day}::date` : Prisma.empty;
+  const limit = filter.limit ?? ENTRIES_PER_PASS;
   // the oldest first: an original is always rated before its reversal
-  const ids = await tx.$queryRaw<{ id: string }[]>`
-    SELECT e."id" FROM journal_line l JOIN journal_entry e ON e."id" = l."entryId" LEFT JOIN journal_entry o ON o."id" = e."reversalOfId"
-    WHERE l."amountBase" IS NULL ${byCode} ${byDay} GROUP BY e."id", e."seq" ORDER BY e."seq"`;
+  const after = filter.afterSeq && /^\d+$/.test(filter.afterSeq) ? Prisma.sql`AND e."seq" > ${BigInt(filter.afterSeq)}` : Prisma.empty;
+  const ids = await tx.$queryRaw<{ id: string; seq: bigint }[]>`
+    SELECT e."id", e."seq" FROM journal_line l JOIN journal_entry e ON e."id" = l."entryId" LEFT JOIN journal_entry o ON o."id" = e."reversalOfId"
+    WHERE l."amountBase" IS NULL ${byCode} ${byDay} ${after} GROUP BY e."id", e."seq" ORDER BY e."seq" LIMIT ${limit}`;
 
   const rated: EntryRated[] = [];
   const skipped: EntrySkipped[] = [];
@@ -88,5 +97,5 @@ export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?:
     }
     rated.push({ entryId: id, lines: give.length, rates: used });
   }
-  return { rated, skipped };
+  return { rated, skipped, more: ids.length >= limit, lastSeq: ids.length ? String(ids[ids.length - 1]!.seq) : null };
 }
