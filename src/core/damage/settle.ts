@@ -44,7 +44,8 @@ export function settleReceivable(client: Client, input: { receivableId: string; 
     const posted = await post(tx, { key: `receivable-settle:${r.id}`, occurredOn: day, docType: 'RECEIVABLE', docId: r.id, memo: `${r.number} — استلمنا التعويض`, createdById: userId, lines: [...lines, ...(await diffLine(tx, wallet, amount, owed, cur, day, r.id))], allowUnrated: true });
     await tx.receivable.update({ where: { id: r.id }, data: { status: 'SETTLED', settledOn: new Date(`${day}T00:00:00Z`), settledWalletId: wallet.id, settledAmount: amount, settleEntryId: posted.entry.id } });
     await audit(tx, { userId, action: 'receivable.settle', entity: 'Receivable', entityId: r.id, after: { number: r.number, walletId: wallet.id, amount } });
-    return { id: r.id, number: r.number, entryId: posted.entry.id };
+    const pendingRate = (await rateFor(tx, day, wallet.currencyCode)) ? null : `ما في سعر صرف لـ${wallet.currencyCode} بهاليوم: المبلغ انحفظ بعملة المحفظة، وفرق الصرف بيتكتب لما تكتب السعر من «أسعار الصرف».`;
+    return { id: r.id, number: r.number, entryId: posted.entry.id, pendingRate };
   });
 }
 

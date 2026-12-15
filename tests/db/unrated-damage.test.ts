@@ -72,4 +72,21 @@ describe.runIf(hasDb)('damage settle and sold-outside in a currency with no rate
     expect(D(left._sum.amountBase ?? '0').toString()).toBe('0');
     expect((await ledgerIsBalanced(c())).ok).toBe(true);
   });
+
+  it('a claim paid at a rate with many places: the gap lands in «فرق صرف» and the rated lines add to zero', async () => {
+    const p = await prod('منتج الفرق');
+    await buy(p, '5', '1');
+    const req = await ask(p, '5', 'مرتجع للمورّد');
+    const out = await approveDamage(c(), { orderId: req.id, outcome: 'COMPENSATED', debtorKind: 'SUPPLIER', debtorRef: 'مورّد ج' } as never, checker);
+    const day2 = '2020-01-02';
+    const s = await settleReceivable(c(), { receivableId: out.receivableId!, walletId: syp, amount: '777', day: day2 }, checker);
+    expect(s.pendingRate).toMatch(/سعر صرف/);
+    await setManualRate(c(), { day: day2, code: 'SYP', rate: '0.0012345', userId: null });
+    await rateWaiting(c(), { code: 'SYP', day: day2 });
+    const lines = await c().journalLine.findMany({ where: { entryId: s.entryId } });
+    expect(lines.every((l) => l.amountBase !== null)).toBe(true);
+    expect(lines.reduce((t, l) => t.plus(D(l.amountBase!)), D('0')).toString()).toBe('0');
+    const fx = lines.filter((l) => l.account === 'FX_DIFF').reduce((t, l) => t.plus(D(l.amountBase!)), D('0'));
+    expect(fx.isNegative()).toBe(false); // 777 × 0.0012345 = 0.959 against 1 owed: a little less arrived, so the gap (owed − got) is positive
+  });
 });
