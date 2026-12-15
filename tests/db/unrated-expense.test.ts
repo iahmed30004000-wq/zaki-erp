@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { checkIntegrity, takeSnapshot } from '@/core/capital/snapshot';
 import { storeSummary } from '@/core/doors/store-summary';
-import { createExpense, explainExpense, listExpenses, nodeCosts, previewExpense, voidExpense } from '@/core/expenses/expenses';
+import { createExpense, explainExpense, listExpenses, nodeCosts, previewExpense, voidExpense, waitingExpenseCount } from '@/core/expenses/expenses';
 import { ledgerIsBalanced, walletBalance } from '@/core/ledger/balance';
 import { D } from '@/core/money/decimal';
 import { setManualRate } from '@/core/rates/rates';
@@ -55,6 +55,7 @@ describe.runIf(hasDb)('an expense in a currency with no rate waits for the rate 
     expect([why.baseAmount, why.rows.length]).toEqual([null, 0]);
     // the store tile says it (published contract: the sentence goes into `formula`)
     expect((await storeSummary(c(), 'st-z', '2026-10')).formula).toMatch(/لسا ما إلها سعر صرف/);
+    expect(await waitingExpenseCount(c(), '2026-10')).toBe(1);
     expect((await ledgerIsBalanced(c())).ok).toBe(true);
   });
 
@@ -71,6 +72,7 @@ describe.runIf(hasDb)('an expense in a currency with no rate waits for the rate 
     expect(why.baseAmount).toBe('1.100000');
     expect(why.rows.length).toBeGreaterThan(0);
     expect((await listExpenses(c(), { from: '2026-10-05', to: '2026-10-05' })).rows.find((x) => x.id === e.id)?.ratePending).toBe(false);
+    expect(await waitingExpenseCount(c(), '2026-10')).toBe(0);
     expect((await rateWaiting(c(), {})).entries).toBe(0);
     // a night taken while it waited stays true after the rating (1c-1's stamp)
     expect(night.day.toISOString().slice(0, 10)).toBe('2026-12-28');
@@ -82,11 +84,29 @@ describe.runIf(hasDb)('an expense in a currency with no rate waits for the rate 
     const e = await createExpense(c(), exp({ day: '2026-10-07', amount: '300' }), user);
     const rev = await voidExpense(c(), e.id, 'غلط', user);
     await setManualRate(c(), { day: '2026-10-07', code: 'SYP', rate: '0.002', userId: null });
-    await rateWaiting(c(), { code: 'SYP', day: '2026-10-07' });
+    expect(await waitingExpenseCount(c(), '2026-10')).toBe(0); // a cancelled waiting expense is not «waiting»
+    const rep = await rateWaiting(c(), { code: 'SYP', day: '2026-10-07' });
+    expect(rep.expenses).toBe(0); // nothing to spread for a cancelled expense
     const both = await c().journalLine.findMany({ where: { entryId: { in: [e.entryId, rev.id] } } });
     expect(both.every((l) => l.rate?.toString() === '0.002')).toBe(true);
     expect(both.reduce((s, l) => s.plus(D(l.amountBase!)), D('0')).toString()).toBe('0');
     expect(await c().expenseAllocation.count({ where: { expenseId: e.id } })).toBe(0);
     expect((await nodeCosts(c(), '2026-10')).get('STORE:st-z')?.total).toBe('51.10'); // unchanged
+  });
+
+  it('a waiting expense typed at the COUNTRY level is spread over its stores when rated, and the other expenses of the month keep their shares', async () => {
+    const e = await createExpense(c(), exp({ level: 'COUNTRY', storeId: undefined, countryId: country, day: '2026-10-08', amount: '2000' }), user);
+    const shape = (rows: { expenseId: string; level: string; nodeId: string; amountBase: { toString(): string } }[]) => rows.map((a) => `${a.expenseId}|${a.level}|${a.nodeId}|${a.amountBase.toString()}`).sort();
+    const before = await c().expenseAllocation.findMany({ where: { month: '2026-10', expenseId: { not: e.id } } });
+    expect(await c().expenseAllocation.count({ where: { expenseId: e.id } })).toBe(0);
+    await setManualRate(c(), { day: '2026-10-08', code: 'SYP', rate: '0.001', userId: null });
+    const r = await rateWaiting(c(), { code: 'SYP', day: '2026-10-08' });
+    expect(r.expenses).toBe(1);
+    const mine = await c().expenseAllocation.findMany({ where: { expenseId: e.id } });
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.some((a) => a.level === 'STORE')).toBe(true); // it reached the store
+    for (const level of new Set(mine.map((a) => a.level))) expect(mine.filter((a) => a.level === level).reduce((t, a) => t.plus(D(a.amountBase.toString())), D('0')).toFixed(2)).toBe('2.00'); // every level adds up to the amount
+    const after = await c().expenseAllocation.findMany({ where: { month: '2026-10', expenseId: { not: e.id } } });
+    expect(shape(after)).toEqual(shape(before)); // the pass re-split only what it rated
   });
 });

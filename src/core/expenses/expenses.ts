@@ -105,7 +105,7 @@ async function check(client: Client, tree: Tree, input: NewExpense): Promise<Che
 const monthOf = (day: string) => day.slice(0, 7);
 
 /** Which of these entries were reversed, with the reason given. */
-async function reversals(client: Client, entryIds: string[]): Promise<Map<string, string>> {
+export async function reversals(client: Client, entryIds: string[]): Promise<Map<string, string>> {
   if (entryIds.length === 0) return new Map();
   const rs = await client.journalEntry.findMany({ where: { reversalOfId: { in: entryIds } }, select: { reversalOfId: true, memo: true } });
   return new Map(rs.map((r) => [r.reversalOfId!, r.memo ?? '']));
@@ -195,14 +195,18 @@ export function voidExpense(client: Client, expenseId: string, reason: string, u
  * Derives the shares of one month from scratch, with the tree and the basis as they are now. Cancelled expenses have none. Past months are never
  * rebuilt by a link change (only the current one is), so a closed month keeps what it showed.
  */
-export function rebuildAllocations(client: Client, month: string, opts: { tree?: Tree; basis?: Basis } = {}) {
+export function rebuildAllocations(client: Client, month: string, opts: { tree?: Tree; basis?: Basis; only?: string[] } = {}) {
   return inTx(client, async (tx) => {
+    // two rebuilds of one month (a saved expense, the rating pass) must not both insert their full set
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'expense-alloc:' + month}))`;
     const from = new Date(`${month}-01T00:00:00Z`);
     const next = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
     const inMonth = await tx.expense.findMany({ where: { occurredOn: { gte: from, lt: next } }, orderBy: [{ occurredOn: 'asc' }, { id: 'asc' }] });
     const gone = await reversals(tx, inMonth.map((e) => e.entryId));
-    const list = inMonth.filter((e) => !gone.has(e.entryId));
-    await tx.expenseAllocation.deleteMany({ where: { month } });
+    const only = opts.only ? new Set(opts.only) : null;
+    // `only`: the rating pass re-splits just the expenses it rated — what the month already showed for the others stays as it was
+    const list = inMonth.filter((e) => !gone.has(e.entryId) && (!only || only.has(e.id)));
+    await tx.expenseAllocation.deleteMany({ where: only ? { month, expenseId: { in: [...only] } } : { month } });
     if (list.length === 0) return 0;
     const tree = opts.tree ?? (await loadTree(tx));
     const basis = opts.basis ?? (await loadBasis(tx, month));
@@ -447,6 +451,18 @@ export interface NodeCostRow extends NodeCost {
 }
 
 /** The month's cost per place, named and in the walking order (countries, warehouses, stores, products). */
+/** How many expenses of the month (not cancelled) still wait for their exchange rate — they are in no cost figure until it is typed. */
+export async function waitingExpenseCount(client: Client, month: string): Promise<number> {
+  const from = new Date(`${month}-01T00:00:00Z`);
+  const next = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
+  const inMonth = await client.expense.findMany({ where: { occurredOn: { gte: from, lt: next } }, select: { entryId: true } });
+  if (inMonth.length === 0) return 0;
+  const ids = inMonth.map((e) => e.entryId);
+  const waiting = await client.journalLine.findMany({ where: { entryId: { in: ids }, account: 'EXPENSE', amountBase: null }, select: { entryId: true }, distinct: ['entryId'] });
+  const gone = await reversals(client, waiting.map((w) => w.entryId));
+  return waiting.filter((w) => !gone.has(w.entryId)).length;
+}
+
 export async function nodeCostRows(client: Client, month: string): Promise<NodeCostRow[]> {
   const costs = await nodeCosts(client, month);
   const tree = await loadTree(client);

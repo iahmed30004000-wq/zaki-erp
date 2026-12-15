@@ -15,7 +15,7 @@ import { LedgerError } from '../ledger/errors';
 import { type EntrySkipped, rateEntries } from '../ledger/rating';
 import { D, fixed } from '../money/decimal';
 import { round6 } from '../money/round';
-import { rebuildAllocations } from '../expenses/expenses';
+import { rebuildAllocations, reversals } from '../expenses/expenses';
 import { dateToDay, todayOf } from '../rates/rates';
 import { StockError } from './errors';
 import { getSetting } from '../settings/settings';
@@ -93,9 +93,21 @@ async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: s
 
     // expenses saved while their currency had no rate: spread them now (their month is rebuilt; the rebuild skips what still waits)
     if (rated.length > 0) {
-      const spent = await tx.expense.findMany({ where: { entryId: { in: rated.map((r) => r.entryId) } }, select: { occurredOn: true } });
-      for (const month of new Set(spent.map((e) => dateToDay(e.occurredOn).slice(0, 7)))) await rebuildAllocations(tx, month);
-      report.expenses = spent.length;
+      const found = await tx.expense.findMany({ where: { entryId: { in: rated.map((r) => r.entryId) } }, select: { id: true, entryId: true, occurredOn: true } });
+      const gone = await reversals(tx, found.map((e) => e.entryId));
+      const spent = found.filter((e) => !gone.has(e.entryId)); // a cancelled expense has no share to give
+      const byMonth = new Map<string, string[]>();
+      for (const e of spent) byMonth.set(dateToDay(e.occurredOn).slice(0, 7), [...(byMonth.get(dateToDay(e.occurredOn).slice(0, 7)) ?? []), e.id]);
+      // under a savepoint: a split that cannot be drawn must not undo the rates, it waits and the next pass tries again
+      await tx.$executeRawUnsafe('SAVEPOINT expense_spread');
+      try {
+        for (const [month, ids] of byMonth) await rebuildAllocations(tx, month, { only: ids });
+        await tx.$executeRawUnsafe('RELEASE SAVEPOINT expense_spread');
+        report.expenses = spent.length;
+      } catch (e) {
+        await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT expense_spread');
+        console.error('expense spread after rating failed', e);
+      }
     }
 
     const day = await todayOf(tx);
@@ -130,7 +142,7 @@ async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: s
     }
 
     if (report.entries + report.expenses + report.released.length + report.waiting.length + report.skipped.length === 0) return report; // nothing waited: nothing to write
-    await audit(tx, { userId: opts.userId ?? null, action: 'rate.rating_pass', entity: 'ExchangeRate', entityId: `${opts.day ?? 'all'}:${opts.code ?? 'all'}`, after: { entries: report.entries, lines: report.lines, costRows: report.costRows, released: report.released.length, waiting: report.waiting.length, skipped: report.skipped.length } });
+    await audit(tx, { userId: opts.userId ?? null, action: 'rate.rating_pass', entity: 'ExchangeRate', entityId: `${opts.day ?? 'all'}:${opts.code ?? 'all'}`, after: { entries: report.entries, lines: report.lines, expenses: report.expenses, costRows: report.costRows, released: report.released.length, waiting: report.waiting.length, skipped: report.skipped.length } });
     return report;
 }
 
