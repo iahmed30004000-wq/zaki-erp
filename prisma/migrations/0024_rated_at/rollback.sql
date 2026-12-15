@@ -18,5 +18,7 @@ BEGIN
   RAISE EXCEPTION '% is append-only: post a reversing entry instead (an unrated line may only be rated once)', TG_TABLE_NAME;
 END;
 $$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS journal_line_no_stamp ON "journal_line";
+DROP FUNCTION IF EXISTS journal_line_no_stamp_on_insert();
 ALTER TABLE "journal_line" DROP COLUMN "ratedAt";
 COMMIT;

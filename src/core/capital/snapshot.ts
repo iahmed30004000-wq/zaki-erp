@@ -20,29 +20,41 @@ type Client = PrismaClient | Prisma.TransactionClient;
 const num = (v: Prisma.Decimal | null | undefined): Dec => (v ? D(v) : ZERO);
 const CAPITAL_ACCOUNTS = ['WALLET', 'STOCK_FINISHED', 'STOCK_MATERIALS', 'WIP', 'TRANSIT', 'RECEIVABLE_COURIER', 'RECEIVABLE_COMPENSATION'];
 
-/** Write tonight's snapshot (once per day). Returns the existing one when the day already has it. */
-export async function takeSnapshot(client: PrismaClient, day?: string) {
+/**
+ * Write tonight's snapshot (once per day). Returns the existing one when the day already has it.
+ * It takes the rating pass's lock first (`try`, never waits inside the snapshot's own view): a pass in flight finishes before the night is read, and a later pass stamps its lines
+ * after the night's moment — so «rated after the night» (`ratedAt`) is exactly what the night did not see. If a pass is running, it tries again shortly.
+ */
+export async function takeSnapshot(client: PrismaClient, day?: string, opts: { tries?: number; waitMs?: number } = {}) {
   const d = day ?? (await todayOf(client));
   const have = await client.capitalSnapshot.findUnique({ where: { day: dayToDate(d) } });
   if (have) return have;
-  // One consistent look at the ledger, stamped with the database's own clock: the proof later reads «everything posted up to this stamp».
-  return client.$transaction(
-    async (tx) => {
-      const [{ t }] = await tx.$queryRaw<{ t: Date }[]>`SELECT now() AS t`;
-      const c = await capitalOf(tx, { day: d });
-      return tx.capitalSnapshot.create({
-        data: {
-          day: dayToDate(d),
-          capital: c.total,
-          ledgerBase: c.ledgerTotal,
-          rows: Object.fromEntries(c.rows.map((r) => [r.key, r.amount])),
-          outside: { shippedOut: c.outside.shippedOut, deliveredNoStatement: c.outside.deliveredNoStatement },
-          createdAt: t,
-        },
-      });
-    },
-    { isolationLevel: 'RepeatableRead' },
-  );
+  const tries = opts.tries ?? 20;
+  for (let i = 0; i < tries; i++) {
+    // One consistent look at the ledger, stamped with the database's own clock: the proof later reads «everything posted up to this stamp».
+    const made = await client.$transaction(
+      async (tx) => {
+        const [{ ok }] = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('rating-pass')) AS ok`;
+        if (!ok) return null;
+        const [{ t }] = await tx.$queryRaw<{ t: Date }[]>`SELECT now() AS t`;
+        const c = await capitalOf(tx, { day: d });
+        return tx.capitalSnapshot.create({
+          data: {
+            day: dayToDate(d),
+            capital: c.total,
+            ledgerBase: c.ledgerTotal,
+            rows: Object.fromEntries(c.rows.map((r) => [r.key, r.amount])),
+            outside: { shippedOut: c.outside.shippedOut, deliveredNoStatement: c.outside.deliveredNoStatement },
+            createdAt: t,
+          },
+        });
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+    if (made) return made;
+    await new Promise((r) => setTimeout(r, opts.waitMs ?? 250));
+  }
+  throw new Error('تسعير الحركات شغّال هلق — جرّب اللقطة بعد شوي');
 }
 
 /** The capital of about a month ago, to say how much it moved: the latest snapshot at least `days` old; null when there is none yet. */

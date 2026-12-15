@@ -15,7 +15,7 @@ vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32));
  */
 describe.runIf(hasDb)('a saved night does not change when a rate is typed later (real Postgres)', () => {
   let h: NonNullable<Awaited<ReturnType<typeof makeDb>>>;
-  let today = '', syp = '', country = '';
+  let today = '', syp = '', usd = '', country = '';
   const c = () => h.client;
 
   beforeAll(async () => {
@@ -23,6 +23,7 @@ describe.runIf(hasDb)('a saved night does not change when a rate is typed later 
     today = await todayOf(c());
     country = (await c().country.create({ data: { code: 'XQ', name: 'بلد الختم', currencyCode: 'SYP', minorUnit: 0, timezone: 'UTC' } })).id;
     syp = (await createWallet(c(), { name: 'ليرة الختم', currencyCode: 'SYP', kind: 'BANK', countryId: country, storeIds: [] }, 'u')).id;
+    usd = (await createWallet(c(), { name: 'دولار الختم', currencyCode: 'USD', kind: 'BANK', countryId: country, storeIds: [] }, 'u')).id;
   }, 60_000);
   afterAll(async () => h?.drop());
 
@@ -50,5 +51,37 @@ describe.runIf(hasDb)('a saved night does not change when a rate is typed later 
     expect(rows.every((r) => r.ratedAt !== null && r.ratedAt.getUTCFullYear() > 2020)).toBe(true);
     await expect(c().$executeRawUnsafe(`UPDATE journal_line SET "ratedAt" = '2000-01-01' WHERE "entryId" = '${eid}'`)).rejects.toThrow();
     await expect(c().$executeRawUnsafe(`UPDATE journal_line SET "rate" = 0.002, "amountBase" = round("amount" * 0.002, 6) WHERE "entryId" = '${eid}'`)).rejects.toThrow();
+  });
+
+  it('a line rated BEFORE the night is counted by it, and the night waits while a rating pass runs', async () => {
+    const posted = await c().$transaction((tx) => post(tx, { key: 'ra-4', occurredOn: '2026-11-23', docType: 'TEST', docId: 'ra4', allowUnrated: true, lines: [{ account: 'EXPENSE', amount: '700', currencyCode: 'SYP' }, { account: 'WALLET', amount: '-700', currencyCode: 'SYP', walletId: syp, countryId: country }] }));
+    await setManualRate(c(), { day: '2026-11-23', code: 'SYP', rate: '0.002', userId: null });
+    await rateWaiting(c(), { code: 'SYP', day: '2026-11-23' });
+    const night = await takeSnapshot(c(), '2026-12-29');
+    const proof = await checkIntegrity(c());
+    expect(proof.problems).toEqual([]);
+    expect(proof.figures.recomputedLedger).toBe(proof.figures.snapshotLedger);
+    expect((await c().journalLine.findMany({ where: { entryId: posted.entry.id } })).every((l) => l.ratedAt !== null && l.ratedAt <= night.createdAt)).toBe(true);
+    // while a pass holds its lock the night is not taken (it tries again, then says so)
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const holder = c().$transaction(async (tx) => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('rating-pass'))`; await held; }, { timeout: 30_000 });
+    await new Promise((r) => setTimeout(r, 200));
+    await expect(takeSnapshot(c(), '2026-12-31', { tries: 2, waitMs: 20 })).rejects.toThrow(/شغّال/);
+    release();
+    await holder;
+    expect((await takeSnapshot(c(), '2026-12-31')).day.toISOString().slice(0, 10)).toBe('2026-12-31');
+  });
+
+  it('a line cannot be INSERTED with a stamp — a balanced pair slipped into an old night is still caught by the proof', async () => {
+    const posted = await c().$transaction((tx) => post(tx, { key: 'ra-3', occurredOn: '2026-11-21', docType: 'TEST', docId: 'ra3', lines: [{ account: 'EXPENSE', amount: '10', currencyCode: 'USD' }, { account: 'WALLET', amount: '-10', currencyCode: 'USD', walletId: usd }] }));
+    await takeSnapshot(c(), '2027-01-05'); // later than the other nights: the proof reads the newest
+    expect((await checkIntegrity(c())).problems).toEqual([]);
+    const eid = posted.entry.id;
+    // the forged stamp is refused outright
+    await expect(c().$executeRawUnsafe(`INSERT INTO journal_line (id, "entryId", pos, account, amount, "currencyCode", rate, "amountBase", "ratedAt") VALUES ('f1', '${eid}', 5, 'WALLET', 3, 'USD', 1, 3, now()), ('f2', '${eid}', 6, 'INCOME_OTHER', -3, 'USD', 1, -3, now())`)).rejects.toThrow();
+    // without the stamp the same pair is accepted by the ledger (it balances) and the old night reads CHANGED
+    await c().$executeRawUnsafe(`INSERT INTO journal_line (id, "entryId", pos, account, amount, "currencyCode", rate, "amountBase") VALUES ('f1', '${eid}', 5, 'WALLET', 3, 'USD', 1, 3), ('f2', '${eid}', 6, 'INCOME_OTHER', -3, 'USD', 1, -3)`);
+    expect((await checkIntegrity(c())).problems.map((p) => p.code)).toContain('SNAPSHOT_CHANGED');
   });
 });

@@ -17,3 +17,14 @@ BEGIN
   RAISE EXCEPTION '% is append-only: post a reversing entry instead (an unrated line may only be rated once)', TG_TABLE_NAME;
 END;
 $$ LANGUAGE plpgsql;
+
+-- The stamp is born only through the guard above: a line INSERTED with a stamp (to slip a balanced pair into an old entry and have the proof skip it) is refused.
+CREATE OR REPLACE FUNCTION journal_line_no_stamp_on_insert() RETURNS trigger AS $$
+BEGIN
+  IF NEW."ratedAt" IS NOT NULL THEN
+    RAISE EXCEPTION 'journal_line.ratedAt is written by the database when an unrated line is rated, never on insert';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER journal_line_no_stamp BEFORE INSERT ON "journal_line" FOR EACH ROW EXECUTE FUNCTION journal_line_no_stamp_on_insert();
