@@ -221,6 +221,8 @@ function approveIn(client: Client, d: Decision, userId: string) {
       },
     });
     await audit(tx, { userId, action: 'damage.approve', entity: 'DamageOrder', entityId: o!.id, after: { number: o!.number, outcome: d.outcome, value: fixed(lossValue, 6), reworkOrderId } });
-    return { id: o!.id, number: o!.number, outcome: d.outcome, valueBase: fixed(lossValue, 6), receivableId, reworkOrderId };
+    const waits = entryId ? (await tx.journalLine.count({ where: { entryId, amountBase: null } })) > 0 : false;
+    const pendingRate = waits ? 'ما في سعر صرف لعملة المحفظة بهاليوم: المبلغ انحفظ بعملتها، وبينحسب بعملة الحساب لما تكتب السعر من «أسعار الصرف».' : null;
+    return { id: o!.id, number: o!.number, outcome: d.outcome, valueBase: fixed(lossValue, 6), receivableId, reworkOrderId, pendingRate };
   });
 }

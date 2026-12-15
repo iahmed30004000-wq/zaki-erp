@@ -58,7 +58,7 @@ function SettleSheet({ row, today, wallets, baseCurrency, settle, onClose }: {
 }) {
   const [state, act, busy] = useActionState<ReceivableState, FormData>(async (p, fd) => {
     const r = await settle(row.id, p, fd);
-    if (r.ok) onClose();
+    if (r.ok && !r.note) onClose();
     return r;
   }, {});
   const sameCur = wallets.filter((w) => w.currencyCode === row.currencyCode);
@@ -72,7 +72,14 @@ function SettleSheet({ row, today, wallets, baseCurrency, settle, onClose }: {
         <div className="field"><label htmlFor="rs-a">كم وصل؟ {w ? <>({ltr(w.currencyCode)})</> : null}</label><input id="rs-a" name="amount" className="input" inputMode="decimal" dir="ltr" autoComplete="off" required /></div>
         <div className="field"><label htmlFor="rs-d">بأي يوم؟</label><input id="rs-d" name="day" type="date" className="input" defaultValue={today} dir="ltr" required /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}
-        <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'لحظة…' : 'سجّل الاستلام'}</button>
+        {state.ok && state.note ? (
+          <>
+            <p className="note" role="status">✔ انسجّل. ⚠️ {state.note} 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>
+            <button className="btn btn-primary" type="button" onClick={onClose}>تمام</button>
+          </>
+        ) : (
+          <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'لحظة…' : 'سجّل الاستلام'}</button>
+        )}
       </form>
     </Sheet>
   );

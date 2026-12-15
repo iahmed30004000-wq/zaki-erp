@@ -60,7 +60,7 @@ function DamageSheet({ row, canApprove, expenseTypes, partners, wallets, approve
   const [outcome, setOutcome] = useState(row.defaultOutcome);
   const [ok, okAct, okBusy] = useActionState<DamageState, FormData>(async (p, fd) => {
     const r = await approve(row.id, p, fd);
-    if (r.ok) onClose();
+    if (r.ok && !r.note) onClose();
     return r;
   }, {});
   const [no, noAct, noBusy] = useActionState<DamageState, FormData>(async (p, fd) => {
@@ -139,7 +139,14 @@ function DamageSheet({ row, canApprove, expenseTypes, partners, wallets, approve
             )}
             <div className="field"><label htmlFor="dm-n">ملاحظة (اختياري)</label><input id="dm-n" name="note" className="input" autoComplete="off" /></div>
             {ok.error && <p className="err" role="alert">{ok.error}</p>}
-            <button className="btn btn-primary" type="submit" disabled={okBusy}>{okBusy ? 'لحظة…' : 'وافق'}</button>
+            {ok.ok && ok.note ? (
+              <>
+                <p className="note" role="status">✔ انحفظ. ⚠️ {ok.note} 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>
+                <button className="btn btn-primary" type="button" onClick={onClose}>تمام</button>
+              </>
+            ) : (
+              <button className="btn btn-primary" type="submit" disabled={okBusy}>{okBusy ? 'لحظة…' : 'وافق'}</button>
+            )}
           </form>
         )}
         {pending && row.mine && !mayDecide && <p className="note">طلبك بانتظار شخص ثاني. ما بتقدر توافق على طلبك، بس بتقدر تسحبه.</p>}
