@@ -102,17 +102,10 @@ async function check(client: Client, tree: Tree, input: NewExpense): Promise<Che
   return { level, method, countryId, warehouseId, storeId, itemId, percents };
 }
 
-/** What the amount is worth in the base currency, at the day's rate. */
-async function baseOf(client: Client, amount: Dec, currency: string, day: string): Promise<Dec> {
-  const r = await rateFor(client, day, currency);
-  if (!r) throw new ExpenseError('NO_RATE', 'ما في سعر صرف لهاليوم لهالعملة — اكتبه من «أسعار الصرف»');
-  return amount.times(D(String(r.rate)));
-}
-
 const monthOf = (day: string) => day.slice(0, 7);
 
 /** Which of these entries were reversed, with the reason given. */
-async function reversals(client: Client, entryIds: string[]): Promise<Map<string, string>> {
+export async function reversals(client: Client, entryIds: string[]): Promise<Map<string, string>> {
   if (entryIds.length === 0) return new Map();
   const rs = await client.journalEntry.findMany({ where: { reversalOfId: { in: entryIds } }, select: { reversalOfId: true, memo: true } });
   return new Map(rs.map((r) => [r.reversalOfId!, r.memo ?? '']));
@@ -125,11 +118,15 @@ function toInput(e: { id: string; level: string; countryId: string | null; wareh
   };
 }
 
-/** The expense with its commission in the base currency: the sum of its EXPENSE lines. */
-async function amountBaseOf(client: Client, entryId: string): Promise<string> {
+/** The expense with its commission in the base currency: the sum of its EXPENSE lines. Null while any of them waits for a rate (Fix 1c): no figure is better than a short one. */
+async function amountBaseOf(client: Client, entryId: string): Promise<string | null> {
   const lines = await client.journalLine.findMany({ where: { entryId, account: 'EXPENSE' }, select: { amountBase: true } });
+  if (lines.some((l) => l.amountBase === null)) return null;
   return fixed(sum(lines.map((l) => lineBase(l))), 6);
 }
+
+/** The sentence of an expense that is saved but cannot be spread yet. */
+export const EXPENSE_WAITS_SENTENCE = 'ما في سعر صرف لهاليوم لهالعملة: المصروف بينحفظ ومحفظتك بتنقص بعملتها، وبينقسم على المتاجر لما تكتب سعر الصرف من «أسعار الصرف».';
 
 export function createExpense(client: Client, input: NewExpense, userId: string | null) {
   return inTx(client, async (tx) => {
@@ -164,7 +161,9 @@ export function createExpense(client: Client, input: NewExpense, userId: string 
         { account: 'WALLET', amount: `-${commission}`, currencyCode: w.currencyCode, walletId: w.id, isCommission: true, ...dims }
       );
     }
-    const { entry } = await post(tx, { key: `expense:${id}`, occurredOn: day, docType: 'EXPENSE', docId: id, memo: clean(input.note) || undefined, createdById: userId, lines });
+    // Fix 1c: a wallet whose currency has no rate for the day does not refuse the expense — its two lines are written unrated (the wallet is true in its own currency at once),
+    // and the expense is spread over the tree when the rate is typed (the rating pass rebuilds its month)
+    const { entry } = await post(tx, { key: `expense:${id}`, occurredOn: day, docType: 'EXPENSE', docId: id, memo: clean(input.note) || undefined, createdById: userId, lines, allowUnrated: true });
     const row = await tx.expense.create({
       data: {
         id, expenseTypeId: type.id, amount, currencyCode: w.currencyCode, walletId: w.id, commission, level: c.level,
@@ -196,20 +195,28 @@ export function voidExpense(client: Client, expenseId: string, reason: string, u
  * Derives the shares of one month from scratch, with the tree and the basis as they are now. Cancelled expenses have none. Past months are never
  * rebuilt by a link change (only the current one is), so a closed month keeps what it showed.
  */
-export function rebuildAllocations(client: Client, month: string, opts: { tree?: Tree; basis?: Basis } = {}) {
+export function rebuildAllocations(client: Client, month: string, opts: { tree?: Tree; basis?: Basis; only?: string[] } = {}) {
   return inTx(client, async (tx) => {
+    // two rebuilds of one month (a saved expense, the rating pass) must not both insert their full set
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'expense-alloc:' + month}))`;
     const from = new Date(`${month}-01T00:00:00Z`);
     const next = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
     const inMonth = await tx.expense.findMany({ where: { occurredOn: { gte: from, lt: next } }, orderBy: [{ occurredOn: 'asc' }, { id: 'asc' }] });
     const gone = await reversals(tx, inMonth.map((e) => e.entryId));
-    const list = inMonth.filter((e) => !gone.has(e.entryId));
-    await tx.expenseAllocation.deleteMany({ where: { month } });
+    const only = opts.only ? new Set(opts.only) : null;
+    // `only`: the rating pass re-splits just the expenses it rated — what the month already showed for the others stays as it was
+    const list = inMonth.filter((e) => !gone.has(e.entryId) && (!only || only.has(e.id)));
+    await tx.expenseAllocation.deleteMany({ where: only ? { month, expenseId: { in: [...only] } } : { month } });
     if (list.length === 0) return 0;
     const tree = opts.tree ?? (await loadTree(tx));
     const basis = opts.basis ?? (await loadBasis(tx, month));
     const places = await getSetting(tx, 'expenses.allocationPlaces');
     const inputs: ExpenseInput[] = [];
-    for (const e of list) inputs.push(toInput(e, await amountBaseOf(tx, e.entryId)));
+    for (const e of list) {
+      const base = await amountBaseOf(tx, e.entryId);
+      if (base !== null) inputs.push(toInput(e, base)); // an expense still waiting for its rate is spread when it has one
+    }
+    if (inputs.length === 0) return 0;
     const rows = allocate(inputs, tree, basis, places);
     if (rows.length) {
       await tx.expenseAllocation.createMany({
@@ -285,9 +292,12 @@ function drawRows(rows: AllocRow[], nm: Map<string, string>): TreeRow[] {
 }
 
 export interface Preview {
-  baseAmount: string;
+  /** Null while the wallet's currency has no rate for the day. */
+  baseAmount: string | null;
   baseCurrency: string;
   rows: TreeRow[];
+  /** Fix 1c: said instead of the split when there is no rate — the expense still saves. */
+  pendingRate: string | null;
 }
 
 /** «وين بينزل هالمصروف» before it is saved: the same cascade on the numbers typed so far. Nothing is written. */
@@ -299,13 +309,15 @@ export async function previewExpense(client: Client, input: NewExpense): Promise
   const day = input.day;
   const tree = await loadTree(client);
   const c = await check(client, tree, input);
-  const base = await baseOf(client, D(amount).plus(D(commission)), w.currencyCode, day);
+  const r = await rateFor(client, day, w.currencyCode);
+  if (!r) return { baseAmount: null, baseCurrency: await baseCurrency(client), rows: [], pendingRate: EXPENSE_WAITS_SENTENCE };
+  const base = D(amount).plus(D(commission)).times(D(String(r.rate)));
   const month = monthOf(day);
   const places = await getSetting(client, 'expenses.allocationPlaces');
   const basis = await loadBasis(client, month);
   const rows = allocate([{ id: 'preview', ...c, amountBase: fixed(base, 6) }], tree, basis, places);
   const nm = names(tree);
-  return { baseAmount: fixed(base, 6), baseCurrency: await baseCurrency(client), rows: drawRows(rows, nm) };
+  return { baseAmount: fixed(base, 6), baseCurrency: await baseCurrency(client), rows: drawRows(rows, nm), pendingRate: null };
 }
 
 export interface ExpenseListRow {
@@ -326,6 +338,8 @@ export interface ExpenseListRow {
   source: string;
   voided: boolean;
   voidReason: string | null;
+  /** Fix 1c: saved, but its two lines wait for an exchange rate — it is not spread over the tree yet. */
+  ratePending: boolean;
 }
 
 export interface ExpenseFilter {
@@ -367,6 +381,7 @@ export async function listExpenses(client: Client, f: ExpenseFilter = {}): Promi
   ]);
   const stores = await client.storeMirror.findMany({ select: { id: true, name: true } });
   const nm = names(tree, stores);
+  const waiting = new Set((await client.journalLine.groupBy({ by: ['entryId'], where: { entryId: { in: page.map((e) => e.entryId) }, amountBase: null } })).map((g) => g.entryId));
   const tMap = new Map(types.map((t) => [t.id, t])), wMap = new Map(wallets.map((w) => [w.id, w.name]));
   const rows: ExpenseListRow[] = page.map((e) => {
     const level = e.level as Level;
@@ -377,14 +392,14 @@ export async function listExpenses(client: Client, f: ExpenseFilter = {}): Promi
       id: e.id, day: dateToDay(e.occurredOn), typeName: t?.name ?? '—', group: t?.group ?? '', amount: fixed(D(e.amount), 3), commission: fixed(D(e.commission), 3),
       currencyCode: e.currencyCode, walletName: wMap.get(e.walletId) ?? '—', level, levelLabel: LEVEL_LABELS[level],
       where: level === 'GENERAL' ? 'كل البلدان' : node ? nm.get(node) ?? '—' : '—', method: e.method as Method, methodLabel: METHOD_LABELS[e.method as Method] ?? e.method,
-      note: e.note, source: e.source, voided: rev !== undefined, voidReason: rev ?? null,
+      note: e.note, source: e.source, voided: rev !== undefined, voidReason: rev ?? null, ratePending: waiting.has(e.entryId),
     };
   });
   return { rows, more: list.length > take };
 }
 
 /** «كيف انقسم؟» of one expense: the shares stored for its month, with names and a sentence for each. */
-export async function explainExpense(client: Client, expenseId: string): Promise<{ expense: ExpenseListRow; rows: TreeRow[]; baseAmount: string }> {
+export async function explainExpense(client: Client, expenseId: string): Promise<{ expense: ExpenseListRow; rows: TreeRow[]; baseAmount: string | null }> {
   const e = await client.expense.findUnique({ where: { id: expenseId } });
   if (!e) throw new ExpenseError('NOT_FOUND', 'المصروف مو موجود');
   const day = dateToDay(e.occurredOn);
@@ -436,6 +451,18 @@ export interface NodeCostRow extends NodeCost {
 }
 
 /** The month's cost per place, named and in the walking order (countries, warehouses, stores, products). */
+/** How many expenses of the month (not cancelled) still wait for their exchange rate — they are in no cost figure until it is typed. */
+export async function waitingExpenseCount(client: Client, month: string): Promise<number> {
+  const from = new Date(`${month}-01T00:00:00Z`);
+  const next = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
+  const inMonth = await client.expense.findMany({ where: { occurredOn: { gte: from, lt: next } }, select: { entryId: true } });
+  if (inMonth.length === 0) return 0;
+  const ids = inMonth.map((e) => e.entryId);
+  const waiting = await client.journalLine.findMany({ where: { entryId: { in: ids }, account: 'EXPENSE', amountBase: null }, select: { entryId: true }, distinct: ['entryId'] });
+  const gone = await reversals(client, waiting.map((w) => w.entryId));
+  return waiting.filter((w) => !gone.has(w.entryId)).length;
+}
+
 export async function nodeCostRows(client: Client, month: string): Promise<NodeCostRow[]> {
   const costs = await nodeCosts(client, month);
   const tree = await loadTree(client);

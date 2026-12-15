@@ -52,7 +52,7 @@ export async function previewExpenseAction(fd: FormData): Promise<{ preview?: Pr
   }
 }
 
-export async function explainExpenseAction(id: string): Promise<{ rows: TreeRow[]; baseAmount: string } | { error: string }> {
+export async function explainExpenseAction(id: string): Promise<{ rows: TreeRow[]; baseAmount: string | null } | { error: string }> {
   await requirePermission('wallets.view');
   try {
     const r = await explainExpense(db, id);

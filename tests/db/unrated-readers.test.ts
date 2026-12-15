@@ -88,7 +88,7 @@ describe.runIf(hasDb)('totals count the lines that have no rate (real Postgres)'
       { account: 'INCOME_SALES', amount: '-30.000', currencyCode: 'SYP', storeId: 's1' },
     ]), allowUnrated: true }));
     const s = await storeSummary(c(), 's1', '2026-12');
-    expect(s.formula).toContain(needsRateSentence({ lines: 1, currencies: ['SYP'] })); // the SYP sales line of the store, said in words (the contract has no field for it)
+    expect(s.formula).toContain(needsRateSentence({ lines: 2, currencies: ['SYP'] })); // the SYP sales line of the store + the waiting expense line (1c-2), said in words (the contract has no field for it)
     expect(s.income).toBe('0.00');
     expect(s.tag).toBe('estimate');
     const snap = await commandSnapshot(c(), PERIOD);

@@ -2,7 +2,7 @@ import { ExpensesScreen } from '@/components/screens/ExpensesScreen';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
 import { loadTree } from '@/core/expenses/tree';
-import { listExpenses, nodeCostRows } from '@/core/expenses/expenses';
+import { listExpenses, nodeCostRows, waitingExpenseCount } from '@/core/expenses/expenses';
 import { baseCurrency, isDay, todayOf } from '@/core/rates/rates';
 import { createExpenseAction, explainExpenseAction, previewExpenseAction, voidExpenseAction } from './actions';
 
@@ -16,9 +16,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const today = await todayOf(db);
   const month = today.slice(0, 7);
   const drafts = me.permissions.has('expenses.create') ? await db.expenseDraft.count({ where: { status: 'OPEN' } }) : 0;
-  const [list, costs, wallets, types, tree, base] = await Promise.all([
+  const [list, costs, waiting, wallets, types, tree, base] = await Promise.all([
     listExpenses(db, { typeId: filters.typeId || undefined, level: filters.level || undefined, walletId: filters.walletId || undefined, from: filters.from || undefined, to: filters.to || undefined }),
     nodeCostRows(db, month),
+    waitingExpenseCount(db, month),
     db.wallet.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, currencyCode: true } }),
     db.expenseType.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, defaultLevel: true, defaultSplit: true } }),
     loadTree(db),
@@ -36,6 +37,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         more={list.more}
         monthLabel={month}
         costs={costs}
+        waiting={waiting}
         wallets={wallets.map((w) => ({ id: w.id, label: w.name, currencyCode: w.currencyCode }))}
         types={types.map((t) => ({ id: t.id, defaultLevel: t.defaultLevel, defaultSplit: t.defaultSplit }))}
         typeChoices={types.map((t) => ({ id: t.id, label: t.name }))}

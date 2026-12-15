@@ -16,11 +16,12 @@ const LEVEL_WORD: Record<string, string> = { COUNTRY: 'البلدان', WAREHOUS
 export interface ExpenseFilters { typeId: string; level: string; walletId: string; from: string; to: string }
 
 /** The expenses: one line each (type, where, the amount), «مصروف جديد», and under a tap «كيف انقسم؟» and «ألغِ». The month's cost per place is one tap away. */
-export function ExpensesScreen({ rows, more, monthLabel, costs, wallets, types, typeChoices, tree, today, baseCurrency, filters, canMake, canVoid, create, preview, explain, voidIt }: {
+export function ExpensesScreen({ rows, more, monthLabel, costs, waiting, wallets, types, typeChoices, tree, today, baseCurrency, filters, canMake, canVoid, create, preview, explain, voidIt }: {
   rows: ExpenseListRow[];
   more: boolean;
   monthLabel: string;
   costs: NodeCostRow[];
+  waiting: number;
   wallets: WalletChoice[];
   types: TypeDefaults[];
   typeChoices: Choice[];
@@ -32,11 +33,11 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, wallets, types, 
   canVoid: boolean;
   create: FormAction;
   preview: (fd: FormData) => Promise<{ preview?: Preview; hint?: string }>;
-  explain: (id: string) => Promise<{ rows: TreeRow[]; baseAmount: string } | { error: string }>;
+  explain: (id: string) => Promise<{ rows: TreeRow[]; baseAmount: string | null } | { error: string }>;
   voidIt: (id: string, prev: ExpenseState, fd: FormData) => Promise<ExpenseState>;
 }) {
   const [sheet, setSheet] = useState<'new' | 'filters' | null>(null);
-  const [why, setWhy] = useState<{ row: ExpenseListRow; rows?: TreeRow[]; base?: string; error?: string } | null>(null);
+  const [why, setWhy] = useState<{ row: ExpenseListRow; rows?: TreeRow[]; base?: string | null; error?: string } | null>(null);
   const [voiding, setVoiding] = useState<string | null>(null);
   const [, start] = useTransition();
   const active = Object.values(filters).filter(Boolean).length;
@@ -64,6 +65,7 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, wallets, types, 
                 <b><bdi dir="ltr">{fig(r.amount)} {r.currencyCode}</bdi></b>
               </div>
               {r.voided && <span className="chip chip-warn">ملغي</span>}
+              {r.ratePending && !r.voided && <span className="chip chip-warn">بينتظر سعر الصرف</span>}
               <details>
                 <summary>تفاصيل</summary>
                 <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
@@ -84,6 +86,7 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, wallets, types, 
       {more && <p className="note">في مصاريف أقدم: ضيّق الفلاتر على الفترة اللي بدك ياها.</p>}
       <details className="card">
         <summary>كلفة كل مكان — {monthLabel}</summary>
+        {waiting > 0 && <p className="note" style={{ paddingTop: 8 }}>⚠️ فيه {waiting} مصروف بينتظر سعر الصرف وما إلو حصة هون لسا. 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>}
         {costs.length === 0 ? (
           <p className="note" style={{ paddingTop: 8 }}>ما في مصاريف هالشهر بعد.</p>
         ) : (
@@ -146,6 +149,7 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, wallets, types, 
             <p><b>{why.row.typeName}</b> · <bdi dir="ltr">{fig(why.row.amount)} {why.row.currencyCode}</bdi><br /><small className="note">انكتب على: {why.row.levelLabel === 'عام' ? 'كل البلدان' : why.row.where}</small></p>
             {why.error ? <p className="err" role="alert">{why.error}</p> : why.rows ? (
               <>
+                {why.row.ratePending && !why.row.voided && !why.error && <p className="note">⚠️ بينتظر سعر الصرف: بينقسم على المتاجر لما تكتب السعر. 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>}
                 {why.base && <p className="note">بعملة الحساب (<bdi dir="ltr">{baseCurrency}</bdi>): <b><bdi dir="ltr">{fig(why.base)}</bdi></b></p>}
                 <SplitLines rows={why.rows} />
               </>
