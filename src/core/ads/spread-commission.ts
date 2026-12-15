@@ -9,13 +9,12 @@ import { split } from '../money/split';
 import { dayToDate } from '../rates/rates';
 import { inTx } from '../tx';
 import { countryOfStore } from '../statements/apply';
-import { baseOf } from '../ledger/unrated';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
 export const monthOf = (day: string) => day.slice(0, 7);
 
-/** What the month's top-ups of this account charged, in the base currency (a reversed top-up charges nothing). */
+/** What the month's top-ups of this account charged, in the base currency (a reversed top-up charges nothing; a commission still waiting for its rate is not counted yet). */
 export async function commissionOfMonth(tx: Client, month: string, adWalletId: string): Promise<ReturnType<typeof D>> {
   const from = new Date(`${month}-01T00:00:00Z`);
   const next = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
@@ -27,7 +26,8 @@ export async function commissionOfMonth(tx: Client, month: string, adWalletId: s
   const live = entryIds.filter((id) => !reversed.has(id));
   if (live.length === 0) return ZERO;
   const lines = await tx.journalLine.findMany({ where: { entryId: { in: live }, account: 'EXPENSE', isCommission: true }, select: { amountBase: true } });
-  return sum(lines.map((l) => baseOf(l)));
+  // a commission paid from a wallet with no rate yet has no base figure: it joins the split when the rating pass rates it (which spreads the month again)
+  return sum(lines.filter((l) => l.amountBase !== null).map((l) => D(l.amountBase!)));
 }
 
 export function spreadCommission(client: Client, month: string, adWalletId: string) {
