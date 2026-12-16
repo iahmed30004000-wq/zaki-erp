@@ -10,7 +10,7 @@ const fig = (v: string) => formatDecimalString(v, 3).replace(/(\.\d*?)0+$/, '$1'
 const ltr = (s: string) => <bdi dir="ltr" className="nw">{s}</bdi>;
 
 /** The claims: who owes, how much, since when. «استلمت التعويض» opens a sheet with the wallet and what arrived; its one filled button closes the claim. */
-export function ReceivablesScreen({ rows, total, baseCurrency, done, today, canSettle, wallets, settle }: {
+export function ReceivablesScreen({ rows, total, baseCurrency, done, today, canSettle, wallets, settle, payBack }: {
   rows: ReceivableRow[];
   total: string;
   baseCurrency: string;
@@ -19,8 +19,10 @@ export function ReceivablesScreen({ rows, total, baseCurrency, done, today, canS
   canSettle: boolean;
   wallets: { id: string; label: string; currencyCode: string }[];
   settle: (id: string, prev: ReceivableState, fd: FormData) => Promise<ReceivableState>;
+  payBack: (id: string, prev: ReceivableState, fd: FormData) => Promise<ReceivableState>;
 }) {
   const [open, setOpen] = useState<ReceivableRow | null>(null);
+  const [paying, setPaying] = useState<ReceivableRow | null>(null);
   return (
     <>
       {!done && rows.length > 0 && (
@@ -41,12 +43,13 @@ export function ReceivablesScreen({ rows, total, baseCurrency, done, today, canS
               </span>
               <span className="side-fig">
                 <b>{ltr(fig(r.amount))}</b>
-                {done ? <span className="chip chip-dot chip-ok">وصل {r.settledOn ? ltr(r.settledOn) : null}</span> : r.kind === 'COURIER_STATEMENT' ? <span className="chip chip-dot chip-warn">بانتظار كشف الشحن</span> : canSettle ? <button type="button" className="btn" onClick={() => setOpen(r)}>استلمت التعويض</button> : <small className="note">مفتوح</small>}
+                {done ? <span className="chip chip-dot chip-ok">{r.amount.startsWith('-') ? 'اندفع' : 'وصل'} {r.settledOn ? ltr(r.settledOn) : null}</span> : r.kind === 'COURIER_STATEMENT' ? (r.amount.startsWith('-') && canSettle ? <button type="button" className="btn" onClick={() => setPaying(r)}>سدّ المستحق السالب</button> : <span className="chip chip-dot chip-warn">{r.amount.startsWith('-') ? 'علينا للشركة' : 'بانتظار كشف الشحن'}</span>) : canSettle ? <button type="button" className="btn" onClick={() => setOpen(r)}>استلمت التعويض</button> : <small className="note">مفتوح</small>}
               </span>
             </div>
           ))}
         </div>
       )}
+      {paying && <PayBackSheet row={paying} today={today} wallets={wallets} payBack={payBack} onClose={() => setPaying(null)} />}
       {open && <SettleSheet row={open} today={today} wallets={wallets} baseCurrency={baseCurrency} settle={settle} onClose={() => setOpen(null)} />}
     </>
   );
@@ -79,6 +82,41 @@ function SettleSheet({ row, today, wallets, baseCurrency, settle, onClose }: {
           </>
         ) : (
           <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'لحظة…' : 'سجّل الاستلام'}</button>
+        )}
+      </form>
+    </Sheet>
+  );
+}
+
+/** What we owe back to a courier leaves a wallet of the same currency, whole, and the claim closes. One filled button. */
+function PayBackSheet({ row, today, wallets, payBack, onClose }: {
+  row: ReceivableRow; today: string; wallets: { id: string; label: string; currencyCode: string }[];
+  payBack: (id: string, prev: ReceivableState, fd: FormData) => Promise<ReceivableState>; onClose: () => void;
+}) {
+  const [state, act, busy] = useActionState<ReceivableState, FormData>(async (p, fd) => {
+    const r = await payBack(row.id, p, fd);
+    if (r.ok && !r.note) onClose();
+    return r;
+  }, {});
+  const sameCur = wallets.filter((w) => w.currencyCode === row.currencyCode);
+  const [walletId, setWalletId] = useState(sameCur[0]?.id ?? '');
+  const owed = row.amount.replace('-', '');
+  return (
+    <Sheet title="سدّ المستحق السالب" onClose={onClose}>
+      <form action={act} style={{ display: 'grid', gap: 14 }}>
+        <p className="note">{row.debtorRef} — علينا {ltr(fig(owed))} {ltr(row.currencyCode)} بعد تصحيح كشف. بينصرف كامل المبلغ من المحفظة، والمستحق بينسدّ.</p>
+        {sameCur.length === 0 ? <p className="err" role="alert">ما في محفظة بعملة {row.currencyCode}.</p> : (
+          <div className="field"><label htmlFor="pn-w">من أي محفظة؟</label><select id="pn-w" name="walletId" className="select" value={walletId} onChange={(e) => setWalletId(e.target.value)} required>{sameCur.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>
+        )}
+        <div className="field"><label htmlFor="pn-d">بأي يوم؟</label><input id="pn-d" name="day" type="date" className="input" defaultValue={today} dir="ltr" required /></div>
+        {state.error && <p className="err" role="alert">{state.error}</p>}
+        {state.ok && state.note ? (
+          <>
+            <p className="note" role="status">✔ انسجّل. ⚠️ {state.note} 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>
+            <button className="btn" type="button" onClick={onClose}>تمام</button>
+          </>
+        ) : (
+          <button className="btn btn-primary" type="submit" disabled={busy || sameCur.length === 0}>{busy ? 'لحظة…' : 'سدّ المبلغ'}</button>
         )}
       </form>
     </Sheet>

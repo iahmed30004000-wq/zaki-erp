@@ -5,7 +5,7 @@ import { listReceivables } from '@/core/damage/view';
 import { db } from '@/core/db';
 import { todayOf } from '@/core/rates/rates';
 import { getSetting } from '@/core/settings/settings';
-import { settleAction } from './actions';
+import { payNegativeAction, settleAction } from './actions';
 
 // Clarity check. Seen first: who owes us and how much (a card per claim, the total on top) — no filled button on this screen's list; the one filled button is inside the sheet «استلمت التعويض» · Behind a tap: «انسدّت» (the closed ones), the filter by who owes (الشحن · موردين · غيرهم), the wallet and the amount that arrived.
 export default async function ReceivablesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -33,7 +33,7 @@ export default async function ReceivablesPage({ searchParams }: { searchParams: 
         <Link className="chipbtn" aria-pressed={done} href={href('done', kind)}>انسدّت</Link>
       </div>
       <div className="chips" role="group" aria-label="على مين">{chip('الكل', '')}{chip('مستحق على شركات الشحن', 'COURIER')}{chip('موردين', 'SUPPLIER')}{chip('غيرهم', 'OTHER')}</div>
-      <ReceivablesScreen rows={rows} total={total} baseCurrency={base.toUpperCase()} done={done} today={today} canSettle={canSettle} wallets={wallets.map((w) => ({ id: w.id, label: `${w.name} (${w.currencyCode})`, currencyCode: w.currencyCode }))} settle={settleAction} />
+      <ReceivablesScreen rows={rows} total={total} baseCurrency={base.toUpperCase()} done={done} today={today} canSettle={canSettle} wallets={wallets.map((w) => ({ id: w.id, label: `${w.name} (${w.currencyCode})`, currencyCode: w.currencyCode }))} settle={settleAction} payBack={payNegativeAction} />
     </div>
   );
 }
