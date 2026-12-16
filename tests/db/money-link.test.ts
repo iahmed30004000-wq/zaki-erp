@@ -288,6 +288,18 @@ describe.runIf(hasDb)('the money link, from the ERP’s side (real Postgres, sta
     expect(await share(id, 'item-2')).toBe('23');
   });
 
+  it('an expense from the order system in a currency with no rate saves and waits for the rate; it never stops the link', async () => {
+    const type = (await c().expenseType.findUniqueOrThrow({ where: { name: 'مصروف المتجر التجريبي' } })).id;
+    const ctry = (await c().country.findFirstOrThrow({ where: { code: 'XM' } })).id;
+    const norate = (await createWallet(c(), { name: 'محفظة بلا سعر', currencyCode: 'QQQ', kind: 'CASH', countryId: ctry, storeIds: ['store-a1'] }, user)).id;
+    const r = await feed('expense.recorded', { expense_id: 'x-norate', store_id: 'store-a1', country_id: 'ctry-a', type_id: type, amount: '40.00', currency: 'QQQ', wallet_id: norate, commission_amount: '0.00', occurred_on: today, note: null });
+    expect(r.stopped).toBe('NOTHING');
+    const row = await c().expense.findFirstOrThrow({ where: { source: 'STORE', sourceRef: 'x-norate' } });
+    const waiting = await c().journalLine.count({ where: { entryId: row.entryId, account: 'EXPENSE', amountBase: null } });
+    expect(waiting).toBe(1); // booked in its own currency, waiting for a rate
+    expect(await walletBal(norate)).toBe('-40');
+  });
+
   it('a statement with no money-carrying order (all parcels returned) is booked empty and approved, never stuck', async () => {
     const r = await feed('statement.matched', matched('stm-empty', [], '0.000'));
     expect(r.stopped).toBe('NOTHING');
