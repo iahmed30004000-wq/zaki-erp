@@ -4,7 +4,7 @@
  */
 export interface ExampleRow { label: string; today: string; ifOn: string }
 export interface AccountingSwitch {
-  key: 'statements.clearAtBookedRate' | 'stock.valueShippedLotsAtLatePrice' | 'ledger.sweepRoundingResidue';
+  key: 'statements.clearAtBookedRate' | 'stock.valueShippedLotsAtLatePrice' | 'ledger.sweepRoundingResidue' | 'expenses.rebuildOnStatement';
   /** A number that goes with the switch (a limit the owner edits). */
   number?: { key: 'ledger.roundingResidueMax'; label: string; hint: string };
   title: string;
@@ -49,6 +49,17 @@ export const ACCOUNTING_SWITCHES: AccountingSwitch[] = [
       { label: 'ثلاث أسطر: 1.001 و1.001 و−2.002 بسعر 0.5005', today: 'الأول 0.501001 · التاني 0.501001 · التالت −1.002001', ifOn: 'الأول 0.501001 · التاني 0.501001 · التالت −1.002002' },
       { label: 'مجموع الأسطر', today: '0.000001 (مو صفر)', ifOn: 'صفر' },
       { label: 'شو بيصير بالقيد', today: 'بيضل بلا سعر ومبلَّغ عنو', ifOn: 'بيتسعّر وبيتقفل' },
+    ],
+  },
+  {
+    key: 'expenses.rebuildOnStatement',
+    title: 'إعادة توزيع مصاريف الشهر لما ينحجز كشف',
+    today: 'المصروف اللي بيتقسم «حسب المبيعات» أو «حسب الطلبات» بيشوف الكشف الجديد بس لما يصير الفحص الليلي (أو لما ينكتب مصروف جديد).',
+    ifOn: 'بعد كل كشف أو تصحيح أو تحصيل يدوي بيوصل من نظام الطلبات، توزيع الشهر الحالي بيتعاد فوراً. الأرقام اللي انحسبت ما بتتعدّل؛ بس توزيع المصاريف (محسوب مو مكتوب) بيتحدّث.',
+    example: [
+      { label: 'مصروف 100 على البلد «حسب المبيعات»، متجرين ما إلهم مبيعات', today: 'متجر أ 50 · متجر ب 50', ifOn: 'متجر أ 50 · متجر ب 50' },
+      { label: 'وصل كشف فيه مبيعات 27 لمتجر أ', today: 'لسا 50 / 50 للمساء', ifOn: 'متجر أ 100 · متجر ب 0 على طول' },
+      { label: 'الفحص الليلي بعدها', today: 'متجر أ 100 · متجر ب 0', ifOn: 'ما بيتغيّر شي' },
     ],
   },
 ];
