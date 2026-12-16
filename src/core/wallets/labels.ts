@@ -29,7 +29,7 @@ export function docLabel(docType: string, net: 'IN' | 'OUT'): string {
     case 'PARTNER_DRAW': return 'سحب شريك';
     case 'PARTNER_INJECTION': return 'إيداع شريك';
     case 'STATEMENT': return 'تحصيل طلبات';
-    case 'RECEIVABLE': return 'مستحق انقبض';
+    case 'RECEIVABLE': return net === 'IN' ? 'مستحق انقبض' : 'سدّ مستحق علينا';
     case 'REVERSAL': return 'عكس';
     default: return 'حركة';
   }

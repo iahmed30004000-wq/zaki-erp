@@ -76,7 +76,7 @@ async function diffLine(tx: Prisma.TransactionClient, wallet: { currencyCode: st
  *     RECEIVABLE_COURIER ← WALLET        (the whole amount owed back, in the receivable's own currency, out of a wallet of that same currency)
  *
  * The receivable ends settled with the wallet and the day. Only this one receivable is touched; a positive one (owed to us) is refused, a second payment is refused,
- * and no conversion is guessed (the wallet must speak the receivable's currency). With no rate for the day the money still moves: both lines wait for the rate together.
+ * and no conversion is guessed (the wallet must speak the receivable's currency). Like the approval's receipts, it closes at the payment day's rate: a rate that moved since the correction leaves a small base residue on the statement's receivable (see BACKLOG «Rates at clearing»). With no rate for the day the money still moves: both lines wait for the rate together.
  */
 export function payNegativeReceivable(client: Client, input: { receivableId: string; walletId: string; day: string }, userId: string) {
   return inTx(client, async (tx) => {
@@ -94,8 +94,9 @@ export function payNegativeReceivable(client: Client, input: { receivableId: str
     const amount = fixed(owed, 3);
     const country = r.storeId ? await countryOfStore(tx, r.storeId) : null;
     // the correction's own ledger lines were written on the STATEMENT'S receivable (`applyOrders`), so the opposite entry goes there and that balance returns to zero
-    const posting = r.docType === 'STATEMENT_CORRECTION' ? await tx.statementPosting.findUnique({ where: { id: r.docId.split(':')[0]! }, select: { receivableId: true } }) : null;
-    const tag = posting?.receivableId ?? r.id;
+    const posting = await tx.statementPosting.findUnique({ where: { id: r.docId.split(':')[0]! }, select: { receivableId: true } });
+    if (!posting?.receivableId) throw new StockError('NOT_FOUND', 'كشف هالتصحيح مو عندنا — ما بنقدر نسدّ المستحق');
+    const tag = posting.receivableId;
     const dims = { ...(r.storeId ? { storeId: r.storeId } : {}), ...(country ? { countryId: country } : {}) };
     const posted = await post(tx, {
       key: `receivable-pay-negative:${r.id}`, occurredOn: day, docType: 'RECEIVABLE', docId: r.id, memo: `${r.number} — سدّينا لشركة الشحن`, createdById: userId, allowUnrated: true,

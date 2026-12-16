@@ -43,7 +43,7 @@ export function ReceivablesScreen({ rows, total, baseCurrency, done, today, canS
               </span>
               <span className="side-fig">
                 <b>{ltr(fig(r.amount))}</b>
-                {done ? <span className="chip chip-dot chip-ok">وصل {r.settledOn ? ltr(r.settledOn) : null}</span> : r.kind === 'COURIER_STATEMENT' ? (r.amount.startsWith('-') && canSettle ? <button type="button" className="btn" onClick={() => setPaying(r)}>سدّ المستحق السالب</button> : <span className="chip chip-dot chip-warn">{r.amount.startsWith('-') ? 'علينا للشركة' : 'بانتظار كشف الشحن'}</span>) : canSettle ? <button type="button" className="btn" onClick={() => setOpen(r)}>استلمت التعويض</button> : <small className="note">مفتوح</small>}
+                {done ? <span className="chip chip-dot chip-ok">{r.amount.startsWith('-') ? 'اندفع' : 'وصل'} {r.settledOn ? ltr(r.settledOn) : null}</span> : r.kind === 'COURIER_STATEMENT' ? (r.amount.startsWith('-') && canSettle ? <button type="button" className="btn" onClick={() => setPaying(r)}>سدّ المستحق السالب</button> : <span className="chip chip-dot chip-warn">{r.amount.startsWith('-') ? 'علينا للشركة' : 'بانتظار كشف الشحن'}</span>) : canSettle ? <button type="button" className="btn" onClick={() => setOpen(r)}>استلمت التعويض</button> : <small className="note">مفتوح</small>}
               </span>
             </div>
           ))}
