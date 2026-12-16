@@ -52,6 +52,10 @@ export const SETTING_DEFAULTS = {
   'reconcile.at': '03:30',
   /** How many differences «مطابقة المخزون» shows on the screen before «المزيد». */
   'reconcile.pageSize': 50,
+  /** A red card on the home screen when the last «مطابقة المخزون» left open differences at or over `reconcile.alertMinQty` (off by default). */
+  'reconcile.alertOn': false,
+  /** The size of a difference (in units, either direction) from which the alert speaks; 0 = every difference. */
+  'reconcile.alertMinQty': 1,
   /** Items (02 §2). A new item's code starts with this (a labelled sample the owner changes), and its unit is the one with this name until he picks another. */
   'items.skuPrefix': 'ITM-',
   'items.defaultUnitName': 'عدد',

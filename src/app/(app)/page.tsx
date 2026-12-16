@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requirePermission } from '@/core/auth/guard';
 import { capitalOf } from '@/core/capital/capital';
 import { openAlert } from '@/core/capital/snapshot';
+import { reconcileAlert } from '@/core/stock/reconcile-alert';
 import { NeedsRate } from '@/components/ui/NeedsRate';
 import { db } from '@/core/db';
 import { mergeNotes } from '@/core/ledger/unrated';
@@ -24,10 +25,11 @@ export default async function HomePage() {
   const today = await todayOf(db);
   const canCapital = user.permissions.has('capital.view');
   const canProfit = user.permissions.has('profit.view');
-  const [cap, profit, alert] = await Promise.all([
+  const [cap, profit, alert, reconAlert] = await Promise.all([
     canCapital ? capitalOf(db) : Promise.resolve(null),
     canProfit ? realProfit(db, periodOf('month', today).period) : Promise.resolve(null),
     canCapital || canProfit || user.permissions.has('ledger.view') ? openAlert(db) : Promise.resolve(null),
+    user.permissions.has('links.manage') ? reconcileAlert(db) : Promise.resolve(null),
   ]);
   const mainAction = <Link className="btn btn-primary" href="/me/layout">{cards.length === 0 ? 'افتح ترتيبي' : 'رتّب واجهتي'}</Link>;
   return (
@@ -41,6 +43,15 @@ export default async function HomePage() {
           <h2 style={{ color: 'var(--sys-danger, #b3261e)' }}>الدفاتر ما سكّرت</h2>
           <p>{alert.problems[0]?.message ?? 'في فرق بالقيود.'} <small className="note">فحص ليلة <bdi dir="ltr" className="nw">{alert.day}</bdi></small></p>
           <Link className="btn" href="/money/ledger">افتح دفتر القيود</Link>
+        </section>
+      )}
+      {reconAlert && (
+        <section className="card" role="alert" aria-label="تنبيه مطابقة المخزون" style={{ borderColor: 'var(--sys-danger, #b3261e)' }}>
+          <h2 style={{ color: 'var(--sys-danger, #b3261e)' }}>في {reconAlert.count} فرق بمطابقة المخزون</h2>
+          {reconAlert.lines.map((l) => <p key={l}>{l}</p>)}
+          {reconAlert.more > 0 && <p className="note">وفي {reconAlert.more} غيرهم.</p>}
+          <p className="note">{reconAlert.step}</p>
+          <Link className="btn" href="/stock/reconcile">افتح مطابقة المخزون</Link>
         </section>
       )}
       <NeedsRate note={mergeNotes(cap?.needsRate, profit?.needsRate)} />
