@@ -288,6 +288,16 @@ describe.runIf(hasDb)('the money link, from the ERP’s side (real Postgres, sta
     expect(await share(id, 'item-2')).toBe('23');
   });
 
+  it('a statement with no money-carrying order (all parcels returned) is booked empty and approved, never stuck', async () => {
+    const r = await feed('statement.matched', matched('stm-empty', [], '0.000'));
+    expect(r.stopped).toBe('NOTHING');
+    const p = await c().statementPosting.findUniqueOrThrow({ where: { omsStatementId: 'stm-empty' } });
+    expect([p.state, p.total.toString()]).toEqual(['MATCHED', '0']);
+    const a = await feed('statement.approved', { statement_id: 'stm-empty', receipts: [], gap: '0.000', gap_explanation_code: null });
+    expect(a.stopped).toBe('NOTHING');
+    expect((await c().statementPosting.findUniqueOrThrow({ where: { omsStatementId: 'stm-empty' } })).state).toBe('APPROVED');
+  });
+
   it('no customer-ish column exists on the statement tables', async () => {
     const cols = await c().$queryRaw<{ column_name: string }[]>`SELECT column_name FROM information_schema.columns WHERE table_name IN ('statement_posting','statement_order','statement_share','statement_receipt')`;
     expect(cols.map((x) => x.column_name).filter((n) => /phone|address|email|customer|buyer/i.test(n))).toEqual([]);
