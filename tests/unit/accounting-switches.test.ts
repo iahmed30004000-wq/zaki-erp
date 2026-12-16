@@ -8,6 +8,7 @@ describe('the accounting switches shown to the owner', () => {
     for (const s of ACCOUNTING_SWITCHES) {
       expect(SETTING_DEFAULTS[s.key]).toBe(false);
       expect(s.example).toHaveLength(3);
+      if (s.number) expect(typeof SETTING_DEFAULTS[s.number.key]).toBe('number');
       expect(new Set(ACCOUNTING_SWITCHES.map((x) => x.key)).size).toBe(ACCOUNTING_SWITCHES.length);
     }
   });

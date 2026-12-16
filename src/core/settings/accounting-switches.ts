@@ -4,7 +4,9 @@
  */
 export interface ExampleRow { label: string; today: string; ifOn: string }
 export interface AccountingSwitch {
-  key: 'statements.clearAtBookedRate' | 'stock.valueShippedLotsAtLatePrice';
+  key: 'statements.clearAtBookedRate' | 'stock.valueShippedLotsAtLatePrice' | 'ledger.sweepRoundingResidue';
+  /** A number that goes with the switch (a limit the owner edits). */
+  number?: { key: 'ledger.roundingResidueMax'; label: string; hint: string };
   title: string;
   /** What happens today, in one sentence. */
   today: string;
@@ -35,6 +37,18 @@ export const ACCOUNTING_SWITCHES: AccountingSwitch[] = [
       { label: 'وصلت دفعة 10 قطع بدون سعر، وطلع منها 4 (3 على الطريق و1 مسلَّمة)', today: 'ما انكتب شي لهالقطع', ifOn: 'ما انكتب شي لهالقطع' },
       { label: 'وصل السعر: 100 للدفعة (10 للقطعة)', today: 'المخزن 60 · مصروف فرق أسعار 40', ifOn: 'المخزن 60 · مشحون 30 · كلفة بضاعة 10 · مصروف فرق أسعار صفر' },
       { label: 'كلفة القطعة بسجل الشحن', today: 'بلا كلفة', ifOn: '10 للقطعة' },
+    ],
+  },
+  {
+    key: 'ledger.sweepRoundingResidue',
+    title: 'كسور التقريب بقيد فيه 3 أسطر أو أكتر',
+    today: 'قيد انكتب بلا سعر صرف وفيه 3 أسطر أو أكتر بنفس العملة: لما ينكتب السعر، تقريب كل سطر لحاله ممكن يخلّي المجموع بعيد عن الصفر بجزء من المليون، فالقيد بيضل بلا سعر وبيتبلّغ عنو.',
+    ifOn: 'الكسر الصغير (لحد الحد اللي بتكتبو تحت) بينحط على أكبر سطر بالقيد، وسعر هالسطر بيختلف عن سعر اليوم بآخر منازل. أكبر من الحد ما بينلمس.',
+    number: { key: 'ledger.roundingResidueMax', label: 'أقصى كسر ينحط على أكبر سطر (بعملة الأساس)', hint: 'مثال: 0.00001' },
+    example: [
+      { label: 'ثلاث أسطر: 1.001 و1.001 و−2.002 بسعر 0.5005', today: 'الأول 0.501001 · التاني 0.501001 · التالت −1.002001', ifOn: 'الأول 0.501001 · التاني 0.501001 · التالت −1.002002' },
+      { label: 'مجموع الأسطر', today: '0.000001 (مو صفر)', ifOn: 'صفر' },
+      { label: 'شو بيصير بالقيد', today: 'بيضل بلا سعر ومبلَّغ عنو', ifOn: 'بيتسعّر وبيتقفل' },
     ],
   },
 ];
