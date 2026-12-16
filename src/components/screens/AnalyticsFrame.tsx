@@ -64,6 +64,7 @@ export function AnalyticsFrame({ tab, level, periodKey, scopeLabel, choices, chi
       <div className="chips" role="group" aria-label="المدة">
         {(['month', 'last', 'year', 'all'] as PeriodKey[]).map((k) => <Link key={k} className="chipbtn" aria-pressed={periodKey === k} href={url(tab, { level, p: k })}>{PERIOD_LABELS[k]}</Link>)}
       </div>
+      <div className="btn-row"><a className="btn btn-ghost" href={`/api/analytics/export?tab=${tab}${level.kind !== 'ALL' && level.id ? `&level=${level.kind}&id=${encodeURIComponent(level.id)}` : ''}&p=${periodKey}`} download>نزّل الجدول (CSV)</a></div>
       {children}
     </div>
   );
