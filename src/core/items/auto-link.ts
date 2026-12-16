@@ -8,6 +8,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
 import { OMS } from '../links/contract';
+import { pushOpeningStock } from '../links/push/opening-stock';
 import { pushProductLinks } from '../links/push/product-links';
 import { inTx } from '../tx';
 import { ItemError, createItem, defaultUnitId, optionKeyOf } from './items';
@@ -56,9 +57,12 @@ async function mapVariants(tx: Prisma.TransactionClient, itemId: string, variant
 }
 
 async function tie(tx: Prisma.TransactionClient, p: OmsProduct, itemId: string, by: string, userId: string | null): Promise<void> {
+  const firstTie = (await tx.productLink.count({ where: { itemId } })) === 0;
   await tx.productLink.create({ data: { itemId, omsProductId: p.id, omsStoreId: p.store_id, linkedBy: by } });
   await mapVariants(tx, itemId, p.variants);
   await pushProductLinks(tx, [p.id]);
+  // the units the item already holds were never told to the counter (an untied item sends nothing): tell them once, with the first tie
+  if (firstTie) await pushOpeningStock(tx, itemId);
   await audit(tx, { userId, action: 'item.link', entity: 'Item', entityId: itemId, after: { omsProductId: p.id, by } });
 }
 
