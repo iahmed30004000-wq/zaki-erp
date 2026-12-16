@@ -21,15 +21,14 @@ describe.runIf(hasDb)('units that shipped before their batch had a price (real P
   let today = '', wh = '', usd = '', goods = '';
   const c = () => h.client;
   const user = 'test-user';
-  const run = async (name: string) => {
+  const run = async (name: string, qty = '10', total = '100', spec: [string, string][] = [['3', 'SHIPPED'], ['1', 'DELIVERED']]) => {
     const item = (await createItem(c(), { name, kind: 'MATERIAL' }, user)).id;
-    const b = await receiveBatch(c(), { itemId: item, warehouseId: wh, day: today, qty: '10', costLines: [], noPrice: true, proofNote: 'بدون صورة — الفاتورة ورقية' } as never, user);
-    await issueFifo(c(), { warehouseId: wh, itemId: item, qty: '4', type: 'SHIP', docType: 'ORDER', docId: `o-${name}`, key: `ship-${name}`, userId: user });
+    const b = await receiveBatch(c(), { itemId: item, warehouseId: wh, day: today, qty, costLines: [], noPrice: true, proofNote: 'بدون صورة — الفاتورة ورقية' } as never, user);
+    await issueFifo(c(), { warehouseId: wh, itemId: item, qty: String(spec.reduce((n, [q]) => n + Number(q), 0)), type: 'SHIP', docType: 'ORDER', docId: `o-${name}`, key: `ship-${name}`, userId: user });
     await c().orderRef.create({ data: { id: `o-${name}`, orderNumber: `N-${name}`, storeId: 'store-x' } });
     const base = { orderId: `o-${name}`, itemId: item, warehouseId: wh, batchId: b.id, unitCostBase: null, valueBase: '0', eventKey: `ek-${name}` };
-    await c().shipLot.create({ data: { ...base, orderItemId: 'oi-1', qty: '3', state: 'SHIPPED' } });
-    await c().shipLot.create({ data: { ...base, orderItemId: 'oi-2', qty: '1', state: 'DELIVERED' } });
-    await priceBatch(c(), { batchId: b.id, lines: [{ costTypeId: goods, amount: '100', walletId: usd }], day: today }, user);
+    for (const [i, [q, state]] of spec.entries()) await c().shipLot.create({ data: { ...base, orderItemId: `oi-${i}`, qty: q, state } });
+    await priceBatch(c(), { batchId: b.id, lines: [{ costTypeId: goods, amount: total, walletId: usd }], day: today }, user);
     const sum = async (account: string) => D((await c().journalLine.aggregate({ where: { account, entry: { docType: 'BATCH', docId: b.id } }, _sum: { amountBase: true } }))._sum.amountBase ?? '0').toString();
     const lots = (await c().shipLot.findMany({ where: { batchId: b.id }, orderBy: { qty: 'desc' } })).map((l) => [l.state, l.unitCostBase?.toString() ?? null, l.valueBase.toString()]);
     return { expense: await sum('EXPENSE'), shippedOut: await sum('SHIPPED_OUT'), cogs: await sum('COGS'), lots };
@@ -53,5 +52,18 @@ describe.runIf(hasDb)('units that shipped before their batch had a price (real P
     await setSetting(c(), 'stock.valueShippedLotsAtLatePrice', true, null);
     expect(await run('on')).toEqual({ expense: '0', shippedOut: '30', cogs: '10', lots: [['SHIPPED', '10', '30'], ['DELIVERED', '10', '10']] });
     expect((await ledgerIsBalanced(c())).ok).toBe(true);
+  });
+
+  it('ON, rounding: three lots of 1 from a batch of 3 priced 100 — the shares (33.333 each) never move more than the price difference held, and the expense ends at zero or a thousandth', async () => {
+    const r = await run('round', '3', '100', [['1', 'SHIPPED'], ['1', 'SHIPPED'], ['1', 'DELIVERED']]);
+    expect(D(r.expense).abs().lessThanOrEqualTo(D('0.001'))).toBe(true);
+    expect(D(r.expense).isNegative()).toBe(false);
+    expect(D(r.shippedOut).plus(D(r.cogs)).plus(D(r.expense)).toString()).toBe('100');
+    expect((await ledgerIsBalanced(c())).ok).toBe(true);
+  });
+
+  it('ON with only a lot that already left the order flow (returned): nothing is moved, its share stays in the price difference', async () => {
+    const r = await run('returned', '10', '100', [['2', 'RETURNED']]);
+    expect(r).toEqual({ expense: '20', shippedOut: '0', cogs: '0', lots: [['RETURNED', null, '0']] });
   });
 });
