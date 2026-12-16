@@ -99,6 +99,8 @@ export const SETTING_DEFAULTS = {
   'receivables.numberPrefix': 'R-',
   /** The expense type that takes a gap between a statement and its receipts. */
   'statement.gapExpenseType': 'فرق تحصيل',
+  /** Off = units that shipped before their batch had a price keep no cost for ever (their share sits in the price-difference expense). On = that share moves to «مشحون» / the cost of goods and the lot learns its cost. */
+  'stock.valueShippedLotsAtLatePrice': false,
   /** Off = a courier statement clears at the rate of each receipt's day and a small base residue can stay on its receivable. On = one more entry sweeps the residue to «فرق صرف» when the statement closes. */
   'statements.clearAtBookedRate': false,
   /** Off = an entry of three or more lines that rounds to a few millionths off zero after rating stays unrated and is reported. On = that residue (up to `ledger.roundingResidueMax`) goes on the entry's biggest line. */
