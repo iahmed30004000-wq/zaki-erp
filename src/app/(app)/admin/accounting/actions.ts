@@ -16,6 +16,11 @@ export async function saveSwitchAction(key: string, _prev: SwitchState, fd: Form
   const me = await requirePermission('rates.manage');
   const found = ACCOUNTING_SWITCHES.find((s) => s.key === key);
   if (!found) return { error: 'هالقاعدة مو موجودة' };
+  if (found.number) {
+    const raw = String(fd.get('number') ?? '').trim().replace(',', '.');
+    if (!/^\d{1,9}(\.\d{1,6})?$/.test(raw)) return { error: 'اكتب الحد رقم، صفر أو أكتر (لحد 6 منازل)' };
+    await setSetting(db, found.number.key, Number(raw), me.id);
+  }
   await setSetting(db, found.key, fd.get('on') === 'on', me.id);
   revalidatePath('/admin/accounting');
   return { ok: true };

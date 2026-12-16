@@ -12,12 +12,12 @@ export function AccountingSwitches({ items, values, save }: {
 }) {
   return (
     <div className="order-list" role="list" aria-label="قواعد الحساب">
-      {items.map((s) => <Card key={s.key} item={s} on={values[s.key] === true} save={save} />)}
+      {items.map((s) => <Card key={s.key} item={s} on={values[s.key] === true} values={values} save={save} />)}
     </div>
   );
 }
 
-function Card({ item, on, save }: { item: AccountingSwitch; on: boolean; save: (key: string, prev: SwitchState, fd: FormData) => Promise<SwitchState> }) {
+function Card({ item, on, values, save }: { item: AccountingSwitch; on: boolean; values: Record<string, boolean | number | string>; save: (key: string, prev: SwitchState, fd: FormData) => Promise<SwitchState> }) {
   const [state, act, busy] = useActionState<SwitchState, FormData>((p, fd) => save(item.key, p, fd), {});
   return (
     <details role="listitem" className="card" open={on}>
@@ -38,6 +38,9 @@ function Card({ item, on, save }: { item: AccountingSwitch; on: boolean; save: (
           ))}
         </div>
         <form action={act} style={{ display: 'grid', gap: 10 }}>
+          {item.number && (
+            <div className="field"><label htmlFor={`n-${item.key}`}>{item.number.label}</label><input id={`n-${item.key}`} name="number" className="input" inputMode="decimal" dir="ltr" autoComplete="off" defaultValue={String(values[item.number.key] ?? '')} placeholder={item.number.hint} required /></div>
+          )}
           <label style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44 }}><input type="checkbox" name="on" defaultChecked={on} style={{ width: 22, height: 22 }} /><span>شغّل هالقاعدة</span></label>
           {state.error && <p className="err" role="alert">{state.error}</p>}
           {state.ok && <p className="note" role="status">انحفظ</p>}
