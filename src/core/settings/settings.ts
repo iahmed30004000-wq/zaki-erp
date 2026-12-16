@@ -105,6 +105,8 @@ export const SETTING_DEFAULTS = {
   'statements.clearAtBookedRate': false,
   /** Off = an entry of three or more lines that rounds to a few millionths off zero after rating stays unrated and is reported. On = that residue (up to `ledger.roundingResidueMax`) goes on the entry's biggest line. */
   'ledger.sweepRoundingResidue': false,
+  /** Off = the month's expense shares «by sales» / «by orders» see a new statement at the nightly rebuild. On = they are rebuilt right after each statement event. */
+  'expenses.rebuildOnStatement': false,
   /** The most (in the base currency) a rounding residue may be for the switch above to take it; a bigger one is never touched. */
   'ledger.roundingResidueMax': 0.00001,
   /** Ads (02 §5.8): the expense types of approved spend, of a test product's spend and of a top-up's commission; when the daily pull runs and how far back it reads. */
