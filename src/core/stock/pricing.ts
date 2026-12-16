@@ -22,6 +22,7 @@ import { type CostLineInput, postCostLine, stockAccount } from './cost-lines';
 import { StockError } from './errors';
 import { takeValue } from './fifo';
 import { repriceAssemblyPulls } from '../assembly/reprice';
+import { valueShippedLots } from './late-lots';
 import { momentOf } from './receive';
 import { writeMove } from './moves';
 
@@ -59,6 +60,7 @@ export async function settleFirstPrice(tx: Prisma.TransactionClient, a: { batch:
   const used = round3(total.minus(takeValue(total, batch.qtyIn, batch.qtyOnHand)));
   const toOrders = await repriceAssemblyPulls(tx, { batch, total, day, userId, book: bookDifference });
   await bookDifference(tx, { batch, itemKind: a.item.kind, share: used.minus(toOrders), day, key: `batch-price-diff:${batch.id}:1`, userId });
+  await valueShippedLots(tx, { batch, total, booked: used.minus(toOrders), day, userId });
   const left = total.minus(used);
   await tx.batch.update({ where: { id: batch.id }, data: { valueBase: fixed(left, 6), costPending: false } });
   await tx.batchPriceCorrection.create({ data: { batchId: batch.id, seq: 1, totalBase: fixed(total, 6), deltaBase: '0', reason: 'السعر الأول', createdById: userId } });

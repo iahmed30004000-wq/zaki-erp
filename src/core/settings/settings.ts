@@ -99,6 +99,8 @@ export const SETTING_DEFAULTS = {
   'receivables.numberPrefix': 'R-',
   /** The expense type that takes a gap between a statement and its receipts. */
   'statement.gapExpenseType': 'فرق تحصيل',
+  /** Off = units that shipped before their batch had a price keep no cost for ever (their share sits in the price-difference expense). On = that share moves to «مشحون» / the cost of goods and the lot learns its cost. */
+  'stock.valueShippedLotsAtLatePrice': false,
   /** Ads (02 §5.8): the expense types of approved spend, of a test product's spend and of a top-up's commission; when the daily pull runs and how far back it reads. */
   'ads.expenseType': 'صرف إعلانات',
   'ads.testExpenseType': 'إعلانات منتجات تجريبية',
