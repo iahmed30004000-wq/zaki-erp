@@ -125,6 +125,20 @@ async function amountBaseOf(client: Client, entryId: string): Promise<string | n
   return fixed(sum(lines.map((l) => lineBase(l))), 6);
 }
 
+/** `amountBaseOf` for many entries in ONE read (a month's rebuild used to ask once per expense): entry id → figure, or null while one of its lines waits for a rate. An entry with no EXPENSE line answers like the single read (zero). */
+async function amountBasesOf(client: Client, entryIds: string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  if (entryIds.length === 0) return out;
+  const lines = await client.journalLine.findMany({ where: { entryId: { in: entryIds }, account: 'EXPENSE' }, select: { entryId: true, amountBase: true } });
+  const by = new Map<string, typeof lines>();
+  for (const l of lines) by.set(l.entryId, [...(by.get(l.entryId) ?? []), l]);
+  for (const id of entryIds) {
+    const own = by.get(id) ?? [];
+    out.set(id, own.some((l) => l.amountBase === null) ? null : fixed(sum(own.map((l) => lineBase(l))), 6));
+  }
+  return out;
+}
+
 /** The sentence of an expense that is saved but cannot be spread yet. */
 export const EXPENSE_WAITS_SENTENCE = 'ما في سعر صرف لهاليوم لهالعملة: المصروف بينحفظ ومحفظتك بتنقص بعملتها، وبينقسم على المتاجر لما تكتب سعر الصرف من «أسعار الصرف».';
 
@@ -212,8 +226,9 @@ export function rebuildAllocations(client: Client, month: string, opts: { tree?:
     const basis = opts.basis ?? (await loadBasis(tx, month));
     const places = await getSetting(tx, 'expenses.allocationPlaces');
     const inputs: ExpenseInput[] = [];
+    const bases = await amountBasesOf(tx, list.map((e) => e.entryId));
     for (const e of list) {
-      const base = await amountBaseOf(tx, e.entryId);
+      const base = bases.get(e.entryId) ?? null;
       if (base !== null) inputs.push(toInput(e, base)); // an expense still waiting for its rate is spread when it has one
     }
     if (inputs.length === 0) return 0;
