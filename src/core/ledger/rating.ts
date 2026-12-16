@@ -19,6 +19,8 @@ export interface EntryRated {
   lines: number;
   /** The rate each currency of the entry was rated at (code → rate as written on the line). */
   rates: Record<string, string>;
+  /** Set when `sweep` put a rounding residue on the entry's biggest line: the amount (base) it took. */
+  swept?: string;
 }
 
 export interface EntrySkipped {
@@ -39,7 +41,7 @@ export interface RateEntriesResult {
 export const ENTRIES_PER_PASS = 200;
 
 /** Rates the waiting lines. `code` and `day` narrow it to what one typed rate can reach (the entry's own day, or its original's for a reversal). */
-export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?: string; day?: string; limit?: number; afterSeq?: string; typedOnly?: boolean } = {}): Promise<RateEntriesResult> {
+export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?: string; day?: string; limit?: number; afterSeq?: string; typedOnly?: boolean; sweepMax?: Dec } = {}): Promise<RateEntriesResult> {
   const code = filter.code ? normCode(filter.code) : undefined;
   if (code !== undefined && !isCode(code)) return { rated: [], skipped: [], more: false, lastSeq: null };
   if (filter.day !== undefined && !isDay(filter.day)) return { rated: [], skipped: [], more: false, lastSeq: null };
@@ -72,34 +74,52 @@ export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?:
     if (!entry) continue;
     const day = dateToDay(entry.reversalOf ? entry.reversalOf.occurredOn : entry.occurredOn);
 
-    const give: { id: string; rate: Dec; base: Dec; currency: string }[] = [];
+    const give: { id: string; rate: Dec; base: Dec; currency: string; amount: Dec; mirrored: boolean; lineRate?: Dec }[] = [];
     for (const l of entry.lines) {
       if (l.amountBase !== null) continue;
       if (code && l.currencyCode !== code) continue; // a pass for one currency leaves the others for their own rate
       const twin = entry.reversalOf?.lines.find((o) => o.pos === l.pos && o.currencyCode === l.currencyCode);
       if (twin && twin.rate !== null && twin.amountBase !== null) {
-        give.push({ id: l.id, rate: D(twin.rate), base: D(twin.amountBase).negated(), currency: l.currencyCode });
+        give.push({ id: l.id, rate: D(twin.rate), base: D(twin.amountBase).negated(), currency: l.currencyCode, amount: D(l.amount), mirrored: true });
         continue;
       }
       const rate = await rateOn(day, l.currencyCode);
       if (rate === null) continue;
-      give.push({ id: l.id, rate, base: round6(D(l.amount).times(rate)), currency: l.currencyCode });
+      give.push({ id: l.id, rate, base: round6(D(l.amount).times(rate)), currency: l.currencyCode, amount: D(l.amount), mirrored: false });
     }
     if (give.length === 0) continue;
 
     // what the entry would add up to afterwards — in the base currency, over every line that has its figure (the same test the database makes at commit)
     const chosen = new Map(give.map((g) => [g.id, g.base]));
-    const total: Dec = sum(entry.lines.flatMap((l) => (l.amountBase !== null ? [D(l.amountBase)] : chosen.has(l.id) ? [chosen.get(l.id)!] : [])));
+    const totalOf = (): Dec => sum(entry.lines.flatMap((l) => (l.amountBase !== null ? [D(l.amountBase)] : chosen.has(l.id) ? [chosen.get(l.id)!] : [])));
+    let total: Dec = totalOf();
+    let swept: string | undefined;
+    // the owner's switch: a residue of a few millionths goes on the entry's biggest line (never on a line mirrored from a reversal's original), once and visibly. The database guard
+    // accepts only `amountBase = round6(amount × rate)`, so that one line is written with a rate a hair off the day's (12 places), chosen so its rounded figure is exactly the adjusted one.
+    if (!total.equals(ZERO) && filter.sweepMax && total.abs().lessThanOrEqualTo(filter.sweepMax)) {
+      const biggest = give.filter((g) => !g.mirrored).sort((a, b) => b.amount.abs().comparedTo(a.amount.abs()))[0];
+      if (biggest) {
+        const base = biggest.base.minus(total);
+        const lineRate = base.dividedBy(biggest.amount).toDecimalPlaces(12);
+        if (round6(biggest.amount.times(lineRate)).equals(base)) {
+          chosen.set(biggest.id, base);
+          biggest.base = base;
+          biggest.lineRate = lineRate;
+          swept = fixed(total, 6);
+          total = totalOf();
+        }
+      }
+    }
     if (!total.equals(ZERO)) {
       skipped.push({ entryId: id, why: 'NOT_BALANCED_AFTER_RATING' });
       continue;
     }
     const used: Record<string, string> = {};
     for (const g of give) {
-      await tx.journalLine.update({ where: { id: g.id }, data: { rate: g.rate.toString(), amountBase: fixed(g.base, 6) } });
+      await tx.journalLine.update({ where: { id: g.id }, data: { rate: (g.lineRate ?? g.rate).toString(), amountBase: fixed(g.base, 6) } });
       used[g.currency] = g.rate.toString();
     }
-    rated.push({ entryId: id, lines: give.length, rates: used });
+    rated.push({ entryId: id, lines: give.length, rates: used, ...(swept ? { swept } : {}) });
   }
   return { rated, skipped, more: ids.length >= limit, lastSeq: ids.length ? String(ids[ids.length - 1]!.seq) : null };
 }

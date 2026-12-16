@@ -13,7 +13,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { audit } from '../audit/log';
 import { LedgerError } from '../ledger/errors';
 import { type EntrySkipped, rateEntries } from '../ledger/rating';
-import { D, fixed } from '../money/decimal';
+import { D, Decimal, fixed } from '../money/decimal';
 import { round6 } from '../money/round';
 import { monthOf, spreadCommission } from '../ads/spread-commission';
 import { rebuildAllocations, reversals } from '../expenses/expenses';
@@ -70,7 +70,8 @@ async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: s
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('rating-pass'))`;
     const report = emptyReport();
     const typedOnly = !(await getSetting(tx, 'rates.rateWaitingByAuto'));
-    const { rated, skipped, more, lastSeq } = await rateEntries(tx, { code: opts.code, day: opts.day, afterSeq: opts.afterSeq, typedOnly });
+    const sweepMax = (await getSetting(tx, 'ledger.sweepRoundingResidue')) ? new Decimal(String(await getSetting(tx, 'ledger.roundingResidueMax'))) : undefined;
+    const { rated, skipped, more, lastSeq } = await rateEntries(tx, { code: opts.code, day: opts.day, afterSeq: opts.afterSeq, typedOnly, sweepMax });
     report.skipped = skipped;
     report.more = more;
     report.next = more ? lastSeq : null;

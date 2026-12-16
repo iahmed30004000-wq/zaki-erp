@@ -142,6 +142,28 @@ describe.runIf(hasDb)('the rating pass (real Postgres)', () => {
     expect(ratingSentence(r)).toMatch(/ما بيتوازن/);
   });
 
+  it('the owner\'s switch: a residue of one millionth goes on the biggest line, once; a residue over his limit is left as it was', async () => {
+    await setSetting(c(), 'ledger.sweepRoundingResidue', true, null);
+    const day = '2026-11-20';
+    const mkEntry = (key: string, d: string, amounts: string[]) => c().$transaction((tx) => post(tx, { key, occurredOn: d, docType: 'TEST', docId: key, allowUnrated: true, lines: amounts.map((a, i) => ({ account: i === amounts.length - 1 ? 'WALLET' : 'EXPENSE', amount: a, currencyCode: 'SYP', ...(i === amounts.length - 1 ? { walletId: syp } : {}) })) }));
+    const { entry } = await mkEntry('rp-sweep', day, ['1.001', '1.001', '-2.002']);
+    await type(day, '0.5005');
+    const r = await rateWaiting(c(), { code: 'SYP', day });
+    expect(r.skipped).toEqual([]);
+    const lines = await c().journalLine.findMany({ where: { entryId: entry.id }, orderBy: { pos: 'asc' } });
+    expect(lines.map((l) => l.amountBase?.toString())).toEqual(['0.501001', '0.501001', '-1.002002']); // 1.002001 would be the exact figure: the biggest line took the millionth
+    expect(lines.reduce((a, l) => a.plus(D(l.amountBase!)), D('0')).toString()).toBe('0');
+    expect((await ledgerIsBalanced(c())).ok).toBe(true);
+    // over the limit: not touched, left unrated and reported, as before
+    await setSetting(c(), 'ledger.roundingResidueMax', 0.0000001, null);
+    const day2 = '2026-11-21';
+    const { entry: e2 } = await mkEntry('rp-sweep-2', day2, ['1.001', '1.001', '-2.002']);
+    await type(day2, '0.5005');
+    expect((await rateWaiting(c(), { code: 'SYP', day: day2 })).skipped).toEqual([{ entryId: e2.id, why: 'NOT_BALANCED_AFTER_RATING' }]);
+    await setSetting(c(), 'ledger.sweepRoundingResidue', false, null);
+    await setSetting(c(), 'ledger.roundingResidueMax', 0.00001, null);
+  });
+
   it('without the price-difference expense type the rows are rated but the batch waits; a later pass prices it', async () => {
     const day = '2026-11-08';
     const b = await receive(day, [line('5000', syp)]);
