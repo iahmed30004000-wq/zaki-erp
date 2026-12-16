@@ -18,10 +18,11 @@ import { netOf } from './split';
 const money = z.string().regex(/^\d+(\.\d+)?$/);
 export const lineSchema = z.object({ order_item_id: z.string().min(1), item_key: z.string().min(1), variant_key: z.string(), delivered_pieces: z.number().int().nonnegative() });
 export const orderSchema = z.object({ order_id: z.string().min(1), collected: money, courier_fee: money, lines: z.array(lineSchema) });
+/** A statement of parcels that carry no money (all returned) is told with no orders and a total of 0: it is booked as an empty receivable, never refused (a refused fact would stop the whole link). */
 export const matchedSchema = z
   .object({
     statement_id: z.string().min(1), store_id: z.string().min(1), courier_code: z.string().min(1), courier_name: z.string().min(1), currency: z.string().min(1),
-    total: z.string().regex(/^-?\d+(\.\d+)?$/), orders: z.array(orderSchema).min(1),
+    total: z.string().regex(/^-?\d+(\.\d+)?$/), orders: z.array(orderSchema),
   })
   .passthrough();
 export type Matched = z.infer<typeof matchedSchema>;
