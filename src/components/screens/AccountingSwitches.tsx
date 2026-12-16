@@ -38,7 +38,7 @@ function Card({ item, on, save }: { item: AccountingSwitch; on: boolean; save: (
           ))}
         </div>
         <form action={act} style={{ display: 'grid', gap: 10 }}>
-          <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" name="on" defaultChecked={on} /><span>شغّل هالقاعدة</span></label>
+          <label style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44 }}><input type="checkbox" name="on" defaultChecked={on} style={{ width: 22, height: 22 }} /><span>شغّل هالقاعدة</span></label>
           {state.error && <p className="err" role="alert">{state.error}</p>}
           {state.ok && <p className="note" role="status">انحفظ</p>}
           <div className="btn-row"><button className="btn" type="submit" disabled={busy}>احفظ</button></div>
