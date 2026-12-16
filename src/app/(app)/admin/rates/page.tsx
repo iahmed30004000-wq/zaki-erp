@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { after } from 'next/server';
 import { AddCurrencyButton, ProviderButton, RateEditButton } from '@/components/screens/RateEditors';
 import { DataTable, EmptyState } from '@/components/ui/DataTable';
@@ -30,6 +31,7 @@ export default async function RatesPage() {
       </div>
       {canEdit && (
         <div className="btn-row">
+          <Link className="btn btn-ghost" href="/admin/accounting">قواعد الحساب</Link>
           <AddCurrencyButton add={addCurrency} primary />
           <ProviderButton hint={provider.hint} save={saveProvider} refresh={refreshNow} lastError={lastError} autoRating={autoRating} saveAuto={saveAutoRating} />
         </div>

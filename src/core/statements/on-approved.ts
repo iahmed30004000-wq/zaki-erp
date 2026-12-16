@@ -14,6 +14,7 @@ import { getSetting } from '../settings/settings';
 import { StockError } from '../stock/errors';
 import { assertRealDay } from '../wallets/dates';
 import { countryOfStore } from './apply';
+import { clearAtBookedRate } from './fx-clear';
 import { type Matched, bookMatched, matchedSchema } from './on-matched';
 
 const approvedSchema = z
@@ -78,6 +79,7 @@ export async function onApproved(tx: Prisma.TransactionClient, ev: HandlerInput)
     const posted = await post(tx, { key: `statement-gap:${posting.id}`, occurredOn: today, docType: 'STATEMENT', docId: posting.id, memo: `فرق كشف ${posting.courierName}${code ? ` — ${code}` : ''}`, createdById: null, lines });
     lastEntry = posted.entry.id;
   }
+  await clearAtBookedRate(tx, { postingId: posting.id, receivableId: posting.receivableId, storeId: posting.storeId, countryId: country ?? null, currencyCode: cur, day: today, memo: `كشف ${posting.courierName} — ${d.statement_id}`, userId: null });
   await tx.statementPosting.update({
     where: { id: posting.id },
     data: { state: 'APPROVED', receivedTotal: fixed(received, 3), gap: fixed(gap, 3), gapCode: d.gap_explanation_code?.trim() || null, approvedOn: new Date(`${today}T00:00:00Z`) },
