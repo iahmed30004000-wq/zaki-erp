@@ -10,10 +10,13 @@ const fig = (v: string) => v.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 const when = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
 
 /** The answer first: matched, or how many differ. Differences are rows with a written way out; what still waits (documents, lots, messages) is listed under them. */
-export function ReconcileScreen({ view, check, close }: {
+export function ReconcileScreen({ view, check, close, alertOn, alertMinQty, saveAlert }: {
   view: View;
   check: (prev: ReconState, fd: FormData) => Promise<ReconState>;
   close: (id: string, prev: ReconState, fd: FormData) => Promise<ReconState>;
+  alertOn: boolean;
+  alertMinQty: number;
+  saveAlert: (prev: ReconState, fd: FormData) => Promise<ReconState>;
 }) {
   const [state, act, busy] = useActionState<ReconState, FormData>(check, {});
   const run = view.run;
@@ -51,6 +54,7 @@ export function ReconcileScreen({ view, check, close }: {
           </div>
         </details>
       )}
+      <AlertSettings on={alertOn} minQty={alertMinQty} save={saveAlert} />
       {view.rows.length === 0 && run && !failed && (
         <div className="empty"><h2>ما في فرق</h2><p>اللي عندنا هو نفسه اللي عند العدّاد.</p></div>
       )}
@@ -70,6 +74,24 @@ function DiffRow({ row, close }: { row: View['rows'][number]; close: (id: string
         <div className="field"><label htmlFor={`rc-${row.id}`}>ليش الفرق مقبول؟</label><input id={`rc-${row.id}`} name="note" className="input" autoComplete="off" /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <div className="btn-row"><button className="btn" type="submit" disabled={busy}>سكّر الفرق</button></div>
+      </form>
+    </details>
+  );
+}
+
+/** The owner's switch for the home-screen alert, and the size of a difference from which it speaks. Off by default. */
+function AlertSettings({ on, minQty, save }: { on: boolean; minQty: number; save: (prev: ReconState, fd: FormData) => Promise<ReconState> }) {
+  const [state, act, busy] = useActionState<ReconState, FormData>(save, {});
+  return (
+    <details className="card">
+      <summary>تنبيه الفروقات على الرئيسية</summary>
+      <form action={act} style={{ display: 'grid', gap: 12, paddingTop: 10 }}>
+        <p className="note">لما يطلع بفحص الليل فرق بالحجم اللي بتحدّده أو أكبر، بتطلع بطاقة حمرا على الرئيسية بتقول شو الفرق ووين وشو الخطوة.</p>
+        <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" name="on" defaultChecked={on} /><span>نبّهني</span></label>
+        <div className="field"><label htmlFor="ra-min">من أي فرق ينبّه؟ (عدد قطع، صفر = أي فرق)</label><input id="ra-min" name="minQty" className="input" inputMode="decimal" dir="ltr" defaultValue={String(minQty)} autoComplete="off" required /></div>
+        {state.error && <p className="err" role="alert">{state.error}</p>}
+        {state.ok && <p className="note" role="status">{state.said}</p>}
+        <div className="btn-row"><button className="btn" type="submit" disabled={busy}>احفظ</button></div>
       </form>
     </details>
   );
