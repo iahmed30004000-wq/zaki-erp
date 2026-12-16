@@ -9,7 +9,7 @@
  * The stock half (cost rows, releasing a waiting batch) is `stock/rating-pass.ts`.
  */
 import { Prisma } from '@prisma/client';
-import { type Dec, D, ZERO, fixed, sum } from '../money/decimal';
+import { type Dec, D, Decimal, ZERO, fixed, sum } from '../money/decimal';
 import { round6 } from '../money/round';
 import { dateToDay, isCode, isDay, normCode, rateFor } from '../rates/rates';
 
@@ -39,6 +39,9 @@ export interface RateEntriesResult {
 
 /** Entries one pass handles at most: each costs a lock, a read and an update per line, and the pass is one transaction. */
 export const ENTRIES_PER_PASS = 200;
+
+/** The most a rounding residue can ever be for the sweep to take it, whatever the owner typed: it is rounding (a few millionths per line), never a figure. */
+export const SWEEP_CEILING = new Decimal('0.001');
 
 /** Rates the waiting lines. `code` and `day` narrow it to what one typed rate can reach (the entry's own day, or its original's for a reversal). */
 export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?: string; day?: string; limit?: number; afterSeq?: string; typedOnly?: boolean; sweepMax?: Dec } = {}): Promise<RateEntriesResult> {
@@ -96,12 +99,16 @@ export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?:
     let swept: string | undefined;
     // the owner's switch: a residue of a few millionths goes on the entry's biggest line (never on a line mirrored from a reversal's original), once and visibly. The database guard
     // accepts only `amountBase = round6(amount × rate)`, so that one line is written with a rate a hair off the day's (12 places), chosen so its rounded figure is exactly the adjusted one.
-    if (!total.equals(ZERO) && filter.sweepMax && total.abs().lessThanOrEqualTo(filter.sweepMax)) {
+    // not on a reversal, nor on an entry that touches a batch or a commission (their cost rows are rated from the day's rate and must stay equal to the lines)
+    const sweepable = !entry.reversalOf && !entry.lines.some((l) => l.batchId || l.isCommission);
+    if (sweepable && !total.equals(ZERO) && filter.sweepMax && total.abs().lessThanOrEqualTo(Decimal.min(filter.sweepMax, SWEEP_CEILING))) {
+      // the biggest amount; a tie goes to the first line (`pos` order, the sort is stable)
       const biggest = give.filter((g) => !g.mirrored).sort((a, b) => b.amount.abs().comparedTo(a.amount.abs()))[0];
       if (biggest) {
         const base = biggest.base.minus(total);
         const lineRate = base.dividedBy(biggest.amount).toDecimalPlaces(12);
-        if (round6(biggest.amount.times(lineRate)).equals(base)) {
+        // the guard also wants a rate above zero (and so a figure of the line's own sign)
+        if (lineRate.greaterThan(ZERO) && !base.isZero() && base.isNegative() === biggest.amount.isNegative() && round6(biggest.amount.times(lineRate)).equals(base)) {
           chosen.set(biggest.id, base);
           biggest.base = base;
           biggest.lineRate = lineRate;

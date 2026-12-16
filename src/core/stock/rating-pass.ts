@@ -36,6 +36,8 @@ export interface RatingReport {
   released: { batchId: string; number: string; valueBase: string }[];
   /** Batches whose rows are rated but which could not be priced yet, with the reason in words. */
   waiting: { batchId: string; number: string; why: string }[];
+  /** Entries where the owner's rounding switch put a residue on the biggest line: the entry and the amount (base). */
+  swept: { entryId: string; amount: string }[];
   /** Entries left unrated on purpose: they would not add up to zero. */
   skipped: EntrySkipped[];
   /** The pass stopped at its cap; the safe wrapper runs it again. */
@@ -44,7 +46,7 @@ export interface RatingReport {
   next: string | null;
 }
 
-export const emptyReport = (): RatingReport => ({ entries: 0, lines: 0, costRows: 0, expenses: 0, released: [], waiting: [], skipped: [], more: false, next: null });
+export const emptyReport = (): RatingReport => ({ entries: 0, lines: 0, costRows: 0, expenses: 0, released: [], waiting: [], swept: [], skipped: [], more: false, next: null });
 
 /** One sentence for the screen that typed the rate; null when the pass had nothing to do. */
 export function ratingSentence(r: RatingReport): string | null {
@@ -53,6 +55,7 @@ export function ratingSentence(r: RatingReport): string | null {
   if (r.expenses > 0) parts.push(`وانقسم ${r.expenses} مصروف على المتاجر`);
   if (r.released.length > 0) parts.push(`وانفتحت ${r.released.length} دفعة (انحسب سعرها)`);
   if (r.waiting.length > 0) parts.push(`و${r.waiting.length} دفعة لسا ما انفتحت: ${r.waiting[0]!.why}`);
+  if (r.swept.length > 0) parts.push(`و${r.swept.length} قيد انحطّ كسر تقريب صغير على أكبر سطر فيه`);
   if (r.more) parts.push('وفي كمان حركات بتنتظر — اكتب السعر أو اجلب الأسعار مرة ثانية');
   if (r.skipped.length > 0) parts.push(`و${r.skipped.length} قيد انترك بلا سعر لأنو ما بيتوازن بعد التسعير — راجعه`);
   return parts.length ? parts.join('، ') : null;
@@ -73,6 +76,7 @@ async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: s
     const sweepMax = (await getSetting(tx, 'ledger.sweepRoundingResidue')) ? new Decimal(String(await getSetting(tx, 'ledger.roundingResidueMax'))) : undefined;
     const { rated, skipped, more, lastSeq } = await rateEntries(tx, { code: opts.code, day: opts.day, afterSeq: opts.afterSeq, typedOnly, sweepMax });
     report.skipped = skipped;
+    report.swept = rated.flatMap((r) => (r.swept ? [{ entryId: r.entryId, amount: r.swept }] : []));
     report.more = more;
     report.next = more ? lastSeq : null;
     report.entries = rated.length;
@@ -162,7 +166,7 @@ async function pass(tx: Prisma.TransactionClient, opts: { code?: string; day?: s
     }
 
     if (report.entries + report.expenses + report.released.length + report.waiting.length + report.skipped.length === 0) return report; // nothing waited: nothing to write
-    await audit(tx, { userId: opts.userId ?? null, action: 'rate.rating_pass', entity: 'ExchangeRate', entityId: `${opts.day ?? 'all'}:${opts.code ?? 'all'}`, after: { entries: report.entries, lines: report.lines, expenses: report.expenses, costRows: report.costRows, released: report.released.length, waiting: report.waiting.length, skipped: report.skipped.length } });
+    await audit(tx, { userId: opts.userId ?? null, action: 'rate.rating_pass', entity: 'ExchangeRate', entityId: `${opts.day ?? 'all'}:${opts.code ?? 'all'}`, after: { entries: report.entries, lines: report.lines, expenses: report.expenses, costRows: report.costRows, swept: report.swept, released: report.released.length, waiting: report.waiting.length, skipped: report.skipped.length } });
     return report;
 }
 
@@ -181,6 +185,7 @@ export async function rateWaitingSafely(client: Client, opts: { code?: string; d
       total.released.push(...r.released);
       total.waiting.push(...r.waiting);
       total.skipped.push(...r.skipped);
+      total.swept.push(...r.swept);
       total.more = r.more;
       if (!r.more || !r.next) break;
       afterSeq = r.next;

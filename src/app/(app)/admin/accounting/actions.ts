@@ -16,12 +16,14 @@ export async function saveSwitchAction(key: string, _prev: SwitchState, fd: Form
   const me = await requirePermission('rates.manage');
   const found = ACCOUNTING_SWITCHES.find((s) => s.key === key);
   if (!found) return { error: 'هالقاعدة مو موجودة' };
-  if (found.number) {
+  const on = fd.get('on') === 'on';
+  if (found.number && on) {
+    // the limit is checked only when the rule is switched on (an empty box never blocks switching it off); it is rounding, so it is capped
     const raw = String(fd.get('number') ?? '').trim().replace(',', '.');
-    if (!/^\d{1,9}(\.\d{1,6})?$/.test(raw)) return { error: 'اكتب الحد رقم، صفر أو أكتر (لحد 6 منازل)' };
+    if (!/^\d{1,3}(\.\d{1,6})?$/.test(raw) || Number(raw) > 0.001) return { error: 'اكتب الحد رقم بين صفر و0.001 (كسر تقريب مو مبلغ)' };
     await setSetting(db, found.number.key, Number(raw), me.id);
   }
-  await setSetting(db, found.key, fd.get('on') === 'on', me.id);
+  await setSetting(db, found.key, on, me.id);
   revalidatePath('/admin/accounting');
   return { ok: true };
 }
