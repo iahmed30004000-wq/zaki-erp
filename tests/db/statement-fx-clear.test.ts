@@ -53,8 +53,6 @@ describe.runIf(hasDb)('closing a courier statement at the booked rate (real Post
     e.setUTCDate(e.getUTCDate() - 2);
     earlier = e.toISOString().slice(0, 10);
     await setManualRate(c(), { code: 'QQQ', day: earlier, rate: '2.5', userId: user });
-    const utcDay = new Date().toISOString().slice(0, 10);
-    if (utcDay !== today) await setManualRate(c(), { code: 'QQQ', day: utcDay, rate: '2', userId: user });
   }, 60_000);
   afterAll(async () => h?.drop());
 
