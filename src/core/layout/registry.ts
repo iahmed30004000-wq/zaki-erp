@@ -89,6 +89,7 @@ export const USERS_COLUMNS = [
   { id: 'email', label: 'الإيميل' },
   { id: 'role', label: 'الدور' },
   { id: 'status', label: 'الحالة' },
+  { id: 'scope', label: 'نطاق المخازن' },
 ];
 export const AUDIT_COLUMNS = [
   { id: 'at', label: 'الوقت' },

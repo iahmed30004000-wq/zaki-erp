@@ -20,12 +20,14 @@ import { issueFifo } from '../stock/issue';
 import { inTx } from '../tx';
 import { accountOf, lockTransfer, postTransferCost } from './common';
 import type { CostLineInput } from '../stock/cost-lines';
+import { assertWarehouseScope } from '../auth/scope';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
 export async function sendInTx(tx: Prisma.TransactionClient, transferId: string, userId: string, extraCosts: CostLineInput[] = []) {
   const t = await lockTransfer(tx, transferId);
   if (t.status !== 'DRAFT') throw new StockError('NOT_ALLOWED', 'هالنقل مو مسودة — انبعت أو انلغى من قبل');
+  await assertWarehouseScope(tx, userId, t.fromWarehouseId, 'send');
   const day = await todayOf(tx);
   const at = new Date();
   const cur = await baseCurrency(tx);

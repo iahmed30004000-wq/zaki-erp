@@ -6,7 +6,9 @@ import { audit } from '@/core/audit/log';
 import { requirePermission } from '@/core/auth/guard';
 import { MIN_PASSWORD_LENGTH } from '@/core/auth/password';
 import { createUserRecord, setPasswordRecord } from '@/core/auth/users';
+import { scopeRowsOf, setScope } from '@/core/auth/scope';
 import { destroyAllSessions } from '@/core/auth/session';
+import { StockError } from '@/core/stock/errors';
 import { db } from '@/core/db';
 
 export interface UserState {
@@ -62,6 +64,24 @@ export async function setUserPassword(userId: string, _prev: UserState, formData
   const pw = String(formData.get('password') ?? '');
   if (pw.length < MIN_PASSWORD_LENGTH) return { error: 'كلمة المرور لازم تكون 10 أحرف أو أكتر' };
   await setPasswordRecord(db, me.id, userId, pw);
+  revalidatePath('/admin/users');
+  return { ok: true };
+}
+
+/** «نطاق المخازن» of one person: the countries and warehouses they work in (nothing ticked = no limit). Replaces the old scope, audited. */
+export async function saveScopeAction(userId: string, _prev: UserState, formData: FormData): Promise<UserState> {
+  const me = await requirePermission('users.manage');
+  if (!(await db.user.findUnique({ where: { id: userId }, select: { id: true } }))) return { error: 'المستخدم مو موجود' };
+  const countryIds = formData.getAll('country').map(String);
+  const warehouseIds = formData.getAll('warehouse').map(String);
+  const before = await scopeRowsOf(db, userId);
+  try {
+    await setScope(db, userId, { countryIds, warehouseIds });
+  } catch (e) {
+    if (e instanceof StockError) return { error: e.message };
+    throw e;
+  }
+  await audit(db, { userId: me.id, action: 'user.scope', entity: 'User', entityId: userId, before, after: { countryIds, warehouseIds } });
   revalidatePath('/admin/users');
   return { ok: true };
 }
