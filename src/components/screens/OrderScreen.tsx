@@ -64,6 +64,7 @@ export function OrderScreen({ order, wallets, today, can, components, preview, p
         <div className="hero-sub">
           <span className={`chip chip-big chip-dot ${open ? 'chip-warn' : order.status === 'DONE' ? 'chip-ok' : 'chip-bad'}`}>{STATUS[order.status]}</span>
           {order.incompleteCost && <span className="chip chip-big chip-warn">كلفة ناقصة</span>}
+          {order.wasteNote && <span className="note">الهدر: {order.wasteNote}</span>}
           {!open && order.producedQty && order.wip !== null && <span className="chip chip-big">{ltr(fig(order.producedQty))} قطعة</span>}
         </div>
         <div className="steps" aria-label="مراحل الأمر">
@@ -264,6 +265,7 @@ function FinishSheet({ order, orderId, previewFinish, seeCost, action, onClose }
             <p className={off ? 'err' : 'note'} role={off ? 'alert' : undefined}>{off ? `المجموع ${fig(String(typed))} والدفعة ${fig(String(total))} — الفرق ${fig(String(Math.abs(total - typed)))}` : <>المجموع {ltr(fig(String(typed)))} من {ltr(fig(String(total)))}</>}</p>
           </div>
         )}
+        <div className="field"><label htmlFor="fn-waste">ملاحظة عن الهدر (اختياري)</label><input id="fn-waste" name="wasteNote" className="input" autoComplete="off" maxLength={300} /></div>
         {seeCost && unit && <p role="status">لو خلصت هلّق: كلفة القطعة = {ltr(fig(unit, 4))}</p>}
         {order.incompleteCost && <p className="note">في مكوّن انسحب بدون سعر: الكلفة ناقصة، والدفعة الجاهزة بتضل بدون سعر لحد ما يتسعّر.</p>}
         {state.error && <p className="err" role="alert">{state.error}</p>}

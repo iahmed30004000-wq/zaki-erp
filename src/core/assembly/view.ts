@@ -20,6 +20,8 @@ export interface OrderRow {
   /** Null without the cost key. */
   wip: string | null;
   incompleteCost: boolean;
+  /** What the person wrote about the waste when the order was finished (null = nothing). */
+  wasteNote: string | null;
 }
 
 export async function listOrders(client: Client, f: { status: 'OPEN' | 'DONE'; productId?: string; warehouseId?: string; withCost: boolean; take?: number }): Promise<OrderRow[]> {
@@ -38,7 +40,7 @@ export async function listOrders(client: Client, f: { status: 'OPEN' | 'DONE'; p
     const fig = f.withCost || r.status === 'OPEN' ? await orderFigures(client, r.id) : null;
     out.push({
       id: r.id, number: r.number, status: r.status, productName: inn.get(r.productItemId) ?? '—', warehouseName: wn.get(r.warehouseId) ?? '—',
-      producedQty: r.producedQty ? fixed(D(r.producedQty), 3) : null, plannedQty: r.plannedQty ? fixed(D(r.plannedQty), 3) : null, openedAt: r.openedAt.toISOString(),
+      producedQty: r.producedQty ? fixed(D(r.producedQty), 3) : null, plannedQty: r.plannedQty ? fixed(D(r.plannedQty), 3) : null, openedAt: r.openedAt.toISOString(), wasteNote: r.wasteNote ?? null,
       wip: f.withCost && fig ? fixed(fig.wip, 6) : null, incompleteCost: !!fig && fig.unpricedLots > 0,
     });
   }
@@ -90,7 +92,7 @@ export async function orderView(client: Client, id: string, withCost: boolean): 
   });
   const base: OrderRow = {
     id: o.id, number: o.number, status: o.status, productName: product.name, warehouseName: wh.name, producedQty: o.producedQty ? fixed(D(o.producedQty), 3) : null,
-    plannedQty: o.plannedQty ? fixed(D(o.plannedQty), 3) : null, openedAt: o.openedAt.toISOString(), wip: withCost ? fixed(fig.wip, 6) : null, incompleteCost: fig.unpricedLots > 0,
+    plannedQty: o.plannedQty ? fixed(D(o.plannedQty), 3) : null, openedAt: o.openedAt.toISOString(), wip: withCost ? fixed(fig.wip, 6) : null, incompleteCost: fig.unpricedLots > 0, wasteNote: o.wasteNote ?? null,
   };
   const outBatch = o.outputBatchId ? await client.batch.findUnique({ where: { id: o.outputBatchId } }) : null;
   return {

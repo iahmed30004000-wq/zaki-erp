@@ -68,7 +68,8 @@ describe.runIf(hasDb)('assembly orders: pull, cost, «جاهز», recipe, return
     const f = await orderFigures(c(), order.id);
     expect(f.wip.toString()).toBe('2');
     expect((await acct('WIP')).toString()).toBe('2');
-    const fin = await finishOrder(c(), { orderId: order.id, pieces: '5' }, user);
+    const fin = await finishOrder(c(), { orderId: order.id, pieces: '5', wasteNote: '  قصاصات قماش  ' }, user);
+    expect((await c().assemblyOrder.findUniqueOrThrow({ where: { id: order.id } })).wasteNote).toBe('قصاصات قماش'); // trimmed; shown on the order's page
     expect(fin.unitCost).toBe('0.400000');
     expect(fin.valueBase).toBe('2.000000');
     expect((await stockTotal()).minus(before).toString()).toBe('6');
