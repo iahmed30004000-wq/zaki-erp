@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isExportTab, toCsv } from '@/core/analytics/export';
+import { isExportTab, movesCsv, toCsv } from '@/core/analytics/export';
 
 describe('the CSV of an analytics tab', () => {
   it('starts with a byte-order mark, one header row, CRLF rows; quotes and commas are escaped', () => {
@@ -17,5 +17,13 @@ describe('the CSV of an analytics tab', () => {
     expect(['products', 'expenses', 'ads', 'waste', 'stock'].every(isExportTab)).toBe(true);
     expect(isExportTab('wallets')).toBe(false);
     expect(isExportTab('')).toBe(false);
+  });
+
+  it('the moves file has a value column only for a person with the cost key', () => {
+    const rows = [{ day: '2026-12-01', label: 'استلام', itemName: 'قماش', variantLabel: null, warehouseName: 'مخزن 1', batchNumber: 'B-1', qty: '5.000', valueBase: '12.500000' }];
+    expect(movesCsv(rows, false).slice(1).split('\r\n')[0]).toBe('اليوم,الحركة,الصنف,اللون/المقاس,المخزن,الدفعة,الكمية');
+    expect(movesCsv(rows, false)).not.toContain('12.5');
+    expect(movesCsv(rows, true)).toContain('القيمة');
+    expect(movesCsv(rows, true)).toContain('12.500000');
   });
 });

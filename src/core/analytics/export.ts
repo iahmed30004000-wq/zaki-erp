@@ -52,3 +52,9 @@ export async function analyticsCsv(client: Client, tab: ExportTab, p: Period, sc
     }
   }
 }
+
+/** The CSV of the stock moves list: the value column exists only when the person holds the cost key (the rows then carry it). */
+export function movesCsv(rows: { day: string; label: string; itemName: string; variantLabel: string | null; warehouseName: string; batchNumber: string | null; qty: string; valueBase: string | null }[], withCost: boolean): string {
+  const head = ['اليوم', 'الحركة', 'الصنف', 'اللون/المقاس', 'المخزن', 'الدفعة', 'الكمية', ...(withCost ? ['القيمة'] : [])];
+  return toCsv(head, rows.map((m) => [m.day, m.label, m.itemName, m.variantLabel, m.warehouseName, m.batchNumber, m.qty, ...(withCost ? [m.valueBase] : [])]));
+}
