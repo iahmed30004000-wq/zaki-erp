@@ -216,7 +216,7 @@ describe.runIf(hasDb)('capital and profit on a seeded book (real Postgres)', () 
     expect((await checkIntegrity(c())).ok).toBe(true);
     // an unbalanced book is a red alert
     await c().$executeRawUnsafe(`ALTER TABLE journal_line DISABLE TRIGGER USER`);
-    const [{ id: touched }] = await c().$queryRaw<{ id: string }[]>`SELECT id FROM journal_line WHERE account = 'WALLET' ORDER BY id LIMIT 1`; // one named row, so the undo below hits the same one whatever plan the database picks
+    const [{ id: touched }] = await c().$queryRaw<{ id: string }[]>`SELECT l.id FROM journal_line l JOIN journal_entry e ON e.id = l."entryId" WHERE l.account = 'WALLET' ORDER BY e.seq, l.pos LIMIT 1`; // the OLDEST wallet line (posted before the kept night), named once so the undo below hits the same one: by id it was random, and a line posted after the night is not part of it (the proof then misses SNAPSHOT_CHANGED)
     await c().$executeRawUnsafe(`UPDATE journal_line SET "amountBase" = "amountBase" + 1 WHERE id = '${touched}'`);
     const bad = await runIntegrity(c(), today);
     expect(bad.ok).toBe(false);
