@@ -29,6 +29,7 @@ export const NAV_GROUPS: { key: string; label: string }[] = [
 export const NAV_ITEMS: NavItem[] = [
   { id: 'home', href: '/', label: 'الرئيسية', icon: 'bar-chart', permission: 'dashboard.view', group: 'home' },
   { id: 'receive', href: '/stock/receive', label: 'استلام دفعة', short: 'استلام', icon: 'download', permission: 'batches.receive', group: 'stock' },
+  { id: 'purchase-drafts', href: '/stock/purchase-drafts', label: 'مسودات الشراء', short: 'مسودات', icon: 'list', permission: 'batches.receive', group: 'stock' },
   { id: 'assembly', href: '/stock/assembly', label: 'أوامر التجميع', short: 'التجميع', icon: 'refresh', permission: 'assembly.open', group: 'stock' },
   { id: 'stock-transfers', href: '/stock/transfers', label: 'النقل بين المخازن', short: 'النقل', icon: 'refresh', permission: 'transfers.send', group: 'stock' },
   { id: 'counts', href: '/stock/counts', label: 'الجرد', icon: 'check', permission: 'counts.count', alsoFor: ['counts.approve'], group: 'stock' },

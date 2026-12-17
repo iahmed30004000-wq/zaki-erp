@@ -62,7 +62,7 @@ export const linesJson = (lines: Line[]) => JSON.stringify(lines.map((l) => ({ c
  * «استلام دفعة»: one page, three blocks — شو استلمنا · الألوان والمقاسات · التكاليف. «كلفة القطعة» is drawn live under the costs; the save button
  * stays off until the batch balances (the count, the colours that add up to it, a price or «بدون سعر», a photo or a reason).
  */
-export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = false, baseCurrency = '', minReason, action, preview }: {
+export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = false, baseCurrency = '', minReason, action, preview, initial }: {
   items: ItemChoice[];
   wallets: WalletChoice[];
   today: string;
@@ -73,12 +73,14 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
   minReason: number;
   action: (prev: StockState, fd: FormData) => Promise<StockState>;
   preview: (fd: FormData) => Promise<{ preview?: ReceiptPreview; hint?: string }>;
+  /** Opened from a purchase draft: the item, the warehouse and the count it reminded of (the person can change them), and the draft the receipt closes. */
+  initial?: { itemId: string; warehouseId: string; qty: string; draftId: string };
 }) {
   const [state, act, pending] = useActionState<StockState, FormData>(action, {});
-  const [itemId, setItemId] = useState('');
-  const [warehouseId, setWarehouseId] = useState<string | null>(null);
+  const [itemId, setItemId] = useState(initial?.itemId ?? '');
+  const [warehouseId, setWarehouseId] = useState<string | null>(initial?.warehouseId ?? null);
   const [supplierId, setSupplierId] = useState<string | null>(null);
-  const [qty, setQty] = useState('');
+  const [qty, setQty] = useState(initial?.qty ?? '');
   const [day, setDay] = useState(today);
   const [vq, setVq] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>(() => [emptyLine(wallets[0]?.id ?? '')]);
@@ -130,6 +132,7 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
 
   return (
     <form action={act} style={{ display: 'grid', gap: 16 }}>
+      {initial && <input type="hidden" name="draftId" value={initial.draftId} />}
       <section className="card" aria-label="شو استلمنا" style={{ display: 'grid', gap: 12 }}>
         <h2>شو استلمنا</h2>
         <div className="field">
