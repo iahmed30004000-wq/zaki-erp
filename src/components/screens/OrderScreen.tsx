@@ -27,7 +27,7 @@ function useSheet(action: Act, onClose: () => void, then?: (s: AssemblyState) =>
 }
 
 /** One order: the key figure and «جاهز» first; the three lines (المواد المسحوبة · التكاليف · الناتج) open on a tap. */
-export function OrderScreen({ order, wallets, today, can, components, preview, previewFinish, link, pullMore, giveBack, addCost, finish, cancel, saveRecipe, dismissOffer }: {
+export function OrderScreen({ order, wallets, today, can, components, preview, previewFinish, link, pullMore, giveBack, addCost, reverseCost, finish, cancel, saveRecipe, dismissOffer }: {
   order: OrderView;
   wallets: WalletChoice[];
   today: string;
@@ -39,6 +39,7 @@ export function OrderScreen({ order, wallets, today, can, components, preview, p
   pullMore: Act;
   giveBack: (pullNo: number, materialItemId: string, prev: AssemblyState, fd: FormData) => Promise<AssemblyState>;
   addCost: Act;
+  reverseCost: (costId: string, prev: AssemblyState, fd: FormData) => Promise<AssemblyState>;
   finish: Act;
   cancel: Act;
   saveRecipe: Act;
@@ -64,6 +65,7 @@ export function OrderScreen({ order, wallets, today, can, components, preview, p
         <div className="hero-sub">
           <span className={`chip chip-big chip-dot ${open ? 'chip-warn' : order.status === 'DONE' ? 'chip-ok' : 'chip-bad'}`}>{STATUS[order.status]}</span>
           {order.incompleteCost && <span className="chip chip-big chip-warn">كلفة ناقصة</span>}
+          {order.wasteNote && <span className="note">الهدر: {order.wasteNote}</span>}
           {!open && order.producedQty && order.wip !== null && <span className="chip chip-big">{ltr(fig(order.producedQty))} قطعة</span>}
         </div>
         <div className="steps" aria-label="مراحل الأمر">
@@ -106,7 +108,12 @@ export function OrderScreen({ order, wallets, today, can, components, preview, p
         <div style={{ display: 'grid', gap: 8, paddingTop: 8 }}>
           {order.costs?.length === 0 && <p className="note">ما انضافت كلفة.</p>}
           {order.costs === null && <p className="note">الكلف بتظهر لمين عنده صلاحية الأسعار.</p>}
-          {order.costs?.map((c) => <p key={c.id} className="note">{c.typeName}: {ltr(fig(c.amountBase))}{c.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(c.commissionBase))}</> : null} · {c.day}</p>)}
+          {order.costs?.map((c) => (
+            <div key={c.id} style={{ display: 'grid', gap: 6 }}>
+              <p className="note" style={c.reversed ? { textDecoration: 'line-through' } : undefined}>{c.typeName}: {ltr(fig(c.amountBase))}{c.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(c.commissionBase))}</> : null} · {c.day}{c.reversed ? ' · انلغت' : ''}</p>
+              {open && can.cost && c.canReverse && <ReverseCost reverse={reverseCost.bind(null, c.id)} />}
+            </div>
+          ))}
           {open && can.cost && <div className="btn-row"><button type="button" className="btn" onClick={() => setSheet('cost')}>أضف كلفة</button></div>}
         </div>
       </details>
@@ -264,6 +271,7 @@ function FinishSheet({ order, orderId, previewFinish, seeCost, action, onClose }
             <p className={off ? 'err' : 'note'} role={off ? 'alert' : undefined}>{off ? `المجموع ${fig(String(typed))} والدفعة ${fig(String(total))} — الفرق ${fig(String(Math.abs(total - typed)))}` : <>المجموع {ltr(fig(String(typed)))} من {ltr(fig(String(total)))}</>}</p>
           </div>
         )}
+        <div className="field"><label htmlFor="fn-waste">ملاحظة عن الهدر (اختياري)</label><input id="fn-waste" name="wasteNote" className="input" autoComplete="off" maxLength={300} /></div>
         {seeCost && unit && <p role="status">لو خلصت هلّق: كلفة القطعة = {ltr(fig(unit, 4))}</p>}
         {order.incompleteCost && <p className="note">في مكوّن انسحب بدون سعر: الكلفة ناقصة، والدفعة الجاهزة بتضل بدون سعر لحد ما يتسعّر.</p>}
         {state.error && <p className="err" role="alert">{state.error}</p>}
@@ -285,5 +293,20 @@ function OfferSheet({ save, dismiss, onClose, onSaved }: { save: Act; dismiss: A
         <form action={act2}><button className="btn btn-ghost" type="submit" disabled={pending || pending2} style={{ width: '100%' }}>مش هلّق</button></form>
       </div>
     </Sheet>
+  );
+}
+
+/** «ألغِ الكلفة»: a reason, then a reversing entry (the cost stays on the list, struck through). */
+function ReverseCost({ reverse }: { reverse: Act }) {
+  const [state, act, pending] = useActionState<AssemblyState, FormData>(reverse, {});
+  return (
+    <details>
+      <summary>ألغِ الكلفة</summary>
+      <form action={act} style={{ display: 'grid', gap: 8, paddingTop: 8 }}>
+        <div className="field"><label>ليش؟</label><input name="reason" className="input" autoComplete="off" maxLength={300} required /></div>
+        {state.error && <p className="err" role="alert">{state.error}</p>}
+        <div className="btn-row"><button className="btn btn-danger" type="submit" disabled={pending}>ألغِ</button></div>
+      </form>
+    </details>
   );
 }

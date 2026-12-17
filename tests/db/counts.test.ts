@@ -4,7 +4,7 @@ import { openSheet } from '@/core/counts/open';
 import { submitSheet } from '@/core/counts/submit';
 import { sheetForApprover, sheetForCounter } from '@/core/counts/view';
 import { voidSheet } from '@/core/counts/void';
-import { addCountItem, writeCounts } from '@/core/counts/write';
+import { addCountItem, removeCountItem, writeCounts } from '@/core/counts/write';
 import { addVariant, createItem } from '@/core/items/items';
 import { D } from '@/core/money/decimal';
 import { todayOf } from '@/core/rates/rates';
@@ -32,7 +32,7 @@ describe.runIf(hasDb)('counts: a blind sheet, a second hand, shortage and surplu
     receiveBatch(c(), { itemId, warehouseId, day: today, qty, variants, costLines: amount ? [{ costTypeId: goods, amount, walletId: usd }] : [], noPrice: !amount, proofNote: 'فاتورة ورقية' }, counter);
   const acct = async (account: string) => D((await c().journalLine.aggregate({ where: { account }, _sum: { amountBase: true } }))._sum.amountBase ?? '0');
   const stock = async () => (await acct('STOCK_MATERIALS')).plus(await acct('STOCK_FINISHED'));
-  const lineOf = (sheet: { lines: { id: string; name: string; variantLabel: string | null }[] }, name: string, variant?: string) => sheet.lines.find((l) => l.name === name && (variant === undefined || l.variantLabel === variant))!;
+  const lineOf = <L extends { id: string; name: string; variantLabel: string | null }>(sheet: { lines: L[] }, name: string, variant?: string) => sheet.lines.find((l) => l.name === name && (variant === undefined || l.variantLabel === variant))!;
 
   beforeAll(async () => {
     h = (await makeDb())!;
@@ -56,7 +56,7 @@ describe.runIf(hasDb)('counts: a blind sheet, a second hand, shortage and surplu
     await refuse(openSheet(c(), { warehouseId: wh, mode: 'REGULAR' }, other), 'في ورقة جرد مفتوحة');
     const view = (await sheetForCounter(c(), id))!;
     expect(JSON.stringify(view)).not.toMatch(/expected|valueBase|unitCost|cost/i);
-    expect(Object.keys(view.lines[0]!).sort()).toEqual(['counted', 'id', 'name', 'unitName', 'variantLabel']);
+    expect(Object.keys(view.lines[0]!).sort()).toEqual(['counted', 'id', 'name', 'removable', 'unitName', 'variantLabel']);
     await refuse(submitSheet(c(), id, counter), 'بدون عدد');
     await writeCounts(c(), { sheetId: id, entries: [{ lineId: lineOf(view, 'منتج الجرد أ').id, counted: '8' }, { lineId: lineOf(view, 'منتج الجرد ب').id, counted: '6' }] }, counter);
     await submitSheet(c(), id, counter);
@@ -150,5 +150,27 @@ describe.runIf(hasDb)('counts: a blind sheet, a second hand, shortage and surplu
     expect(bs).toHaveLength(3);
     expect(bs.every((x) => x.fifoAt.toISOString().slice(0, 10) === old)).toBe(true);
     expect(bs.map((x) => x.valueBase.toString()).sort()).toEqual(['0', '10', '5']);
+  });
+  it('«شيل»: an item found by mistake comes off the sheet; the listed lines never do; nothing after the books\' figure is frozen', async () => {
+    const country = (await c().warehouse.findUniqueOrThrow({ where: { id: wh } })).countryId;
+    const w = (await c().warehouse.create({ data: { countryId: country, name: 'مخزن الشيل' } })).id;
+    const listed = await prod('منتج مسجّل');
+    const found = await prod('منتج لقيتو بالغلط');
+    await buy(listed, w, '4', '4');
+    const { id } = await openSheet(c(), { warehouseId: w, mode: 'REGULAR' }, counter);
+    await addCountItem(c(), { sheetId: id, itemId: found }, counter);
+    const view = (await sheetForCounter(c(), id))!;
+    const listedLine = lineOf(view, 'منتج مسجّل')!, foundLine = lineOf(view, 'منتج لقيتو بالغلط')!;
+    // the opening wrote the listed lines in one go; a line made just after is «by hand» only once it is older than the sheet by the margin — the test moves the found line a minute on
+    await c().countLine.update({ where: { id: foundLine.id }, data: { createdAt: new Date(Date.now() + 60_000) } });
+    const aged = (await sheetForCounter(c(), id))!;
+    expect([lineOf(aged, 'منتج مسجّل')!.removable, lineOf(aged, 'منتج لقيتو بالغلط')!.removable]).toEqual([false, true]);
+    await refuse(removeCountItem(c(), { sheetId: id, lineId: listedLine.id }, counter), 'قائمة الورقة الأصلية');
+    expect((await removeCountItem(c(), { sheetId: id, lineId: foundLine.id }, counter)).removed).toBe(1);
+    expect((await sheetForCounter(c(), id))!.lines.map((l) => l.name)).toEqual(['منتج مسجّل']);
+    await refuse(removeCountItem(c(), { sheetId: id, lineId: foundLine.id }, counter), 'مو موجود');
+    await writeCounts(c(), { sheetId: id, entries: [{ lineId: listedLine.id, counted: '4' }] }, counter);
+    await submitSheet(c(), id, counter);
+    await refuse(removeCountItem(c(), { sheetId: id, lineId: listedLine.id }, counter), 'انقدّمت');
   });
 });

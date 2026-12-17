@@ -20,6 +20,8 @@ export interface OrderRow {
   /** Null without the cost key. */
   wip: string | null;
   incompleteCost: boolean;
+  /** What the person wrote about the waste when the order was finished (null = nothing). */
+  wasteNote: string | null;
 }
 
 export async function listOrders(client: Client, f: { status: 'OPEN' | 'DONE'; productId?: string; warehouseId?: string; withCost: boolean; take?: number }): Promise<OrderRow[]> {
@@ -38,7 +40,7 @@ export async function listOrders(client: Client, f: { status: 'OPEN' | 'DONE'; p
     const fig = f.withCost || r.status === 'OPEN' ? await orderFigures(client, r.id) : null;
     out.push({
       id: r.id, number: r.number, status: r.status, productName: inn.get(r.productItemId) ?? '—', warehouseName: wn.get(r.warehouseId) ?? '—',
-      producedQty: r.producedQty ? fixed(D(r.producedQty), 3) : null, plannedQty: r.plannedQty ? fixed(D(r.plannedQty), 3) : null, openedAt: r.openedAt.toISOString(),
+      producedQty: r.producedQty ? fixed(D(r.producedQty), 3) : null, plannedQty: r.plannedQty ? fixed(D(r.plannedQty), 3) : null, openedAt: r.openedAt.toISOString(), wasteNote: r.wasteNote ?? null,
       wip: f.withCost && fig ? fixed(fig.wip, 6) : null, incompleteCost: !!fig && fig.unpricedLots > 0,
     });
   }
@@ -55,7 +57,7 @@ export interface OrderView extends OrderRow {
   variants: { id: string; label: string }[];
   /** Per material: what is in the order now, and the pulls it came in (a pull is returnable whole or by line). */
   materials: { materialItemId: string; name: string; unitName: string; qty: string; value: string | null; pulls: { pullNo: number; qty: string; lots: { batchNumber: string; qty: string; unpriced: boolean }[]; returned: boolean }[] }[];
-  costs: { id: string; typeName: string; amountBase: string; commissionBase: string; day: string }[] | null;
+  costs: { id: string; typeName: string; amountBase: string; commissionBase: string; day: string; /** Still open to «ألغِ»: an original nobody reversed. */ canReverse: boolean; /** A cost taken back, or the mirror row that takes it back. */ reversed: boolean }[] | null;
   /** The live line «لو خلصت هلّق»: needs the pieces typed, so it is `wip` only; the unit cost is computed by the sheet from `wip`. */
   suggestedPieces: string | null;
   recipeOffer: boolean;
@@ -90,13 +92,14 @@ export async function orderView(client: Client, id: string, withCost: boolean): 
   });
   const base: OrderRow = {
     id: o.id, number: o.number, status: o.status, productName: product.name, warehouseName: wh.name, producedQty: o.producedQty ? fixed(D(o.producedQty), 3) : null,
-    plannedQty: o.plannedQty ? fixed(D(o.plannedQty), 3) : null, openedAt: o.openedAt.toISOString(), wip: withCost ? fixed(fig.wip, 6) : null, incompleteCost: fig.unpricedLots > 0,
+    plannedQty: o.plannedQty ? fixed(D(o.plannedQty), 3) : null, openedAt: o.openedAt.toISOString(), wip: withCost ? fixed(fig.wip, 6) : null, incompleteCost: fig.unpricedLots > 0, wasteNote: o.wasteNote ?? null,
   };
+  const undone = new Set((await client.journalEntry.findMany({ where: { reversalOfId: { in: o.costs.flatMap((c) => (c.journalEntryId ? [c.journalEntryId] : [])) } }, select: { reversalOfId: true } })).flatMap((e) => (e.reversalOfId ? [e.reversalOfId] : [])));
   const outBatch = o.outputBatchId ? await client.batch.findUnique({ where: { id: o.outputBatchId } }) : null;
   return {
     ...base, productItemId: o.productItemId, warehouseId: o.warehouseId, outputBatchId: o.outputBatchId, outputBatchNumber: o.outputBatchId ? bn.get(o.outputBatchId) ?? null : null,
     recipeVersionId: o.recipeVersionId, hasVariants: product.hasVariants, variants: product.variants.map((v) => ({ id: v.id, label: v.label })), materials,
-    costs: withCost ? o.costs.map((c) => ({ id: c.id, typeName: tn.get(c.costTypeId) ?? '—', amountBase: fixed(D(c.amountBase), 6), commissionBase: fixed(D(c.commissionBase ?? '0'), 6), day: c.createdAt.toISOString().slice(0, 10) })) : null,
+    costs: withCost ? o.costs.map((c) => { const mirror = D(c.amount).isNegative(); const done = mirror || (!!c.journalEntryId && undone.has(c.journalEntryId)); return { id: c.id, typeName: tn.get(c.costTypeId) ?? '—', amountBase: fixed(D(c.amountBase), 6), commissionBase: fixed(D(c.commissionBase ?? '0'), 6), day: c.createdAt.toISOString().slice(0, 10), canReverse: !done, reversed: done }; }) : null,
     suggestedPieces: o.status === 'OPEN' ? await suggestPieces(client, o.id) : null,
     recipeOffer: await recipeOffered(client, o.id),
     unitCost: withCost && outBatch && o.producedQty && !D(o.producedQty).isZero() ? fixed(round6(fig.wip.dividedBy(D(o.producedQty))), 6) : null,

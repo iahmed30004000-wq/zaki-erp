@@ -2,6 +2,7 @@
  * What the count screens read. TWO shapes, on purpose: the counter's sheet has names and the figure she typed — no `expected`, no cost, nothing from which they could be
  * worked out — and the approver's review has the frozen expected figure, the difference and (with the cost key) its value.
  */
+import { isHandAdded } from './write';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { type Dec, D, ZERO, fixed, sum } from '../money/decimal';
 import { round6 } from '../money/round';
@@ -40,12 +41,12 @@ export async function listSheets(client: Client, f: { status?: string; warehouse
   }));
 }
 
-export interface CounterLine { id: string; name: string; variantLabel: string | null; unitName: string; counted: string | null }
+export interface CounterLine { id: string; name: string; variantLabel: string | null; unitName: string; counted: string | null; /** Added by hand: it may come off the sheet. */ removable: boolean }
 export interface CounterSheet { id: string; number: string; warehouseName: string; mode: string; modeLabel: string; status: string; statusLabel: string; lines: CounterLine[] }
 
 /** The counter's sheet. Built field by field: `expected`, costs and values are not read from the database at all. */
 export async function sheetForCounter(client: Client, id: string): Promise<CounterSheet | null> {
-  const s = await client.countSheet.findUnique({ where: { id }, include: { lines: { select: { id: true, itemId: true, itemVariantId: true, counted: true }, orderBy: { createdAt: 'asc' } } } });
+  const s = await client.countSheet.findUnique({ where: { id }, include: { lines: { select: { id: true, itemId: true, itemVariantId: true, counted: true, createdAt: true }, orderBy: { createdAt: 'asc' } } } });
   if (!s) return null;
   const [wh, items, variants] = await Promise.all([
     client.warehouse.findUnique({ where: { id: s.warehouseId } }),
@@ -56,7 +57,7 @@ export async function sheetForCounter(client: Client, id: string): Promise<Count
   return {
     id: s.id, number: s.number, warehouseName: wh?.name ?? '—', mode: s.mode, modeLabel: MODE_LABEL[s.mode] ?? s.mode, status: s.status, statusLabel: STATUS_LABEL[s.status] ?? s.status,
     lines: s.lines
-      .map((l) => ({ id: l.id, name: im.get(l.itemId)?.name ?? '—', variantLabel: l.itemVariantId ? vm.get(l.itemVariantId) ?? null : null, unitName: im.get(l.itemId)?.unit?.name ?? '', counted: l.counted === null ? null : l.counted.toString() }))
+      .map((l) => ({ id: l.id, name: im.get(l.itemId)?.name ?? '—', variantLabel: l.itemVariantId ? vm.get(l.itemVariantId) ?? null : null, unitName: im.get(l.itemId)?.unit?.name ?? '', counted: l.counted === null ? null : l.counted.toString(), removable: isHandAdded(s, l) }))
       .sort((a, b) => a.name.localeCompare(b.name, 'ar') || (a.variantLabel ?? '').localeCompare(b.variantLabel ?? '', 'ar')),
   };
 }

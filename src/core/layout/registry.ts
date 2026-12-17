@@ -64,6 +64,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'inbox', href: '/ai/inbox', label: 'صندوق الموافقات', short: 'الموافقات', icon: 'inbox', permission: 'proposals.decide', group: 'ai' },
   { id: 'providers', href: '/ai/providers', label: 'المزوّدون', icon: 'cloud', permission: 'ai.settings', group: 'ai' },
   { id: 'mine', href: '/me/layout', label: 'ترتيبي', icon: 'user', permission: null, group: 'me' },
+  { id: 'security', href: '/me/security', label: 'أمان حسابي', short: 'أماني', icon: 'lock', permission: null, group: 'me' },
   { id: 'users', href: '/admin/users', label: 'المستخدمين', icon: 'group', permission: 'users.manage', group: 'admin' },
   { id: 'roles', href: '/admin/roles', label: 'الأدوار والصلاحيات', short: 'الأدوار', icon: 'lock', permission: 'roles.manage', group: 'admin' },
   { id: 'layout', href: '/admin/layout', label: 'ترتيب الواجهة', short: 'الترتيب', icon: 'settings', permission: 'layout.manage', group: 'admin' },

@@ -1,6 +1,6 @@
 /**
  * The background runner: one loop in the server process. Every `links.pullEverySeconds` it pulls the order system's events and delivers the ERP's outbox;
- * once an hour it re-reads the registry; once a day it derives the month's expense shares again. A poke from the other system (the signed hook) calls `pullNow` and does not wait for the clock.
+ * once an hour it re-reads the registry; once a day it fetches the exchange rates (when a source link is written) and derives the month's expense shares again. A poke from the other system (the signed hook) calls `pullNow` and does not wait for the clock.
  * A failing pass only logs: the link card shows why.
  */
 import { db } from '@/core/db';
@@ -9,6 +9,7 @@ import { capitalOncePerDay } from './capital-nightly';
 import { pullAdsOncePerDay } from './pull-ad-spend';
 import { runLinkPass } from './pass';
 import { rebuildOncePerDay } from './rebuild-allocations';
+import { ratesOncePerDay } from './rates-daily';
 import { reconcileOncePerDay } from './reconcile-stock';
 
 const g = globalThis as unknown as { __erpRunner?: boolean };
@@ -27,6 +28,11 @@ export function startRunner(): void {
       n++;
     } catch (e) {
       console.error('link pass failed:', e instanceof Error ? e.message : 'unknown');
+    }
+    try {
+      await ratesOncePerDay(db);
+    } catch (e) {
+      console.error('exchange rates pass failed:', e instanceof Error ? e.message : 'unknown');
     }
     try {
       await rebuildOncePerDay(db);
