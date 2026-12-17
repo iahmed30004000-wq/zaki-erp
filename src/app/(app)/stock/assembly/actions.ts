@@ -95,7 +95,7 @@ export async function costAction(orderId: string, _prev: AssemblyState, fd: Form
 
 export async function reverseCostAction(orderId: string, costId: string, _prev: AssemblyState, fd: FormData): Promise<AssemblyState> {
   const me = await requirePermission('batches.add_cost');
-  return guarded(async () => void (await reverseAssemblyCost(db, { costId, reason: text(fd, 'reason') }, me.id)), [`/stock/assembly/${orderId}`]);
+  return guarded(async () => void (await reverseAssemblyCost(db, { costId, orderId, reason: text(fd, 'reason') }, me.id)), [`/stock/assembly/${orderId}`]);
 }
 
 export async function finishAction(orderId: string, _prev: AssemblyState, fd: FormData): Promise<AssemblyState> {

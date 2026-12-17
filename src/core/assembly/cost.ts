@@ -58,12 +58,14 @@ export function addAssemblyCost(client: Client, input: { orderId?: string | null
  * and a mirror row with negative figures, so the order's WIP falls by exactly what the cost added. Nothing is edited or deleted; a reversal itself cannot be reversed, and a cost is reversed once.
  * A finished order is closed: its cost went into the batch.
  */
-export function reverseAssemblyCost(client: Client, input: { costId: string; reason: string }, userId: string) {
+export function reverseAssemblyCost(client: Client, input: { costId: string; reason: string; orderId?: string }, userId: string) {
   return inTx(client, async (tx) => {
     const reason = input.reason.trim().replace(/\s+/g, ' ');
     if (!reason) throw new StockError('BAD_INPUT', 'اكتب ليش بدك تلغي الكلفة');
+    if (reason.length > 300) throw new StockError('BAD_INPUT', 'السبب أطول من 300 حرف');
     const cost = await tx.assemblyCost.findUnique({ where: { id: input.costId } });
-    if (!cost || !cost.journalEntryId) throw new StockError('NOT_FOUND', 'الكلفة مو موجودة');
+    if (!cost || (input.orderId && cost.assemblyOrderId !== input.orderId)) throw new StockError('NOT_FOUND', 'الكلفة مو موجودة');
+    if (!cost.journalEntryId) throw new StockError('NOT_ALLOWED', 'هالكلفة بلا قيد — ما بتنعكس');
     const order = await lockOrder(tx, cost.assemblyOrderId);
     mustBeOpen(order);
     if (D(cost.amount).isNegative()) throw new StockError('NOT_ALLOWED', 'هاي كلفة معكوسة أصلاً — ما بتنعكس');

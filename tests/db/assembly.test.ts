@@ -351,7 +351,11 @@ describe.runIf(hasDb)('assembly orders: pull, cost, «جاهز», recipe, return
     expect((await orderView(c(), r.orderId, true))!.costs!.map((x) => [x.canReverse, x.reversed])).toEqual([[false, true], [false, true]]);
     await refuse(reverseAssemblyCost(c(), { costId: cost.id, reason: 'مرة تانية' }, user), 'انلغت من قبل');
     await refuse(reverseAssemblyCost(c(), { costId: rows[1]!.id, reason: 'عكس العكس' }, user), 'معكوسة');
+    await refuse(reverseAssemblyCost(c(), { costId: cost.id, reason: 'x'.repeat(301) }, user), '300');
+    await refuse(reverseAssemblyCost(c(), { costId: cost.id, orderId: 'another-order', reason: 'ليش' }, user), 'مو موجودة');
+    expect((await c().journalLine.aggregate({ where: { account: 'WIP', assemblyOrderId: r.orderId }, _sum: { amountBase: true } }))._sum.amountBase?.toString()).toBe('0'); // the order's WIP lines net to zero
     await cancelOrder(c(), r.orderId, user); // it holds nothing now
+    await refuse(reverseAssemblyCost(c(), { costId: cost.id, reason: 'بعد الإلغاء' }, user), 'ملغي');
     expect((await ledgerIsBalanced(c())).ok).toBe(true);
   });
 });

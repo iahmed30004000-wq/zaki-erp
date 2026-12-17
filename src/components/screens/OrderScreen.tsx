@@ -110,7 +110,7 @@ export function OrderScreen({ order, wallets, today, can, components, preview, p
           {order.costs === null && <p className="note">الكلف بتظهر لمين عنده صلاحية الأسعار.</p>}
           {order.costs?.map((c) => (
             <div key={c.id} style={{ display: 'grid', gap: 6 }}>
-              <p className="note" style={c.reversed ? { textDecoration: 'line-through' } : undefined}>{c.typeName}: {ltr(fig(c.amountBase))}{c.commissionBase !== '0.000000' && c.commissionBase !== '-0.000000' ? <> + عمولة {ltr(fig(c.commissionBase))}</> : null} · {c.day}{c.reversed ? ' · انلغت' : ''}</p>
+              <p className="note" style={c.reversed ? { textDecoration: 'line-through' } : undefined}>{c.typeName}: {ltr(fig(c.amountBase))}{c.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(c.commissionBase))}</> : null} · {c.day}{c.reversed ? ' · انلغت' : ''}</p>
               {open && can.cost && c.canReverse && <ReverseCost reverse={reverseCost.bind(null, c.id)} />}
             </div>
           ))}
@@ -303,7 +303,7 @@ function ReverseCost({ reverse }: { reverse: Act }) {
     <details>
       <summary>ألغِ الكلفة</summary>
       <form action={act} style={{ display: 'grid', gap: 8, paddingTop: 8 }}>
-        <div className="field"><label>ليش؟</label><input name="reason" className="input" autoComplete="off" required /></div>
+        <div className="field"><label>ليش؟</label><input name="reason" className="input" autoComplete="off" maxLength={300} required /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <div className="btn-row"><button className="btn btn-danger" type="submit" disabled={pending}>ألغِ</button></div>
       </form>
