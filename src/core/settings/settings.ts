@@ -97,6 +97,8 @@ export const SETTING_DEFAULTS = {
   /** The reason a damage order opened by itself for a damaged or missing return carries (picked by name from «أسباب الإتلاف»; the first active one when this name is gone). */
   'damage.returnReason': 'مرتجع تالف',
   'receivables.numberPrefix': 'R-',
+  /** The name an authenticator app shows beside the six-digit code of this site. */
+  'auth.totpIssuer': 'الإدارة العامة',
   /** The expense type that takes a gap between a statement and its receipts. */
   'statement.gapExpenseType': 'فرق تحصيل',
   /** Off = units that shipped before their batch had a price keep no cost for ever (their share sits in the price-difference expense). On = that share moves to «مشحون» / the cost of goods and the lot learns its cost. */
