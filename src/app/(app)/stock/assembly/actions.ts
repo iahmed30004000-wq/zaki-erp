@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { orderFigures } from '@/core/assembly/common';
-import { addAssemblyCost } from '@/core/assembly/cost';
+import { addAssemblyCost, reverseAssemblyCost } from '@/core/assembly/cost';
 import { cancelOrder, finishOrder } from '@/core/assembly/finish';
 import { pullMaterials, returnPull } from '@/core/assembly/pull';
 import { dismissRecipeOffer, saveAsRecipe } from '@/core/assembly/save-recipe';
@@ -91,6 +91,11 @@ export async function costAction(orderId: string, _prev: AssemblyState, fd: Form
     async () => void (await addAssemblyCost(db, { orderId, line: { costTypeId: text(fd, 'costTypeId'), amount: text(fd, 'amount'), walletId: text(fd, 'walletId'), commission: text(fd, 'commission') }, day: text(fd, 'day') }, me.id)),
     [`/stock/assembly/${orderId}`]
   );
+}
+
+export async function reverseCostAction(orderId: string, costId: string, _prev: AssemblyState, fd: FormData): Promise<AssemblyState> {
+  const me = await requirePermission('batches.add_cost');
+  return guarded(async () => void (await reverseAssemblyCost(db, { costId, reason: text(fd, 'reason') }, me.id)), [`/stock/assembly/${orderId}`]);
 }
 
 export async function finishAction(orderId: string, _prev: AssemblyState, fd: FormData): Promise<AssemblyState> {

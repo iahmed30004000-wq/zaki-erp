@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { addAssemblyCost } from '@/core/assembly/cost';
+import { ledgerIsBalanced } from '@/core/ledger/balance';
+import { addAssemblyCost, reverseAssemblyCost } from '@/core/assembly/cost';
 import { orderFigures } from '@/core/assembly/common';
 import { cancelOrder, finishOrder } from '@/core/assembly/finish';
 import { pullMaterials, returnPull } from '@/core/assembly/pull';
@@ -330,5 +331,27 @@ describe.runIf(hasDb)('assembly orders: pull, cost, «جاهز», recipe, return
     // an exact six-place stock move posts as it is
     const { entry } = await post(c(), { key: 'six', occurredOn: today, docType: 'TEST', docId: 's', lines: [{ account: 'WIP', amount: '0.133', baseAmount: '0.133333', currencyCode: 'USD' }, { account: 'STOCK_MATERIALS', amount: '-0.133', baseAmount: '-0.133333', currencyCode: 'USD' }] });
     expect(entry.lines.map((l) => l.amountBase.toString())).toEqual(['0.133333', '-0.133333']);
+  });
+  it('«ألغِ الكلفة»: a cost added by mistake is reversed (the order\'s WIP falls, the wallet gets it back), once, with a reason; a reversal is not reversed; then the empty order can be cancelled', async () => {
+    const m = await mat('مادة التراجع');
+    const product = await prod('منتج التراجع');
+    await buy(m, '2', '2');
+    const r = await pullMaterials(c(), { open: open(product), lines: [{ materialItemId: m, qty: '2' }] }, user);
+    await returnPull(c(), { orderId: r.orderId, pullNo: 1 }, user);
+    const walletBefore = (await acct('WALLET')).toString();
+    await addAssemblyCost(c(), { orderId: r.orderId, line: { ...line('3'), commission: '1' }, day: today }, user);
+    expect((await orderFigures(c(), r.orderId)).wip.toString()).toBe('4');
+    const cost = await c().assemblyCost.findFirstOrThrow({ where: { assemblyOrderId: r.orderId } });
+    await refuse(reverseAssemblyCost(c(), { costId: cost.id, reason: '  ' }, user), 'ليش');
+    await reverseAssemblyCost(c(), { costId: cost.id, reason: 'كتبتها بالغلط' }, user);
+    expect((await orderFigures(c(), r.orderId)).wip.toString()).toBe('0');
+    expect((await acct('WALLET')).toString()).toBe(walletBefore); // the money is back, in the same wallet
+    const rows = await c().assemblyCost.findMany({ where: { assemblyOrderId: r.orderId }, orderBy: { createdAt: 'asc' } });
+    expect(rows.map((x) => x.amount.toString())).toEqual(['3', '-3']); // the original stays, a mirror row beside it
+    expect((await orderView(c(), r.orderId, true))!.costs!.map((x) => [x.canReverse, x.reversed])).toEqual([[false, true], [false, true]]);
+    await refuse(reverseAssemblyCost(c(), { costId: cost.id, reason: 'مرة تانية' }, user), 'انلغت من قبل');
+    await refuse(reverseAssemblyCost(c(), { costId: rows[1]!.id, reason: 'عكس العكس' }, user), 'معكوسة');
+    await cancelOrder(c(), r.orderId, user); // it holds nothing now
+    expect((await ledgerIsBalanced(c())).ok).toBe(true);
   });
 });

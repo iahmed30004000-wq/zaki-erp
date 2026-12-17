@@ -4,7 +4,7 @@ import { orderView } from '@/core/assembly/view';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
 import { todayOf } from '@/core/rates/rates';
-import { cancelAction, componentsAction, costAction, dismissOfferAction, finishAction, linkUseAction, previewFinishAction, previewPullAction, pullMoreAction, returnAction, saveRecipeAction } from '../actions';
+import { cancelAction, componentsAction, costAction, dismissOfferAction, finishAction, reverseCostAction, linkUseAction, previewFinishAction, previewPullAction, pullMoreAction, returnAction, saveRecipeAction } from '../actions';
 
 // Clarity check. Seen first: «قيمة اللي انسحب لهلّق» (or the unit cost when it is done) and the one filled button «جاهز»; three lines under it: المواد المسحوبة · التكاليف · الناتج · Behind a tap: each line's rows and the lots a material came from; «اسحب كمان» and «رجّع» in the first line; «أضف كلفة» in the second; «جاهز» opens one field, «كم قطعة طلعت؟».
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
@@ -36,6 +36,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         pullMore={pullMoreAction.bind(null, id)}
         giveBack={returnAction.bind(null, id)}
         addCost={costAction.bind(null, id)}
+        reverseCost={reverseCostAction.bind(null, id)}
         finish={finishAction.bind(null, id)}
         cancel={cancelAction.bind(null, id)}
         saveRecipe={saveRecipeAction.bind(null, id)}
