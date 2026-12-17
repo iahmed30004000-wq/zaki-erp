@@ -89,6 +89,9 @@ export interface MoveFilter {
   before?: string;
 }
 
+/** The most rows one CSV export of the moves carries (a bigger history is cut here and the file says so in its header). */
+export const MOVE_EXPORT_MAX = 5000;
+
 /** The stock ledger, newest first. The value is cut on the server for a person without the cost key. */
 export async function listMoves(client: Client, f: MoveFilter): Promise<{ rows: MoveRow[]; more: boolean }> {
   const take = f.take ?? (await getSetting(client, 'stock.pageSize'));

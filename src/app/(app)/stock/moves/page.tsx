@@ -64,6 +64,7 @@ export default async function MovesPage({ searchParams }: { searchParams: Promis
           })}
         </div>
       )}
+      <div className="btn-row"><a className="btn btn-ghost" href={`/api/stock/moves/export?${qs({})}`} download>نزّل الحركات كملف</a></div>
       {list.more && last && <div className="btn-row"><Link className="btn" href={`/stock/moves?${qs({ before: last.seq })}`}>أقدم</Link></div>}
     </div>
   );
