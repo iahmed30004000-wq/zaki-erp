@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requirePermission } from '@/core/auth/guard';
+import { setItemAlertLevel } from '@/core/items/alert';
 import { db } from '@/core/db';
 import { applyAutoLink, createItemForProduct, linkProduct } from '@/core/items/auto-link';
 import { ItemError, addComponentUse, addItemUnit, addVariant, archiveItemUnit, createItem, removeComponentUse, setItemActive, setVariantActive, updateItem } from '@/core/items/items';
@@ -59,6 +60,8 @@ export async function updateItemAction(id: string, _prev: ItemState, fd: FormDat
       categoryId: text(fd, 'categoryId') || null,
       isTest: fd.get('isTest') === 'on',
     }, me.id);
+    // «حد التنبيه» rides on the same sheet (only when the field was sent, so an old form never clears it)
+    if (fd.has('alertLevel')) await setItemAlertLevel(db, id, text(fd, 'alertLevel'), me.id);
   }, [LIST, ONE(id)]);
 }
 

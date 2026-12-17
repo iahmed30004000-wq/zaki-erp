@@ -98,7 +98,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         {item.isTest && <span className="chip">تجريبي</span>}
         {!item.isActive && <span className="chip chip-bad">موقوف</span>}
         <span className="chip">الكل <bdi dir="ltr">{onHand.toString()}</bdi> · متاح <bdi dir="ltr">{onHand.toString()}</bdi></span>
-        {canEdit && <EditItem item={{ id, name: item.name, kind, sourcing: item.sourcing as Sourcing, categoryId: item.categoryId, isTest: item.isTest, isActive: item.isActive }} categories={categories.map((c) => ({ id: c.id, label: c.name }))} update={updateItemAction.bind(null, id)} setActive={setItemActiveAction.bind(null, id)} />}
+        {canEdit && <EditItem item={{ id, name: item.name, kind, sourcing: item.sourcing as Sourcing, categoryId: item.categoryId, isTest: item.isTest, isActive: item.isActive, alertLevel: (await db.itemAlert.findUnique({ where: { itemId: id } }))?.level.toString().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') ?? '' }} categories={categories.map((c) => ({ id: c.id, label: c.name }))} update={updateItemAction.bind(null, id)} setActive={setItemActiveAction.bind(null, id)} />}
       </div>
       {builder}
       {uses}

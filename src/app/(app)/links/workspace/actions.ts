@@ -5,7 +5,7 @@ import { requirePermission } from '@/core/auth/guard';
 import { audit } from '@/core/audit/log';
 import { db } from '@/core/db';
 import { setSetting } from '@/core/settings/settings';
-import { D } from '@/core/money/decimal';
+import { AlertLevelError, setItemAlertLevel } from '@/core/items/alert';
 
 export interface WsState { error?: string; ok?: boolean }
 
@@ -39,16 +39,12 @@ export async function saveWorkspaceAction(_prev: WsState, fd: FormData): Promise
 /** «حد التنبيه» of one item: at or under it the item is «قرّبت تخلص». An empty number removes it. */
 export async function saveAlertAction(_prev: WsState, fd: FormData): Promise<WsState> {
   const me = await requirePermission('links.manage');
-  const itemId = text(fd, 'itemId');
-  const raw = text(fd, 'level');
-  if (!(await db.item.findUnique({ where: { id: itemId }, select: { id: true } }))) return { error: 'اختار الصنف' };
-  if (raw === '') {
-    await db.itemAlert.deleteMany({ where: { itemId } });
-  } else {
-    if (!/^\d+(\.\d{1,3})?$/.test(raw)) return { error: 'الحد رقم موجب (لحد 3 خانات بعد الفاصلة)' };
-    await db.itemAlert.upsert({ where: { itemId }, update: { level: D(raw).toString() }, create: { itemId, level: D(raw).toString() } });
+  try {
+    await setItemAlertLevel(db, text(fd, 'itemId'), text(fd, 'level'), me.id);
+  } catch (e) {
+    if (e instanceof AlertLevelError) return { error: e.message };
+    throw e;
   }
-  await audit(db, { userId: me.id, action: 'item.alert', entity: 'ItemAlert', entityId: itemId, after: { level: raw === '' ? null : raw } });
   revalidatePath('/links/workspace');
   return { ok: true };
 }
