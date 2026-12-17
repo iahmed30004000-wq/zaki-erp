@@ -11,6 +11,7 @@ import { withCounter } from '../links/push/stock-ops';
 import { inTx } from '../tx';
 import { type LineInput0, TRANSFER_NUMBER, checkLines, checkWarehouses } from './common';
 import { sendInTx } from './send';
+import { assertWarehouseScope } from '../auth/scope';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -30,6 +31,7 @@ export function createTransfer(client: Client, input: TransferInput, userId: str
 function createIn(client: Client, input: TransferInput, userId: string, opts: { send: boolean }) {
   return inTx(client, async (tx) => {
     await checkWarehouses(tx, input.fromWarehouseId, input.toWarehouseId);
+    await assertWarehouseScope(tx, userId, input.fromWarehouseId, 'send');
     const lines = await checkLines(tx, input.lines);
     for (const c of input.costs ?? []) await checkLine(tx, c);
     const [{ n }] = await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('transfer_number_seq') AS n`;

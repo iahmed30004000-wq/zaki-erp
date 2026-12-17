@@ -95,3 +95,39 @@ export function EditUserButton({ user, roles, update, setPassword }: {
     </>
   );
 }
+
+export interface ScopeChoices {
+  countries: { id: string; name: string }[];
+  warehouses: { id: string; name: string }[];
+}
+
+/** «نطاق المخازن»: tick the countries and warehouses this person works in; nothing ticked = no limit. Only the stock-moving doors (send, cancel, receive a transfer) look at it. */
+export function ScopeButton({ choices, current, save }: { choices: ScopeChoices; current: { countryIds: string[]; warehouseIds: string[] }; save: Act }) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState<UserState, FormData>(async (p, fd) => {
+    const r = await save(p, fd);
+    if (r.ok) setOpen(false);
+    return r;
+  }, {});
+  const label = current.countryIds.length + current.warehouseIds.length === 0 ? 'كل المخازن' : `${current.countryIds.length + current.warehouseIds.length} مقيَّد`;
+  return (
+    <>
+      <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>{label}</button>
+      {open && (
+        <Sheet title="نطاق المخازن" onClose={() => setOpen(false)}>
+          <form action={action} style={{ display: 'grid', gap: 14 }}>
+            <p className="note">اختار البلدان والمخازن اللي بيشتغل فيها. إذا ما اخترت شي ما في حد عليه. بيأثر على إرسال وإلغاء واستلام النقل بين المخازن.</p>
+            <fieldset style={{ border: 0, padding: 0, display: 'grid', gap: 6 }}><legend><b>بلدان (كل مخازنها)</b></legend>
+              {choices.countries.map((c) => <label key={c.id} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44 }}><input type="checkbox" name="country" value={c.id} defaultChecked={current.countryIds.includes(c.id)} style={{ width: 22, height: 22 }} /><span>{c.name}</span></label>)}
+            </fieldset>
+            <fieldset style={{ border: 0, padding: 0, display: 'grid', gap: 6 }}><legend><b>مخازن</b></legend>
+              {choices.warehouses.map((w) => <label key={w.id} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44 }}><input type="checkbox" name="warehouse" value={w.id} defaultChecked={current.warehouseIds.includes(w.id)} style={{ width: 22, height: 22 }} /><span>{w.name}</span></label>)}
+            </fieldset>
+            {state.error && <p className="err" role="alert">{state.error}</p>}
+            <button className="btn btn-primary" type="submit" disabled={pending}>احفظ النطاق</button>
+          </form>
+        </Sheet>
+      )}
+    </>
+  );
+}

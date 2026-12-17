@@ -26,6 +26,7 @@ import { inTx } from '../tx';
 import { assertAmount } from '../wallets/dates';
 import { accountOf, lockTransfer, postTransferCost } from './common';
 import { onHandOf } from './figures';
+import { assertWarehouseScope } from '../auth/scope';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -41,6 +42,7 @@ export function receiveTransfer(client: Client, input: ReceiveCounts, userId: st
   return inTx(client, async (tx) => {
     const t = await lockTransfer(tx, input.transferId);
     if (t.status !== 'SENT') throw new StockError('NOT_ALLOWED', 'هالنقل مو بالطريق — ما بينستلم');
+    await assertWarehouseScope(tx, userId, t.toWarehouseId, 'receive');
     const lots = await tx.transferLot.findMany({ where: { transferId: t.id }, orderBy: [{ fifoAt: 'asc' }, { id: 'asc' }] });
     const counted = new Map<string, string>();
     for (const c of input.counts) counted.set(c.lineId, c.qty);

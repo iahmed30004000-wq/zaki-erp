@@ -12,12 +12,14 @@ import { afterReceipt } from '../stock/mirror/after';
 import { writeMove } from '../stock/moves';
 import { inTx } from '../tx';
 import { lockTransfer } from './common';
+import { assertWarehouseScope } from '../auth/scope';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
 export function cancelTransfer(client: Client, transferId: string, userId: string) {
   return inTx(client, async (tx) => {
     const t = await lockTransfer(tx, transferId);
+    await assertWarehouseScope(tx, userId, t.fromWarehouseId, 'send');
     if (t.status === 'DRAFT') {
       await tx.transfer.update({ where: { id: t.id }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
       await audit(tx, { userId, action: 'transfer.cancel', entity: 'Transfer', entityId: t.id, after: { number: t.number, was: 'DRAFT' } });
