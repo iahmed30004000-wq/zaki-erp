@@ -1697,7 +1697,7 @@ model PurchaseDraft {
   itemId      String
   warehouseId String
   qty         Decimal   @db.Decimal(18, 3)
-  /// DRAFT CANCELLED
+  /// DRAFT RECEIVED CANCELLED
   status      String    @default("DRAFT")
   proposalId  String?
   createdById String?

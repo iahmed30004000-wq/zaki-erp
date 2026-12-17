@@ -62,8 +62,12 @@ export async function receiveAction(_prev: StockState, fd: FormData): Promise<St
       },
       me.id
     );
+    // received from a purchase draft: the reminder is done (only the same item and warehouse close it)
+    const draftId = text(fd, 'draftId');
+    if (draftId) await db.purchaseDraft.updateMany({ where: { id: draftId, status: 'DRAFT', itemId: text(fd, 'itemId'), warehouseId: text(fd, 'warehouseId') }, data: { status: 'RECEIVED' } });
     revalidatePath('/stock/items');
     revalidatePath('/stock/moves');
+    revalidatePath('/stock/purchase-drafts');
     return { ok: true, number: b.number };
   } catch (e) {
     const s = sentence(e);
