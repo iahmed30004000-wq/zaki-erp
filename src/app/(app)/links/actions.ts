@@ -10,7 +10,7 @@ import { enqueueFullMirror, importRegistry } from '@/core/links/mirror';
 import { checkUrl, connOf, LinkError, omsGet } from '@/core/links/oms-client';
 import { pullEvents, pullRegistry, testConnection } from '@/core/links/pull';
 import { saveLink } from '@/core/links/state';
-import { getSetting } from '@/core/settings/settings';
+import { getSetting, setSetting } from '@/core/settings/settings';
 import { runLinkPass } from '@/jobs/pass';
 
 export interface LinkState {
@@ -110,4 +110,14 @@ async function testWorkspace(): Promise<LinkState> {
   } catch (e) {
     return { error: e instanceof LinkError ? e.message : 'ما اتصل' };
   }
+}
+
+/** «تحديث عدّاد نظام الطلبات»: auto (on only with the stand-in), on, or off. Nothing is sent to the counter while it is off. */
+export async function savePushCountersAction(_prev: LinkState, fd: FormData): Promise<LinkState> {
+  const me = await requirePermission('links.manage');
+  const v = text(fd, 'mode');
+  if (v !== 'auto' && v !== 'on' && v !== 'off') return { error: 'اختار واحد من الثلاثة' };
+  await setSetting(db, 'links.oms.pushCounters', v, me.id);
+  revalidatePath('/links');
+  return { ok: true };
 }

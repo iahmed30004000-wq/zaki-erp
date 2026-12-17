@@ -10,7 +10,7 @@ type FormAction = (prev: ItemState, fd: FormData) => Promise<ItemState>;
 
 /** Edit the item's few facts in a sheet; «وقّفه» sits there too, never beside the main action. */
 export function EditItem({ item, categories, update, setActive }: {
-  item: { id: string; name: string; kind: Kind; sourcing: Sourcing; categoryId: string | null; isTest: boolean; isActive: boolean };
+  item: { id: string; alertLevel?: string; name: string; kind: Kind; sourcing: Sourcing; categoryId: string | null; isTest: boolean; isActive: boolean };
   categories: Opt[];
   update: FormAction;
   setActive: (active: boolean) => Promise<ItemState>;
@@ -45,6 +45,7 @@ export function EditItem({ item, categories, update, setActive }: {
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
               </select>
             </div>
+            {item.alertLevel !== undefined && <div className="field"><label htmlFor="ei-alert">حد التنبيه «قرّبت تخلص» (فاضي = بلا حد)</label><input id="ei-alert" name="alertLevel" className="input" inputMode="decimal" dir="ltr" autoComplete="off" defaultValue={item.alertLevel} /></div>}
             <label className="rowitem" style={{ borderBottom: 0 }}><input type="checkbox" name="isTest" defaultChecked={item.isTest} /> <span>صنف تجريبي (بيختفي من يومك العادي)</span></label>
             {state.error && <p className="err" role="alert">{state.error}</p>}
             <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'لحظة…' : 'احفظ'}</button>
