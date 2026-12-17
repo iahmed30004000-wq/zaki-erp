@@ -7,7 +7,7 @@ import { approveSheet, setUnitCosts } from '@/core/counts/approve';
 import { openSheet } from '@/core/counts/open';
 import { submitSheet } from '@/core/counts/submit';
 import { voidSheet } from '@/core/counts/void';
-import { addCountItem, writeCounts } from '@/core/counts/write';
+import { addCountItem, removeCountItem, writeCounts } from '@/core/counts/write';
 import { db } from '@/core/db';
 import { LedgerError } from '@/core/ledger/errors';
 import { StockError } from '@/core/stock/errors';
@@ -47,6 +47,19 @@ export async function saveAction(sheetId: string, entries: { lineId: string; cou
     if (s) return { error: s };
     throw e;
   }
+  return { ok: true };
+}
+
+export async function removeItemAction(sheetId: string, lineId: string): Promise<CountState> {
+  const me = await requirePermission('counts.count');
+  try {
+    await removeCountItem(db, { sheetId, lineId }, me.id);
+  } catch (e) {
+    const s = sentence(e);
+    if (s) return { error: s };
+    throw e;
+  }
+  revalidatePath(`/stock/counts/${sheetId}`);
   return { ok: true };
 }
 

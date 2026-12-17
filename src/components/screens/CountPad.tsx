@@ -12,11 +12,13 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
  * «ورقة جرد» for the one who counts: one item at a time, a number pad, nothing else. She sees names and the figure she types — never what the books expect.
  * «التالي» saves the figure; at the end the list of what she typed, and «قدّم الجرد» is the one filled button.
  */
-export function CountPad({ sheet, items, save, add, submit }: {
+export function CountPad({ sheet, items, save, add, remove, submit }: {
   sheet: CounterSheet;
   items: { id: string; label: string }[];
   save: (sheetId: string, entries: { lineId: string; counted: string }[]) => Promise<CountState>;
   add: (sheetId: string, itemId: string) => Promise<CountState>;
+  /** «شيل»: an item found by mistake comes off (only a line added by hand). */
+  remove: (sheetId: string, lineId: string) => Promise<CountState>;
   submit: (sheetId: string) => Promise<CountState>;
 }) {
   const router = useRouter();
@@ -69,6 +71,11 @@ export function CountPad({ sheet, items, save, add, submit }: {
     if (r.error) setError(r.error);
     else router.refresh();
   });
+  const drop = (lineId: string) => start(async () => {
+    const r = await remove(sheet.id, lineId);
+    if (r.error) setError(r.error);
+    else router.refresh();
+  });
   const found = (itemId: string) => start(async () => {
     if (!(await flush())) return;
     const r = await add(sheet.id, itemId);
@@ -84,10 +91,13 @@ export function CountPad({ sheet, items, save, add, submit }: {
           <section className="card" aria-label="اللي كتبته" style={{ display: 'grid', gap: 4 }}>
             <h2 style={{ fontSize: 17 }}>راجع اللي كتبته</h2>
             {sheet.lines.map((l, i) => (
-              <button key={l.id} type="button" className="rowitem" style={{ textAlign: 'start', background: 'none', border: 0, minHeight: 48 }} onClick={() => setAt(i)}>
-                <span className="grow"><b>{l.name}</b>{l.variantLabel ? <small className="note"> · {l.variantLabel}</small> : null}</span>
-                <b><bdi dir="ltr" className="nw">{(values[l.id] ?? '') === '' ? '—' : values[l.id]}</bdi></b>
-              </button>
+              <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button type="button" className="rowitem grow" style={{ textAlign: 'start', background: 'none', border: 0, minHeight: 48 }} onClick={() => setAt(i)}>
+                  <span className="grow"><b>{l.name}</b>{l.variantLabel ? <small className="note"> · {l.variantLabel}</small> : null}</span>
+                  <b><bdi dir="ltr" className="nw">{(values[l.id] ?? '') === '' ? '—' : values[l.id]}</bdi></b>
+                </button>
+                {l.removable && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => drop(l.id)}>شيل</button>}
+              </div>
             ))}
           </section>
         )}

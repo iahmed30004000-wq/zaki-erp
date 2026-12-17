@@ -57,3 +57,24 @@ export function addCountItem(client: Client, input: { sheetId: string; itemId: s
     return { added };
   });
 }
+
+/** A line that was added by hand: on an opening sheet every line is; on a regular one, only those made after the sheet opened (the opening writes the listed lines in one go). */
+export const HAND_ADDED_AFTER_MS = 5000;
+export const isHandAdded = (sheet: { mode: string; openedAt: Date }, line: { createdAt: Date }): boolean => sheet.mode === 'OPENING' || line.createdAt.getTime() - sheet.openedAt.getTime() > HAND_ADDED_AFTER_MS;
+
+/** «شيل البند»: an item found by mistake comes off the sheet (all its colours/sizes). Only a line added by hand, only while the sheet is open and before the books' figure was frozen; the listed lines never leave (a shortage cannot be hidden by dropping its line). */
+export function removeCountItem(client: Client, input: { sheetId: string; lineId: string }, userId: string) {
+  return inTx(client, async (tx) => {
+    const sheet = await lockOpen(tx, input.sheetId);
+    const line = await tx.countLine.findUnique({ where: { id: input.lineId } });
+    need(line && line.sheetId === sheet.id, 'بند مو موجود بالورقة', 'NOT_FOUND');
+    need(line!.expected === null, 'البند انقفل رقمو — ما بينشال', 'NOT_ALLOWED');
+    need(isHandAdded(sheet, line!), 'هالبند من قائمة الورقة الأصلية — عدّو (ولو صفر)', 'NOT_ALLOWED');
+    const same = await tx.countLine.findMany({ where: { sheetId: sheet.id, itemId: line!.itemId }, select: { id: true, createdAt: true, expected: true } });
+    const gone = same.filter((l) => l.expected === null && isHandAdded(sheet, l));
+    await tx.countLine.deleteMany({ where: { id: { in: gone.map((l) => l.id) } } });
+    await remember(tx, sheet, userId);
+    await audit(tx, { userId, action: 'count.remove_item', entity: 'CountSheet', entityId: sheet.id, after: { itemId: line!.itemId, lines: gone.length } });
+    return { removed: gone.length };
+  });
+}
