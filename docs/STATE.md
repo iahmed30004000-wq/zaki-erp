@@ -1,8 +1,33 @@
-# STATE — where the build stands
+# STATE — where the build stands (18/12, hand-over to a new session)
 
-Kept current after every step. Read this first in a new session, then `AGENTS.md`, then the step in `docs/plan/03-build-plan.md`.
+Read this first, then `docs/HANDOVER.md` (the hand-over, with every open item and what is forbidden), then `AGENTS.md`, then `docs/OPEN-MAP.md` (the map: what is built, what is missing, what waits).
 
-## Now
+## المهمة الأساسية
+بناء «الإدارة العامة» (ERP): مخزون، تجميع، محافظ، أرباح، لشركة تجارة دفع عند الاستلام (سوريا والأردن)، مربوطة بنظام الطلبات (`zaki-ai-OSM`) وبمدير المهمات (`zaki-workspace`) عبر عقود `contracts/*`. المالك أحمد، مش مبرمج. الخطة هي المرجع: `docs/plan/` (نسخة حرفية من خطة المنسّق).
+
+## تعريف الإنجاز
+- الخطوات S00–S19 (الإدارة العامة لحالها) مبنية ومدموجة؛ الربط مع نظام الطلبات من طرفنا كامل (كل أحداث `oms-erp.v1` الـ18، مرآة البلدان والمخازن والمحافظ وأنواع المصاريف).
+- ما بنشغّل شي حي قبل كلمة أحمد: الأردن مطفي لحد وصول «الطنين» وعدّو، ومفاتيح «وضع الفلوس» مطفية، والقواعد الحسابية الخمس مطفية.
+- كل طلب: القديم/الجديد بأول الوصف، تعريف الإنجاز، اختبار يفشل قبل وينجح بعد، فحص أخضر. الدمج: المنسّق بدمج الأخضر (أمر 17/12)، والنشر (Redeploy) لأحمد وحدو.
+
+## الخطوة الحالية والجاية
+- **الحالية:** تسليم الجلسة (18/12). كل الطلبات مدموجة (#51–#93 + #94 هاد)، ما في طلب مفتوح غيرو ولا شغل نص مكمّل.
+- **الجاية (بالترتيب):** (1) إذا أحمد جاوب الأسئلة الأربعة بـ«بيستنى مين» تحت → ابنِ البنود اللي بتنفتح (إتلاف على مكوّن/قطعة منشحنة/«مصروف»، مطالبة يدوية). (2) إذا قرّر تشغيل أي قاعدة حساب → راجع مثالها بشاشة `/admin/accounting` معو وشغّلها من الشاشة. (3) مراجعة S31 بنظام الطلبات (#787) أول ما ينعلّم جاهز. (4) أي طلب من المنسّق.
+
+## القرارات (الأهم، بأقوال أصحابها)
+- **أحمد 14/12:** الأردن مطفي لحد ما يوصل مخزون «الطنين» وينعدّ؛ ما حدا بيشغّل `erp.counter.mode:JO` ولا الظل؛ رصيد «افتتاحي — الأردن» ما بينحذف ولا بينوقّف بلا كلمتو.
+- **أحمد 15/12 22:18:** كل شي بيتنفّذ بلا ما يستنى كلمتو، وكل طلب بيخضر بيندمج وبعدو Redeploy حتى اللي فيه فلوس؛ الأسئلة بتنجاوب بأأمن خيار. **17/12 (المنسّق):** هو بدمج الأخضر، والجلسة بتفتح الطلب وبتصلّح الأحمر.
+- الربط بيتعمل من إعدادات كل موقع (مفتاح بيتكتب بالشاشة) مش من متغيرات السيرفر؛ العقد بيتغيّر بالإضافة بس.
+- كشف بلا سعر صرف: بيستنى «عالق» بصندوق الوارد وبيتطبّق بأول سحب بعد كتابة السعر (بلا ترحيل). مصاريف/تلف/تحويلات بلا سعر بتنحفظ بعملتها وبتتسعّر بعدين (الإصلاحات 1a–1e).
+- القواعد الحسابية الخمس: **مطفية دايماً حتى يقرر أحمد**، ومكتوبة بشاشة `/admin/accounting` (صلاحية `rates.manage`) مع مثال أرقام.
+- الأسئلة اللي ما إلها جواب: ما بنخمّن بقيد فلوس، بنكتبها تحت وبنوقف البند.
+
+## بيستنى مين
+**بيستنى أحمد (المنسّق بوصّلها):** الأسئلة الأربعة (تفاصيلها بـ`docs/HANDOVER.md` §4) + تشغيل أي قاعدة حساب + صلاحية خاصة لشاشة «قواعد الحساب» + هل المحفظة تنزل تحت الصفر + سعر الأمس بنهاية الأسبوع + اليد التانية عند الاستلام + تقسيم سحب الشريك + تجميع بمكوّنات ملوّنة + نص رخصة Remix Icon + كتابة المحافظ الـ11 وRedeploy.
+**بيستنى جلسة نظام الطلبات:** S31 (#787 مسودة) وملاحظة «مبلغ بقطع مسلّمة صفر».
+**بيستنى «الطنين»:** تشغيل الأردن.
+
+## History of the build (kept as it was written; newest rounds at the very bottom)
 - **Part one (S00–S19, the ERP by itself): done and merged.** CI green on every merge. The look pass before the gate is merged (PR 22). The three review subagents are in `.claude/agents/` (PR 23).
 - **S20 (the gate):** the owner reviewed the stages built so far and said «كمّل» (10/12). The `gate-report` script was *not* built (the supervisor said not to).
 - **S21 (baseline and compare, read-only): done.** It lives in the order system's repository: [zaki-ai-OSM#709](https://github.com/iahmed30004000-wq/zaki-ai-OSM/pull/709), squash `dd3bda5`; `scripts/erp/{baseline,compare}.ts`, how to run: `docs/erp-plan/baseline.md` there. Two things the plan's rule 15 asks and S21 did not do: the `crm-oms-guard` skill was not loaded and the PR has no discovery table (read-only step, no route, no migration); both are done from S22 on.
