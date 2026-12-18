@@ -89,7 +89,7 @@
 
 ## 8) كيف تشتغل (أوامر وفخاخ تعلّمناها)
 
-- **الفحص المحلي قبل كل طلب** (بنفس الأمر، بجلسة وحدة): `service postgresql start`، ثم `export DATABASE_URL=postgresql://postgres:pg@localhost:5432/postgres ENCRYPTION_KEY=$(printf 'ab%.0s' $(seq 32)) BOOTSTRAP_TOKEN=x` ثم `npx tsc --noEmit`، `npx eslint src tests --quiet`، `node scripts/lint-migrations.mjs`، `node scripts/scan-secrets.mjs`، `npx vitest run tests/db tests/guards tests/unit`.
+- **الفحص المحلي قبل كل طلب** (بنفس الأمر، بجلسة وحدة): `service postgresql start`، ثم `export DATABASE_URL=<رابط القاعدة المحلية: مستخدم postgres على localhost:5432> ENCRYPTION_KEY=<64 حرف hex، مثلاً 'ab' مكرر 32 مرة> BOOTSTRAP_TOKEN=<أي نص>` (الرابط الحقيقي بنكتبو بالطرفية وما بنخزّنو بملف) ثم `npx tsc --noEmit`، `npx eslint src tests --quiet`، `node scripts/lint-migrations.mjs`، `node scripts/scan-secrets.mjs`، `npx vitest run tests/db tests/guards tests/unit`.
 - **الحراس:** `tests/guards` فيها: ما `Number(`/`parseFloat`/`toFixed(` بـ`src/core` (استعمل `D()` و`fixed()`)، كل طريق API ملفوف بـ`withAuth`، زر مليان وحدة بالشاشة (+1 لكل نافذة)، حدود الوضوح.
 - **الطلب:** `gh api repos/iahmed30004000-wq/zaki-erp/pulls -f title=… -f head=<فرع> -f base=main -F body=@ملف` (الوصف: «**القديم:** … **الجديد:** …» أول شي، ثم DEFINITION OF DONE، ثم سطرين التذييل). `gh pr` والـGraphQL ممنوعين. **افتح الطلب من فرعك مش من فرع تاني** (سكربتي القديم كان بيفتح من الفرع المفتوح بمجلد المستودع الرئيسي، وطلع #73 بعنوان غلط).
 - **قبل ما تدمج `main` بفرع:** `git fetch origin` كامل (مش `git fetch origin <فرع>` بس)، وإلا بتدمج `main` قديم. الفرع القديم بيفشل بتصليحات فاتتو (شو صار بـ#85 و#91).
