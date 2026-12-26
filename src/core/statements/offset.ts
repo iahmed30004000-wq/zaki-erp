@@ -9,11 +9,12 @@ type Client = PrismaClient | Prisma.TransactionClient;
 
 export const OFFSET_DOC = 'RECEIVABLE_OFFSET';
 
-/** What was already taken off a statement, in its own currency and in base (null base = a line still waiting for its rate). */
+/** What was already taken off a statement, in its own currency and in base, and how many of its lines have no base yet. */
 export async function offsetTotals(client: Client, posting: { id: string; receivableId: string | null }) {
-  if (!posting.receivableId) return { amount: ZERO, base: ZERO };
-  const s = await client.journalLine.aggregate({ where: { account: 'RECEIVABLE_COURIER', receivableId: posting.receivableId, amount: { lt: 0 }, entry: { docType: OFFSET_DOC, docId: posting.id } }, _sum: { amount: true, amountBase: true } });
-  return { amount: D(s._sum.amount ?? '0').negated(), base: D(s._sum.amountBase ?? '0').negated() };
+  if (!posting.receivableId) return { amount: ZERO, base: ZERO, unrated: 0 };
+  const s = await client.journalLine.aggregate({ where: { account: 'RECEIVABLE_COURIER', receivableId: posting.receivableId, amount: { lt: 0 }, entry: { docType: OFFSET_DOC, docId: posting.id } }, _sum: { amount: true, amountBase: true }, _count: { _all: true, amountBase: true } });
+  // an offset is refused on a day with no rate, so every line has its base; `unrated` says so if one ever does not (its base is then not in `base`)
+  return { amount: D(s._sum.amount ?? '0').negated(), base: D(s._sum.amountBase ?? '0').negated(), unrated: s._count._all - s._count.amountBase };
 }
 
 export async function offsetOf(client: Client, posting: { id: string; receivableId: string | null }) {
