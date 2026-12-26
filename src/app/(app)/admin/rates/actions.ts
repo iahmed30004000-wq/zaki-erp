@@ -84,3 +84,15 @@ export async function saveAutoRating(_prev: RateState, formData: FormData): Prom
   const note = rating ? (rating.error ?? ratingSentence(rating.report)) : null;
   return note ? { ok: true, note } : { ok: true };
 }
+
+/** «سعر قديم» (decision 6 of 26/12): a day with no rate reads the last known rate of the few days before it. On or off, and how many days back. */
+export async function saveCarry(_prev: RateState, formData: FormData): Promise<RateState> {
+  const me = await requirePermission('rates.manage');
+  const on = formData.get('on') === 'on';
+  const days = String(formData.get('days') ?? '').trim();
+  if (!/^\d{1,2}$/.test(days) || days === '0') return { error: 'اكتب عدد الأيام رقم صحيح من 1 لـ99' };
+  await setSetting(db, 'rates.carryMaxDays', Number(days), me.id);
+  await setSetting(db, 'rates.carryLastKnown', on, me.id);
+  revalidatePath('/admin/rates');
+  return { ok: true };
+}

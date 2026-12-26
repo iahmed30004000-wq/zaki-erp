@@ -26,6 +26,10 @@ export const SETTING_DEFAULTS = {
   'rates.confirmJumpPercent': 30,
   /** Movements that wait for a rate are rated with the fetched (automatic) rate when no typed one exists. Off = only a rate the owner typed rates them (they keep waiting). On is what the system always did. */
   'rates.rateWaitingByAuto': true,
+  /** A day with no rate (a weekend, a holiday) takes the last known rate of the few days before, marked «سعر قديم» (decision 6 of 26/12). Off = such a day is refused or waits, as before. */
+  'rates.carryLastKnown': true,
+  /** How many days back «سعر قديم» may reach; an older gap is refused or waits for a typed rate. */
+  'rates.carryMaxDays': 3,
   /** Bookkeeping of the daily fetch: when it was last tried, and the last failure (empty = none). Written by the job only. */
   'rates.attemptedAt': '',
   'rates.lastError': '',

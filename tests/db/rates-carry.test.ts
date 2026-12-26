@@ -1,0 +1,80 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Prisma } from '@prisma/client';
+import { post, type EntryInput } from '@/core/ledger/post';
+import { LedgerError } from '@/core/ledger/errors';
+import { rateFor, rateRows, setManualRate } from '@/core/rates/rates';
+import { setSetting } from '@/core/settings/settings';
+import { rateWaiting } from '@/core/stock/rating-pass';
+import { hasDb, makeDb } from '../helpers/tempdb';
+
+vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32));
+
+/** Decision 6 of 26/12: a day with no rate (a weekend, a holiday) reads the last known rate of the few days before it, marked «سعر قديم». */
+describe.runIf(hasDb)('«سعر قديم»: the last known rate is read for a day with none (real Postgres)', () => {
+  let h: NonNullable<Awaited<ReturnType<typeof makeDb>>>;
+  const c = () => h.client;
+  const tx = <T,>(fn: (t: Prisma.TransactionClient) => Promise<T>) => h.client.$transaction(fn, { timeout: 30_000, maxWait: 30_000 });
+  beforeAll(async () => { h = (await makeDb())!; }, 60_000);
+  afterAll(async () => h?.drop());
+
+  const entry = (key: string, day: string, cur = 'JOD', over: Partial<EntryInput> = {}): EntryInput => ({
+    key, occurredOn: day, docType: 'TEST', docId: key,
+    lines: [
+      { account: 'WALLET', amount: '100.000', currencyCode: cur, walletId: `w-${cur}` },
+      { account: 'EQUITY_OPENING', amount: '-100.000', currencyCode: cur },
+    ],
+    ...over,
+  });
+  const code = async (p: Promise<unknown>) => (await p.then(() => null, (x: unknown) => x as LedgerError))?.code ?? null;
+
+  it('Thursday has a rate, Saturday none: Saturday reads Thursday’s rate, marked carried from Thursday, and nothing is written for Saturday', async () => {
+    await setManualRate(c(), { day: '2026-11-05', code: 'JOD', rate: '1.41', userId: null });
+    const r = await rateFor(c(), '2026-11-07', 'JOD');
+    expect([r?.kind, r?.from, r?.rate.toString()]).toEqual(['CARRIED', '2026-11-05', '1.41']);
+    const { entry: e } = await tx((t) => post(t, entry('sat-1', '2026-11-07')));
+    expect(e.lines.map((l) => l.rate?.toString())).toEqual(['1.41', '1.41']);
+    expect(await c().exchangeRate.count({ where: { date: new Date('2026-11-07T00:00:00Z') } })).toBe(0);
+    const row = (await rateRows(c(), '2026-11-07')).find((x) => x.code === 'JOD');
+    expect([row?.today?.kind, row?.today?.from]).toEqual(['CARRIED', '2026-11-05']);
+  });
+
+  it('a typed rate for that day wins from then on; what was written keeps its rate', async () => {
+    await setManualRate(c(), { day: '2026-11-07', code: 'JOD', rate: '1.42', userId: null });
+    expect((await rateFor(c(), '2026-11-07', 'JOD'))?.kind).toBe('MANUAL');
+    const { entry: e } = await tx((t) => post(t, entry('sat-3', '2026-11-07')));
+    expect(e.lines[0]!.rate?.toString()).toBe('1.42');
+    const old = await c().journalLine.findFirstOrThrow({ where: { entry: { key: 'sat-1' }, account: 'WALLET' } });
+    expect(old.rate?.toString()).toBe('1.41');
+  });
+
+  it('a gap longer than the limit is refused as before; the switch off stops it at once; the limit is the owner’s', async () => {
+    await setManualRate(c(), { day: '2026-10-01', code: 'EUR', rate: '1.1', userId: null });
+    expect(await code(tx((t) => post(t, entry('far-1', '2026-10-05', 'EUR'))))).toBe('RATE_REQUIRED'); // 4 days > 3
+    expect(await code(tx((t) => post(t, entry('near-1', '2026-10-04', 'EUR'))))).toBeNull(); // 3 days
+    await setSetting(c(), 'rates.carryMaxDays', 4, null);
+    expect(await code(tx((t) => post(t, entry('far-2', '2026-10-05', 'EUR'))))).toBeNull();
+    await setSetting(c(), 'rates.carryMaxDays', 3, null);
+    await setSetting(c(), 'rates.carryLastKnown', false, null);
+    expect(await rateFor(c(), '2026-10-04', 'EUR')).toBeNull();
+    expect(await code(tx((t) => post(t, entry('off-1', '2026-10-03', 'EUR'))))).toBe('RATE_REQUIRED');
+    await setSetting(c(), 'rates.carryLastKnown', true, null);
+  });
+
+  it('never reaches forward', async () => {
+    await setManualRate(c(), { day: '2026-09-10', code: 'GBP', rate: '1.3', userId: null });
+    expect(await code(tx((t) => post(t, entry('fwd-1', '2026-09-09', 'GBP'))))).toBe('RATE_REQUIRED');
+  });
+
+  it('a line that waits for a rate is never rated by a carried one; a typed rate rates it', async () => {
+    await setSetting(c(), 'rates.carryLastKnown', false, null);
+    await setManualRate(c(), { day: '2026-08-10', code: 'CHF', rate: '1.2', userId: null });
+    const { entry: e } = await tx((t) => post(t, { ...entry('wait-1', '2026-08-11', 'CHF'), allowUnrated: true }));
+    expect(e.lines.every((l) => l.rate === null)).toBe(true);
+    await setSetting(c(), 'rates.carryLastKnown', true, null);
+    await rateWaiting(c(), {});
+    expect((await c().journalLine.findMany({ where: { entryId: e.id } })).every((l) => l.rate === null)).toBe(true);
+    await setManualRate(c(), { day: '2026-08-11', code: 'CHF', rate: '1.25', userId: null });
+    await rateWaiting(c(), { code: 'CHF', day: '2026-08-11' });
+    expect((await c().journalLine.findMany({ where: { entryId: e.id } })).map((l) => l.rate?.toString())).toEqual(['1.25', '1.25']);
+  });
+});

@@ -65,7 +65,7 @@ export async function rateEntries(tx: Prisma.TransactionClient, filter: { code?:
     if (!known.has(k)) {
       const found = await rateFor(tx, day, cur);
       // «typed only»: a fetched rate does not rate what waits (the owner's switch)
-      known.set(k, found && (!filter.typedOnly || found.kind === 'MANUAL' || found.kind === 'FIXED') ? found.rate : null);
+      known.set(k, found && found.kind !== 'CARRIED' && (!filter.typedOnly || found.kind === 'MANUAL' || found.kind === 'FIXED') ? found.rate : null); // what waits is rated by a real rate only, never a carried one
     }
     return known.get(k)!;
   };
