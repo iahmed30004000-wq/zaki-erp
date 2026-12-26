@@ -1145,7 +1145,7 @@ model DamageReason {
 model DamageOrder {
   id              String      @id @default(uuid())
   number          String      @unique
-  /// MATERIAL BATCH_WHOLE BATCH_PART BATCH_COMPONENT TRANSFER_SHORTFALL
+  /// MATERIAL BATCH_WHOLE BATCH_PART BATCH_COMPONENT TRANSFER_SHORTFALL RETURNED_LOTS ORDER_COMPONENT
   targetKind      String
   warehouseId     String
   itemId          String
@@ -1153,6 +1153,8 @@ model DamageOrder {
   batchId         String?
   componentItemId String?
   transferLineId  String?
+  /// ORDER_COMPONENT: the OPEN assembly order the broken component is in (migration 0026). The component is `componentItemId`.
+  assemblyOrderId String?
   qty             Decimal     @db.Decimal(18, 3)
   /// Frozen at the approval: what the units were worth at their own batch prices.
   valueBase       Decimal?    @db.Decimal(18, 6)
@@ -1180,6 +1182,7 @@ model DamageOrder {
 
   @@index([status])
   @@index([batchId])
+  @@index([assemblyOrderId])
   @@map("damage_order")
 }
 

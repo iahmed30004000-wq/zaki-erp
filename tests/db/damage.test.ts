@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { finishOrder } from '@/core/assembly/finish';
-import { pullMaterials } from '@/core/assembly/pull';
+import { pullMaterials, returnPull } from '@/core/assembly/pull';
+import { orderFigures } from '@/core/assembly/common';
 import { approveDamage } from '@/core/damage/approve';
 import { rejectDamage } from '@/core/damage/reject';
 import { requestDamage } from '@/core/damage/request';
@@ -189,6 +190,56 @@ describe.runIf(hasDb)('damage: request holds, a second hand decides, every outco
     expect(after.rows.find((r) => r.nodeId === q)!.loss).toBe('2.000');
     expect(after.all.expenses).toBe(byItem.all.expenses);
     expect(D(after.all.loss).minus(D(byItem.all.loss)).toString()).toBe('2'); // the whole-period loss moved by exactly the new loss
+  });
+
+  it('a component that broke inside an open assembly order (decision 1): only it is written off, at its own lot’s cost, and the order keeps the rest', async () => {
+    const m = await mat('قناني التجميع');
+    const p = await prod('منتج القناني');
+    await buy(m, '10', '10'); // 1 each
+    await buy(m, '10', '20'); // 2 each
+    const pull = await pullMaterials(c(), { open: { productItemId: p, warehouseId: wh }, lines: [{ materialItemId: m, qty: '15' }] }, keeper);
+    const order = pull.orderId;
+    expect((await orderFigures(c(), order)).wip.toString()).toBe('20'); // 10×1 + 5×2
+    const cap = await capital();
+    const askIn = (qty: string) => requestDamage(c(), { targetKind: 'ORDER_COMPONENT', assemblyOrderId: order, componentItemId: m, qty, reasonId: reasons['هدر تصنيع']! }, keeper);
+    await refuse(askIn('16'), 'بالأمر 15 بس');
+    const req = await askIn('12'); // 10 from the first lot (1 each) and 2 from the second (2 each) = 14
+    await refuse(askIn('4'), 'بالأمر 3 بس'); // the waiting request holds its 12
+    await refuse(finishOrder(c(), { orderId: order, pieces: '5' }, keeper), 'بانتظار الاعتماد');
+    const r = await decide(req.id, 'LOSS');
+    expect(r.valueBase).toBe('14.000000');
+    expect(r.replace).toEqual({ orderId: order, materialItemId: m, qty: '12.000' });
+    const f = await orderFigures(c(), order);
+    expect([f.wip.toString(), f.materials.find((x) => x.materialItemId === m)?.qty.toString()]).toEqual(['6', '3']);
+    expect((await capital()).toString()).toBe(cap.minus('14').toString()); // a loss: WIP is capital, the broken part leaves it
+    const lines = await c().journalLine.findMany({ where: { entryId: (await c().damageOrder.findUniqueOrThrow({ where: { id: req.id } })).journalEntryId! } });
+    expect(lines.filter((l) => l.account === 'WIP').every((l) => l.assemblyOrderId === order && l.batchId)).toBe(true);
+    expect(lines.filter((l) => l.account === 'LOSS_DAMAGE').map((l) => l.amountBase?.toString()).sort()).toEqual(['10', '4']);
+    // the replacement is an ordinary pull; the rest of the order still returns to its own lot at its own value
+    await pullMaterials(c(), { orderId: order, lines: [{ materialItemId: m, qty: '3' }] }, keeper);
+    await returnPull(c(), { orderId: order, pullNo: 1 }, keeper);
+    expect((await orderFigures(c(), order)).materials.find((x) => x.materialItemId === m)?.qty.toString()).toBe('3');
+    const fin = await finishOrder(c(), { orderId: order, pieces: '3' }, keeper);
+    expect(fin.valueBase).toBe('6.000000');
+  });
+
+  it('a second write-off after a part-broken pull takes the same cheap lot first; a pending one blocks «رجّع»; a pull with no price is refused at the request; the order is written once', async () => {
+    const m = await mat('أغطية التجميع');
+    const p = await prod('منتج الأغطية');
+    await buy(m, '10', '10'); // lot A: 1 each
+    await buy(m, '10', '20'); // lot B: 2 each
+    const { orderId } = await pullMaterials(c(), { open: { productItemId: p, warehouseId: wh }, lines: [{ materialItemId: m, qty: '20' }] }, keeper);
+    const askIn = (qty: string, material = m) => requestDamage(c(), { targetKind: 'ORDER_COMPONENT', assemblyOrderId: orderId, componentItemId: material, qty, reasonId: reasons['هدر تصنيع']! }, keeper);
+    expect((await decide((await askIn('2')).id, 'LOSS')).valueBase).toBe('2.000000'); // A keeps 8
+    const second = await askIn('2');
+    await refuse(returnPull(c(), { orderId, pullNo: 1 }, keeper), 'بانتظار اعتماد');
+    await expect(c().damageOrder.update({ where: { id: second.id }, data: { assemblyOrderId: 'another' } })).rejects.toThrow();
+    expect((await decide(second.id, 'LOSS')).valueBase).toBe('2.000000'); // still lot A, not lot B at 2 each
+    // a lot taken with no price: the request is refused until it is priced
+    const n = await mat('شريط بلا سعر');
+    await buy(n, '5', null);
+    await pullMaterials(c(), { orderId, lines: [{ materialItemId: n, qty: '5' }] }, keeper);
+    await refuse(askIn('1', n), 'بدون سعر');
   });
 
   it('a partner takes goods: his draw rises by the cost and the wallets do not move', async () => {

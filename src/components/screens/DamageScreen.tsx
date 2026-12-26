@@ -60,7 +60,7 @@ function DamageSheet({ row, canApprove, expenseTypes, partners, wallets, approve
   const [outcome, setOutcome] = useState(row.defaultOutcome);
   const [ok, okAct, okBusy] = useActionState<DamageState, FormData>(async (p, fd) => {
     const r = await approve(row.id, p, fd);
-    if (r.ok && !r.note) onClose();
+    if (r.ok && !r.note && !r.info) onClose();
     return r;
   }, {});
   const [no, noAct, noBusy] = useActionState<DamageState, FormData>(async (p, fd) => {
@@ -72,7 +72,7 @@ function DamageSheet({ row, canApprove, expenseTypes, partners, wallets, approve
     <Sheet title={`إتلاف ${row.number}`} onClose={onClose}>
       <div style={{ display: 'grid', gap: 14 }}>
         <dl className="kv">
-          <div><dt>الصنف</dt><dd>{row.itemName}{row.componentName ? <> — المكوّن: {row.componentName}</> : null}</dd></div>
+          <div><dt>الصنف</dt><dd>{row.itemName}{row.orderNumber ? <> — بأمر تجميع <bdi dir="ltr">{row.orderNumber}</bdi></> : row.componentName ? <> — المكوّن: {row.componentName}</> : null}</dd></div>
           <div><dt>الكمية</dt><dd>{ltr(fig(row.qty))}</dd></div>
           <div><dt>المخزن</dt><dd>{row.warehouseName}</dd></div>
           <div><dt>النوع</dt><dd>{row.targetLabel}</dd></div>
@@ -139,9 +139,10 @@ function DamageSheet({ row, canApprove, expenseTypes, partners, wallets, approve
             )}
             <div className="field"><label htmlFor="dm-n">ملاحظة (اختياري)</label><input id="dm-n" name="note" className="input" autoComplete="off" /></div>
             {ok.error && <p className="err" role="alert">{ok.error}</p>}
-            {ok.ok && ok.note ? (
+            {ok.ok && (ok.note || ok.info) ? (
               <>
-                <p className="note" role="status">✔ انحفظ. ⚠️ {ok.note} 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>
+                {ok.note && <p className="note" role="status">✔ انحفظ. ⚠️ {ok.note} 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>}
+                {ok.info && <p className="note" role="status">✔ انحفظ. {ok.info}</p>}
                 <button className="btn btn-primary" type="button" onClick={onClose}>تمام</button>
               </>
             ) : (

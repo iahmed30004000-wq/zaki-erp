@@ -13,11 +13,14 @@ import { inTx } from '../tx';
 import { assertAmount } from '../wallets/dates';
 import { freeQty, heldIn } from './holds';
 import { nextNumber, need } from './common';
+import { heldInOrder, inOrder, planPieces } from './order-component';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
 export interface DamageRequest {
-  targetKind: 'MATERIAL' | 'BATCH_WHOLE' | 'BATCH_PART' | 'BATCH_COMPONENT';
+  targetKind: 'MATERIAL' | 'BATCH_WHOLE' | 'BATCH_PART' | 'BATCH_COMPONENT' | 'ORDER_COMPONENT';
+  /** ORDER_COMPONENT: the open assembly order the broken component is in (`componentItemId` names the component). */
+  assemblyOrderId?: string | null;
   warehouseId?: string;
   itemId?: string;
   itemVariantId?: string | null;
@@ -44,8 +47,25 @@ export function requestDamage(client: Client, input: DamageRequest, userId: stri
     let variantId = input.itemVariantId?.trim() || null;
     let lots: { batchId: string; itemVariantId: string | null; qty: Dec }[] = [];
     let qty: Dec = ZERO;
+    let assemblyOrderId: string | null = null;
 
-    if (input.targetKind === 'MATERIAL') {
+    if (input.targetKind === 'ORDER_COMPONENT') {
+      // a component broke inside an open assembly order: its units are in the order (WIP), not in a batch; nothing is held but the quantity
+      need(input.assemblyOrderId && input.componentItemId, 'اختار أمر التجميع والمكوّن');
+      await tx.$executeRaw`SELECT id FROM assembly_order WHERE id = ${input.assemblyOrderId!} FOR UPDATE`;
+      const order = await tx.assemblyOrder.findUnique({ where: { id: input.assemblyOrderId! } });
+      need(order, 'أمر التجميع مو موجود');
+      if (order!.status !== 'OPEN') throw new StockError('NOT_ALLOWED', 'أمر التجميع مو مفتوح — المكوّن التالف بينشطب من أمر لسا مفتوح بس');
+      qty = D(assertAmount(input.qty ?? '', 'الكمية', { positive: true }));
+      const free = (await inOrder(tx, order!.id, input.componentItemId!)).minus(await heldInOrder(tx, order!.id, input.componentItemId!));
+      if (qty.greaterThan(free)) throw new StockError('NOT_ENOUGH', `بالأمر ${fixed(free.greaterThan(ZERO) ? free : ZERO, 3).replace(/\.?0+$/, '')} بس من هالمكوّن`);
+      await planPieces(tx, order!.id, input.componentItemId!, qty.plus(await heldInOrder(tx, order!.id, input.componentItemId!))); // a pull with no price is refused now, not at the approval
+      warehouseId = order!.warehouseId;
+      itemId = input.componentItemId!;
+      componentItemId = input.componentItemId!;
+      variantId = null;
+      assemblyOrderId = order!.id;
+    } else if (input.targetKind === 'MATERIAL') {
       need(warehouseId && itemId, 'اختار المخزن والصنف');
       const item = await tx.item.findUnique({ where: { id: itemId } });
       need(item && item.isActive, 'اختار الصنف');
@@ -93,7 +113,7 @@ export function requestDamage(client: Client, input: DamageRequest, userId: stri
     const number = await nextNumber(tx, 'damage_number_seq', await getSetting(tx, 'damage.numberPrefix'));
     const order = await tx.damageOrder.create({
       data: {
-        number, targetKind: input.targetKind, warehouseId, itemId, itemVariantId: lots.length === 1 ? lots[0]!.itemVariantId : variantId, batchId, componentItemId, qty: fixed(qty, 3), reasonId: reason!.id, note: note || null,
+        number, targetKind: input.targetKind, warehouseId, itemId, itemVariantId: lots.length === 1 ? lots[0]!.itemVariantId : variantId, batchId, componentItemId, assemblyOrderId, qty: fixed(qty, 3), reasonId: reason!.id, note: note || null,
         requestedById: userId, lots: { create: lots.map((l) => ({ batchId: l.batchId, itemVariantId: l.itemVariantId, qty: fixed(l.qty, 3) })) },
       },
     });

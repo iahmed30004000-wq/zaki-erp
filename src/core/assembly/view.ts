@@ -56,7 +56,7 @@ export interface OrderView extends OrderRow {
   hasVariants: boolean;
   variants: { id: string; label: string }[];
   /** Per material: what is in the order now, and the pulls it came in (a pull is returnable whole or by line). */
-  materials: { materialItemId: string; name: string; unitName: string; qty: string; value: string | null; pulls: { pullNo: number; qty: string; lots: { batchNumber: string; qty: string; unpriced: boolean }[]; returned: boolean }[] }[];
+  materials: { materialItemId: string; name: string; unitName: string; qty: string; value: string | null; pulls: { pullNo: number; qty: string; lots: { batchNumber: string; qty: string; unpriced: boolean }[]; returned: boolean; /** Nothing of it is left and part of it was written off broken (not only returned). */ gone?: boolean }[] }[];
   costs: { id: string; typeName: string; amountBase: string; commissionBase: string; day: string; /** Still open to «ألغِ»: an original nobody reversed. */ canReverse: boolean; /** A cost taken back, or the mirror row that takes it back. */ reversed: boolean }[] | null;
   /** The live line «لو خلصت هلّق»: needs the pieces typed, so it is `wip` only; the unit cost is computed by the sheet from `wip`. */
   suggestedPieces: string | null;
@@ -84,10 +84,18 @@ export async function orderView(client: Client, id: string, withCost: boolean): 
     for (const r of rows) byNo.set(r.pullNo, [...(byNo.get(r.pullNo) ?? []), r]);
     return {
       materialItemId: m.materialItemId, name: mn.get(m.materialItemId)?.name ?? '—', unitName: mn.get(m.materialItemId)?.unit.name ?? '', qty: fixed(m.qty, 3), value: withCost ? fixed(m.value, 6) : null,
-      pulls: [...byNo].map(([pullNo, rs]) => ({
-        pullNo, qty: fixed(rs.reduce((a: Dec, r) => a.plus(D(r.qty)), ZERO), 3), returned: rs.every((r) => reversed.has(r.id)),
-        lots: rs.map((r) => ({ batchNumber: bn.get(r.batchId) ?? '—', qty: fixed(D(r.qty), 3), unpriced: r.unpriced })),
-      })),
+      pulls: [...byNo].map(([pullNo, all]) => {
+        // what of the pull is still in the order (a broken part written off leaves the rest as a row of its own); a pull returned whole shows what it was
+        const live = all.filter((r) => !reversed.has(r.id));
+        // nothing left: show the press as it was (one row per lot; a later row on a lot already seen continues a part-broken one, it is not counted twice)
+        const seen = new Set<string>();
+        const press = all.filter((r) => (seen.has(r.batchId) ? false : (seen.add(r.batchId), true)));
+        const rs = live.length ? live : press;
+        return {
+          pullNo, qty: fixed(rs.reduce((a: Dec, r) => a.plus(D(r.qty)), ZERO), 3), returned: live.length === 0, gone: live.length === 0 && press.length < all.length,
+          lots: rs.map((r) => ({ batchNumber: bn.get(r.batchId) ?? '—', qty: fixed(D(r.qty), 3), unpriced: r.unpriced })),
+        };
+      }),
     };
   });
   const base: OrderRow = {

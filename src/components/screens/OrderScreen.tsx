@@ -27,11 +27,13 @@ function useSheet(action: Act, onClose: () => void, then?: (s: AssemblyState) =>
 }
 
 /** One order: the key figure and «جاهز» first; the three lines (المواد المسحوبة · التكاليف · الناتج) open on a tap. */
-export function OrderScreen({ order, wallets, today, can, components, preview, previewFinish, link, pullMore, giveBack, addCost, reverseCost, finish, cancel, saveRecipe, dismissOffer }: {
+export function OrderScreen({ order, wallets, today, can, reasons = [], broke, components, preview, previewFinish, link, pullMore, giveBack, addCost, reverseCost, finish, cancel, saveRecipe, dismissOffer }: {
   order: OrderView;
   wallets: WalletChoice[];
   today: string;
-  can: { pull: boolean; cost: boolean; finish: boolean; open: boolean; link: boolean; recipe: boolean; seeCost: boolean };
+  can: { pull: boolean; cost: boolean; finish: boolean; open: boolean; link: boolean; recipe: boolean; seeCost: boolean; broke?: boolean };
+  reasons?: { id: string; label: string; needsNote: boolean }[];
+  broke?: (materialItemId: string, prev: AssemblyState, fd: FormData) => Promise<AssemblyState>;
   components: (productId: string, warehouseId: string, all: boolean, pieces: string) => Promise<ComponentsAnswer>;
   preview: (w: string, lines: { materialItemId: string; qty: string }[]) => Promise<PullPreview>;
   previewFinish: (orderId: string, pieces: string) => Promise<{ unitCost: string | null }>;
@@ -45,7 +47,7 @@ export function OrderScreen({ order, wallets, today, can, components, preview, p
   saveRecipe: Act;
   dismissOffer: Act;
 }) {
-  const [sheet, setSheet] = useState<null | 'pull' | 'cost' | 'finish' | 'offer' | { back: { pullNo: number; materialItemId: string; name: string } }>(null);
+  const [sheet, setSheet] = useState<null | 'pull' | 'cost' | 'finish' | 'offer' | { back: { pullNo: number; materialItemId: string; name: string } } | { broke: { materialItemId: string; name: string; qty: string } }>(null);
   const router = useRouter();
   const open = order.status === 'OPEN';
   const close = () => setSheet(null);
@@ -86,12 +88,13 @@ export function OrderScreen({ order, wallets, today, can, components, preview, p
                 <span className="grow"><b>{m.name}</b>{m.value !== null && <small className="note">{ltr(fig(m.value))}</small>}</span>
                 <span className="mat-qty">{ltr(fig(m.qty))}<small>{m.unitName}</small></span>
               </div>
+              {open && can.broke && broke && <div className="btn-row"><button type="button" className="btn btn-ghost" onClick={() => setSheet({ broke: { materialItemId: m.materialItemId, name: m.name, qty: m.qty } })}>انكسر منه</button></div>}
               <details>
                 <summary>من وين؟</summary>
                 <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
                   {m.pulls.map((p) => (
                     <div key={p.pullNo} className="mv-row">
-                      <p className="note">سحب {p.pullNo}: {ltr(fig(p.qty))} · {p.lots.map((l) => `${l.batchNumber}${l.unpriced ? ' (بدون سعر)' : ''}`).join('، ')}{p.returned ? ' · مرجّع' : ''}</p>
+                      <p className="note">سحب {p.pullNo}: {ltr(fig(p.qty))} · {p.lots.map((l) => `${l.batchNumber}${l.unpriced ? ' (بدون سعر)' : ''}`).join('، ')}{p.returned ? (p.gone ? ' · ما ضل منها شي (فيها تالف انشطب)' : ' · مرجّع') : ''}</p>
                       {open && can.pull && !p.returned && <div className="btn-row"><button type="button" className="btn btn-ghost" onClick={() => setSheet({ back: { pullNo: p.pullNo, materialItemId: m.materialItemId, name: m.name } })}>رجّع</button></div>}
                     </div>
                   ))}
@@ -144,6 +147,7 @@ export function OrderScreen({ order, wallets, today, can, components, preview, p
       {sheet === 'finish' && <FinishSheet order={order} orderId={order.id} previewFinish={previewFinish} seeCost={can.seeCost} action={finish} onClose={close} />}
       {sheet === 'offer' && <OfferSheet save={saveRecipe} dismiss={dismissOffer} onClose={close} onSaved={(next) => router.push(next)} />}
       {sheet && typeof sheet === 'object' && 'back' in sheet && <BackSheet info={sheet.back} action={giveBack} onClose={close} />}
+      {sheet && typeof sheet === 'object' && 'broke' in sheet && broke && <BrokeSheet info={sheet.broke} reasons={reasons} action={broke} onClose={close} />}
     </div>
   );
 }
@@ -213,6 +217,24 @@ function BackSheet({ info, action, onClose }: { info: { pullNo: number; material
         <p className="note">بترجع لنفس الدفعات اللي طلعت منها، بنفس سعرها. السحبة الأصلية بتضل ظاهرة.</p>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'رجّعه'}</button>
+      </form>
+    </Sheet>
+  );
+}
+
+function BrokeSheet({ info, reasons, action, onClose }: { info: { materialItemId: string; name: string; qty: string }; reasons: { id: string; label: string; needsNote: boolean }[]; action: (materialItemId: string, prev: AssemblyState, fd: FormData) => Promise<AssemblyState>; onClose: () => void }) {
+  const [state, act, pending] = useSheet(action.bind(null, info.materialItemId), onClose);
+  const [reasonId, setReasonId] = useState(reasons[0]?.id ?? '');
+  const reason = reasons.find((r) => r.id === reasonId);
+  return (
+    <Sheet title={`انكسر من ${info.name}`} onClose={onClose}>
+      <form action={act} style={{ display: 'grid', gap: 14 }}>
+        <p className="note">بينشطب التالف بس، بكلفة دفعته، وبينسحب بداله من المخزن. ما بيصير شي لحد ما شخص تاني يوافق من «إتلاف».</p>
+        <div className="field"><label htmlFor="bk-q">كم قطعة انكسرت؟ (بالأمر {ltr(fig(info.qty))})</label><input id="bk-q" name="qty" className="input" inputMode="decimal" dir="ltr" autoComplete="off" required /></div>
+        <div className="field"><label htmlFor="bk-r">السبب</label><select id="bk-r" name="reasonId" className="select" value={reasonId} onChange={(e) => setReasonId(e.target.value)} required>{reasons.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select></div>
+        <div className="field"><label htmlFor="bk-n">شو صار{reason?.needsNote ? '' : ' (اختياري)'}</label><input id="bk-n" name="note" className="input" autoComplete="off" required={!!reason?.needsNote} /></div>
+        {state.error && <p className="err" role="alert">{state.error}</p>}
+        <button className="btn btn-primary" type="submit" disabled={pending || reasons.length === 0}>{pending ? 'لحظة…' : 'ابعته للموافقة'}</button>
       </form>
     </Sheet>
   );

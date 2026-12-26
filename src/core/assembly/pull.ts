@@ -16,6 +16,7 @@ import { issueFifo } from '../stock/issue';
 import { writeMove } from '../stock/moves';
 import { inTx } from '../tx';
 import { assertAmount } from '../wallets/dates';
+import { heldInOrder, inOrder } from '../damage/order-component';
 import { lockOrder, mustBeOpen, valueLine } from './common';
 import { type OpenInput, openOrder } from './open';
 
@@ -88,6 +89,11 @@ export function returnPull(client: Client, input: { orderId: string; pullNo: num
     const done = new Set((await tx.assemblyPull.findMany({ where: { assemblyOrderId: order.id, reversalOfId: { not: null } }, select: { reversalOfId: true } })).map((r) => r.reversalOfId));
     const live = rows.filter((r) => !r.reversalOfId && !done.has(r.id));
     if (live.length === 0) throw new StockError('NOT_ALLOWED', 'ما في شي ينرجّع هون — انرجّع من قبل');
+    // units reported broken and waiting for the second hand never go back to a lot as sound stock
+    for (const mid of new Set(live.map((r) => r.materialItemId))) {
+      const back = sum(live.filter((r) => r.materialItemId === mid).map((r) => D(r.qty)));
+      if ((await inOrder(tx, order.id, mid)).minus(back).lessThan(await heldInOrder(tx, order.id, mid))) throw new StockError('NOT_ALLOWED', 'في قطع من هالمكوّن بانتظار اعتماد إتلاف — احسم الإتلاف أول');
+    }
     const cur = await baseCurrency(tx);
     const day = await todayOf(tx);
     const ledger: { account: 'WIP' | 'STOCK_MATERIALS'; amount: string; baseAmount: string; itemId: string; batchId: string }[] = [];
