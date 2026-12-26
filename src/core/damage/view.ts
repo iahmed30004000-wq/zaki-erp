@@ -3,12 +3,14 @@
  * (held units are not offered again); the approver's card carries what the units are worth at their own prices.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { D, ZERO, fixed, sum } from '../money/decimal';
+import { type Dec, D, ZERO, fixed, sum } from '../money/decimal';
 import { round6 } from '../money/round';
 import { takeValue } from '../stock/fifo';
 import { DEBTOR_LABEL, OUTCOME_LABEL, STATUS_LABEL, TARGET_LABEL } from './common';
 import { freeQty, heldIn } from './holds';
+import { StockError } from '../stock/errors';
 import { shortfallValue } from './shortfall';
+import { planPieces } from './order-component';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -76,6 +78,8 @@ export interface DamageRow {
   outcomeLabel: string | null;
   /** only with the cost key */
   value: string | null;
+  /** ORDER_COMPONENT: the number of the open assembly order the broken component is in. */
+  orderNumber: string | null;
   defaultOutcome: string;
   defaultExpenseTypeId: string | null;
   needsDebtor: boolean;
@@ -87,8 +91,17 @@ export interface DamageRow {
 }
 
 /** What a waiting request is worth now at the lots' own prices (the approver's number). */
-async function pendingValue(client: Client, o: { id: string; targetKind: string; transferLineId: string | null; batchId: string | null; componentItemId: string | null; qty: Prisma.Decimal; lots: { batchId: string; qty: Prisma.Decimal }[] }) {
+async function pendingValue(client: Client, o: { id: string; targetKind: string; transferLineId: string | null; batchId: string | null; componentItemId: string | null; assemblyOrderId: string | null; qty: Prisma.Decimal; lots: { batchId: string; qty: Prisma.Decimal }[] }): Promise<Dec | null> {
   if (o.targetKind === 'TRANSFER_SHORTFALL') return shortfallValue(client, o.transferLineId!);
+  if (o.targetKind === 'ORDER_COMPONENT') {
+    // a pull with no price, or a quantity the order no longer holds: the approval will refuse it, so no figure is shown («—»), never a zero
+    try {
+      return sum((await planPieces(client, o.assemblyOrderId!, o.componentItemId!, D(o.qty))).map((p) => p.share));
+    } catch (e) {
+      if (e instanceof StockError) return null;
+      throw e;
+    }
+  }
   if (o.targetKind === 'RETURNED_LOTS') return sum((await client.shipLot.findMany({ where: { damageOrderId: o.id, state: 'DAMAGED' }, select: { valueBase: true } })).map((l) => D(l.valueBase)));
   const batches = await client.batch.findMany({ where: { id: { in: o.lots.map((l) => l.batchId) } } });
   const bm = new Map(batches.map((b) => [b.id, b]));
@@ -113,16 +126,17 @@ export async function listDamage(client: Client, f: { tab: 'pending' | 'done'; c
     client.damageReason.findMany(),
     client.batch.findMany({ where: { id: { in: [...new Set(rows.flatMap((r) => r.lots.map((l) => l.batchId)))] } }, select: { id: true, number: true } }),
   ]);
+  const orders = new Map((await client.assemblyOrder.findMany({ where: { id: { in: rows.flatMap((r) => (r.assemblyOrderId ? [r.assemblyOrderId] : [])) } }, select: { id: true, number: true } })).map((o) => [o.id, o.number]));
   const im = new Map(items.map((i) => [i.id, i.name])), wm = new Map(whs.map((w) => [w.id, w.name])), um = new Map(users.map((u) => [u.id, u.name])), rm = new Map(reasons.map((r) => [r.id, r])), bm = new Map(batches.map((b) => [b.id, b.number]));
   const out: DamageRow[] = [];
   for (const r of rows) {
     const reason = rm.get(r.reasonId)!;
-    const value = !f.canSeeValue ? null : r.status === 'APPROVED' ? r.valueBase?.toString() ?? null : r.status === 'PENDING' ? fixed(await pendingValue(client, r), 6) : null;
+    const value = !f.canSeeValue ? null : r.status === 'APPROVED' ? r.valueBase?.toString() ?? null : r.status === 'PENDING' ? ((v) => (v === null ? null : fixed(v, 6)))(await pendingValue(client, r)) : null;
     out.push({
       id: r.id, number: r.number, status: r.status, statusLabel: STATUS_LABEL[r.status] ?? r.status, targetLabel: TARGET_LABEL[r.targetKind] ?? r.targetKind, itemName: im.get(r.itemId) ?? '—', warehouseName: wm.get(r.warehouseId) ?? '—',
       qty: trim(r.qty.toString()), reasonName: reason.name, note: r.note, requestedBy: um.get(r.requestedById) ?? '—', requestedOn: r.requestedAt.toISOString().slice(0, 10),
       batchNumbers: [...new Set(r.lots.map((l) => bm.get(l.batchId) ?? ''))].filter(Boolean), componentName: r.componentItemId ? im.get(r.componentItemId) ?? null : null,
-      outcome: r.outcome, outcomeLabel: r.outcome ? OUTCOME_LABEL[r.outcome] ?? r.outcome : null, value, defaultOutcome: reason.defaultOutcome, defaultExpenseTypeId: reason.expenseTypeId, needsDebtor: reason.defaultOutcome === 'COMPENSATED',
+      outcome: r.outcome, outcomeLabel: r.outcome ? OUTCOME_LABEL[r.outcome] ?? r.outcome : null, value, orderNumber: r.assemblyOrderId ? orders.get(r.assemblyOrderId) ?? null : null, defaultOutcome: reason.defaultOutcome, defaultExpenseTypeId: reason.expenseTypeId, needsDebtor: reason.defaultOutcome === 'COMPENSATED',
       decidedBy: r.decidedById ? um.get(r.decidedById) ?? null : null, decidedOn: r.decidedAt ? r.decidedAt.toISOString().slice(0, 10) : null, decisionNote: r.decisionNote,
       debtor: r.debtorKind ? `${DEBTOR_LABEL[r.debtorKind] ?? ''} ${r.debtorRef ?? ''}`.trim() : null, mine: r.requestedById === f.userId,
     });

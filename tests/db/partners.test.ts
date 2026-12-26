@@ -6,6 +6,8 @@ import { createExpense } from '@/core/expenses/expenses';
 import { setManualRate, todayOf } from '@/core/rates/rates';
 import { balanceOf, createWallet } from '@/core/wallets/wallets';
 import { recordMovement } from '@/core/wallets/movements';
+import { profitByNode } from '@/core/profit/by-node';
+import { storeSummary } from '@/core/doors/store-summary';
 import { hasDb, makeDb } from '../helpers/tempdb';
 
 vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32));
@@ -139,6 +141,23 @@ describe.runIf(hasDb)('partners, shares and draws (real Postgres)', () => {
     await c().wallet.update({ where: { id: usd }, data: { isActive: false } });
     await expect(draw(ids['شريك أول']!, '5')).rejects.toThrow('المحفظة موقوفة');
     await c().wallet.update({ where: { id: usd }, data: { isActive: true } });
+  });
+
+  it('a draw is written on the company as a whole (decision 8 of 26/12): never split over stores, and no store’s profit moves', async () => {
+    const period = { from: today, to: today };
+    const before = await profitByNode(c(), period, 'STORE');
+    const month = today.slice(0, 7);
+    const summary0 = await storeSummary(c(), 'st-p', month);
+    const m = await draw(ids['شريك تاني']!, '40', jod); // the JOD wallet has one store: the draw carries it for the wallet's own view only
+    const move = await c().partnerMove.findUniqueOrThrow({ where: { id: m.id } });
+    const stores = new Set((await c().journalLine.findMany({ where: { entryId: move.entryId } })).map((l) => l.storeId).filter(Boolean));
+    expect(stores.size).toBeLessThanOrEqual(1);
+    const after = await profitByNode(c(), period, 'STORE');
+    expect(after.all).toEqual(before.all);
+    expect(after.rows).toEqual(before.rows);
+    const summary1 = await storeSummary(c(), 'st-p', month);
+    expect(summary1.net).toBe(summary0.net);
+    expect(summary1.expenses).toBe(summary0.expenses);
   });
 
   it('a partner’s move row is written once: the database refuses an edit and a delete', async () => {

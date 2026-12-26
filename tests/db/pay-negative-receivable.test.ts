@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { payNegativeReceivable } from '@/core/damage/settle';
+import { offsetNegativeReceivable, offsetTargets, payNegativeReceivable } from '@/core/damage/settle';
 import { defaultUnitId } from '@/core/items/items';
 import { ledgerIsBalanced } from '@/core/ledger/balance';
 import { OMS } from '@/core/links/contract';
@@ -101,5 +101,73 @@ describe.runIf(hasDb)('paying back a negative courier receivable (real Postgres)
     await expect(payNegativeReceivable(c(), { receivableId: stmReceivable.id, walletId: w1, day: today }, user)).rejects.toThrow('مش مستحق علينا');
     expect(await c().receivable.findUniqueOrThrow({ where: { id: stmReceivable.id } }).then((r) => [r.status, r.amount.toString()])).toEqual(['OPEN', '27']);
     expect(await c().journalEntry.count({ where: { docType: 'RECEIVABLE', docId: neg.id } })).toBe(1);
+  });
+
+  it('«اخصمه من كشف جاي» (decision 9): the owner takes it off the next statement; no wallet moves, and that statement expects that much less', async () => {
+    const neg = await makeNegative('pn-5', 'po5');
+    expect(neg.amount.toString()).toBe('-10');
+    await feed('statement.matched', { statement_id: 'pn-6', store_id: 'pn-store', courier_code: 'C1', courier_name: 'شركة شحن تجريبية', currency: 'USD', total: '27.000', orders: [{ order_id: 'po6', collected: '30.000', courier_fee: '3.000', lines: [line('po6a', 1)] }] });
+    await feed('statement.matched', { statement_id: 'pn-7', store_id: 'pn-store', courier_code: 'C1', courier_name: 'شركة شحن تجريبية', currency: 'EUR', total: '27.000', orders: [{ order_id: 'po7', collected: '30.000', courier_fee: '3.000', lines: [line('po7a', 1)] }] });
+    const next = await c().statementPosting.findUniqueOrThrow({ where: { omsStatementId: 'pn-6' } });
+    const eur = await c().statementPosting.findUniqueOrThrow({ where: { omsStatementId: 'pn-7' } });
+    const own = await c().statementPosting.findUniqueOrThrow({ where: { omsStatementId: 'pn-5' } });
+    const targets = await offsetTargets(c(), neg.id);
+    expect(targets.find((t) => t.statement === 'pn-6')?.room).toBe('27.000');
+    expect(targets.some((t) => t.statement === 'pn-7' || t.statement === 'pn-5')).toBe(false); // another currency, and its own statement, are never offered
+    await expect(offsetNegativeReceivable(c(), { receivableId: neg.id, postingId: eur.id }, user)).rejects.toThrow('ما بنخمّن التحويل');
+    await expect(offsetNegativeReceivable(c(), { receivableId: neg.id, postingId: own.id }, user)).rejects.toThrow();
+    const before = await walletBal(w1);
+    await offsetNegativeReceivable(c(), { receivableId: neg.id, postingId: next.id }, user);
+    expect(await walletBal(w1)).toBe(before);
+    const closed = await c().receivable.findUniqueOrThrow({ where: { id: neg.id } });
+    expect([closed.status, closed.settledWalletId, closed.settledAmount?.toString()]).toEqual(['SETTLED', null, '10']);
+    await expect(offsetNegativeReceivable(c(), { receivableId: neg.id, postingId: next.id }, user)).rejects.toThrow('انسدّ');
+    const ownSum = await c().journalLine.aggregate({ where: { receivableId: own.receivableId!, account: 'RECEIVABLE_COURIER' }, _sum: { amount: true } });
+    expect(D(ownSum._sum.amount ?? '0').toString()).toBe('0');
+    expect((await offsetTargets(c(), neg.id)).find((t) => t.statement === 'pn-6')?.room).toBe('17.000');
+    // the courier pays 27 − 10: the statement closes with no gap, no «فرق تحصيل» expense, and its receivable back to zero
+    await feed('statement.approved', { statement_id: 'pn-6', receipts: [{ receipt_id: 'pn-6-rc', wallet_id: w1, amount: '17.000', currency: 'USD', occurred_on: today }], gap: '10.000', gap_explanation_code: null });
+    const done = await c().statementPosting.findUniqueOrThrow({ where: { id: next.id } });
+    expect([done.state, done.gap.toString()]).toEqual(['APPROVED', '0']);
+    expect(await c().journalEntry.count({ where: { key: `statement-gap:${next.id}` } })).toBe(0);
+    const nextSum = await c().journalLine.aggregate({ where: { receivableId: next.receivableId!, account: 'RECEIVABLE_COURIER' }, _sum: { amount: true } });
+    expect(D(nextSum._sum.amount ?? '0').toString()).toBe('0');
+    await expect(offsetNegativeReceivable(c(), { receivableId: (await makeNegative('pn-8', 'po8')).id, postingId: next.id }, user)).rejects.toThrow('انوافق');
+    expect((await ledgerIsBalanced(c())).ok).toBe(true);
+  });
+
+  it('the next statement’s receivable shows what is still expected; another courier and a statement with no room are refused', async () => {
+    const neg = await makeNegative('pn-9', 'po9');
+    await feed('statement.matched', { statement_id: 'pn-10', store_id: 'pn-store', courier_code: 'C2', courier_name: 'شركة شحن تجريبية', currency: 'USD', total: '27.000', orders: [{ order_id: 'po10', collected: '30.000', courier_fee: '3.000', lines: [line('po10a', 1)] }] });
+    await feed('statement.matched', { statement_id: 'pn-11', store_id: 'pn-store', courier_code: 'C1', courier_name: 'شركة شحن تجريبية', currency: 'USD', total: '7.000', orders: [{ order_id: 'po11', collected: '10.000', courier_fee: '3.000', lines: [line('po11a', 1)] }] });
+    await feed('statement.matched', { statement_id: 'pn-12', store_id: 'pn-store', courier_code: 'C1', courier_name: 'شركة شحن تجريبية', currency: 'USD', total: '27.000', orders: [{ order_id: 'po12', collected: '30.000', courier_fee: '3.000', lines: [line('po12a', 1)] }] });
+    const other = await c().statementPosting.findUniqueOrThrow({ where: { omsStatementId: 'pn-10' } });
+    const small = await c().statementPosting.findUniqueOrThrow({ where: { omsStatementId: 'pn-11' } });
+    const next = await c().statementPosting.findUniqueOrThrow({ where: { omsStatementId: 'pn-12' } });
+    const targets = (await offsetTargets(c(), neg.id)).map((t) => t.statement);
+    expect(targets).toContain('pn-12');
+    expect(targets).not.toContain('pn-10'); // same name, another courier code
+    expect(targets).not.toContain('pn-11'); // 7 cannot take 10
+    await expect(offsetNegativeReceivable(c(), { receivableId: neg.id, postingId: other.id }, user)).rejects.toThrow('نفس شركة الشحن');
+    await expect(offsetNegativeReceivable(c(), { receivableId: neg.id, postingId: small.id }, user)).rejects.toThrow('ما بيساع');
+    await offsetNegativeReceivable(c(), { receivableId: neg.id, postingId: next.id }, user);
+    const row = await c().receivable.findUniqueOrThrow({ where: { id: next.receivableId! } });
+    expect([row.amount.toString(), row.amountBase.toString()]).toEqual(['17', '17']);
+  });
+
+  it('the courier pays the whole statement anyway: the part not taken off is owed back again (a negative receivable), never other income', async () => {
+    const next = await c().statementPosting.findUniqueOrThrow({ where: { omsStatementId: 'pn-12' } });
+    const income0 = await c().journalLine.count({ where: { account: 'INCOME_OTHER' } });
+    await feed('statement.approved', { statement_id: 'pn-12', receipts: [{ receipt_id: 'pn-12-rc', wallet_id: w1, amount: '27.000', currency: 'USD', occurred_on: today }], gap: '0.000', gap_explanation_code: null });
+    const done = await c().statementPosting.findUniqueOrThrow({ where: { id: next.id } });
+    expect([done.state, done.gap.toString()]).toEqual(['APPROVED', '0']);
+    expect(await c().journalLine.count({ where: { account: 'INCOME_OTHER' } })).toBe(income0);
+    const again = await c().receivable.findFirstOrThrow({ where: { docType: 'STATEMENT_CORRECTION', docId: `${next.id}:offset-untaken` } });
+    expect([again.amount.toString(), again.status]).toEqual(['-10', 'OPEN']);
+    // and it closes like any amount owed back: out of a wallet, the statement's receivable back to zero
+    await payNegativeReceivable(c(), { receivableId: again.id, walletId: w1, day: today }, user);
+    const sum = await c().journalLine.aggregate({ where: { receivableId: next.receivableId!, account: 'RECEIVABLE_COURIER' }, _sum: { amount: true } });
+    expect(D(sum._sum.amount ?? '0').toString()).toBe('0');
+    expect((await ledgerIsBalanced(c())).ok).toBe(true);
   });
 });

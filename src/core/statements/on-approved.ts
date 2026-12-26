@@ -16,6 +16,9 @@ import { assertRealDay } from '../wallets/dates';
 import { countryOfStore } from './apply';
 import { clearAtBookedRate } from './fx-clear';
 import { type Matched, bookMatched, matchedSchema } from './on-matched';
+import { lockPosting, offsetTotals } from './offset';
+import { nextNumber } from '../damage/common';
+import { round6 } from '../money/round';
 
 const approvedSchema = z
   .object({
@@ -34,6 +37,8 @@ export async function onApproved(tx: Prisma.TransactionClient, ev: HandlerInput)
     if (!full.success || !(ev.data as { orders?: unknown }).orders) throw new StockError('NOT_FOUND', `الكشف ${d.statement_id} انوافق عليه وما انعلن مطابق ولا إجانا فيه أرقام طلباته — ما بنسجّل فلوسه لحاله`);
     posting = await bookMatched(tx, withTotal(full.data), `${ev.key}:matched`);
   }
+  // an offset pressed by the owner on this statement («اخصمه من كشف جاي») and this approval wait for each other; read it again once locked
+  posting = await lockPosting(tx, posting.id);
   if (posting.state === 'APPROVED') {
     const seen = new Set((await tx.statementReceipt.findMany({ where: { postingId: posting.id }, select: { omsReceiptId: true } })).map((r) => r.omsReceiptId));
     if (d.receipts.every((r) => seen.has(r.receipt_id))) return;
@@ -62,7 +67,25 @@ export async function onApproved(tx: Prisma.TransactionClient, ev: HandlerInput)
     firstWallet ??= wallet.id;
     lastEntry = posted.entry.id;
   }
-  const gap = D(posting.total).minus(received);
+  // what the owner already took off this statement for an amount owed back to the courier («اخصمه من كشف جاي»): it was never going to arrive.
+  // When more arrived than the statement less the offset, the courier did not take it off: that part is still owed back, and opens again as a negative
+  // receivable on this statement (its lines are already there), never as other income.
+  const off = await offsetTotals(tx, posting);
+  const expected = D(posting.total).minus(off.amount);
+  const untaken = received.greaterThan(expected) ? (received.minus(expected).lessThan(off.amount) ? received.minus(expected) : off.amount) : ZERO;
+  const gap = D(posting.total).minus(received).minus(off.amount.minus(untaken));
+  if (untaken.greaterThan(ZERO)) {
+    const docId = `${posting.id}:offset-untaken`;
+    if (!(await tx.receivable.findFirst({ where: { docType: 'STATEMENT_CORRECTION', docId } }))) {
+      const base = off.amount.isZero() ? ZERO : round6(off.base.times(untaken).dividedBy(off.amount));
+      await tx.receivable.create({
+        data: {
+          number: await nextNumber(tx, 'receivable_number_seq', await getSetting(tx, 'receivables.numberPrefix')), kind: 'COURIER_STATEMENT', debtorKind: 'COURIER', debtorRef: posting.courierName,
+          storeId: posting.storeId, currencyCode: cur, amount: fixed(untaken.negated(), 3), amountBase: fixed(base.negated(), 6), docType: 'STATEMENT_CORRECTION', docId, openedOn: new Date(`${today}T00:00:00Z`),
+        },
+      });
+    }
+  }
   if (!gap.isZero()) {
     const dims = { storeId: posting.storeId, ...(country ? { countryId: country } : {}) };
     const recv = posting.receivableId ? { receivableId: posting.receivableId } : {};

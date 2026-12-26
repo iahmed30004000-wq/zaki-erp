@@ -1,5 +1,6 @@
 'use client';
 
+import { BELOW_ZERO_CHIP, isBelowZero } from '@/core/wallets/below-zero';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -61,7 +62,7 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
   const walletOpts: WalletOpt[] = rows.filter((r) => r.isActive).map((r) => ({ id: r.id, label: r.name, currencyCode: r.currencyCode, stores: r.stores.map((s) => ({ id: s.id, label: s.name })) }));
   const figure = (r: WalletRow) => (
     <>
-      <p className="bigfig"><bdi dir="ltr">{money(filtered && r.filtered !== null ? r.filtered : r.balance)}</bdi> <small><bdi dir="ltr">{r.currencyCode}</bdi></small></p>
+      <p className={isBelowZero(r.balance) ? 'bigfig bigfig-bad' : 'bigfig'}><bdi dir="ltr">{money(filtered && r.filtered !== null ? r.filtered : r.balance)}</bdi> <small><bdi dir="ltr">{r.currencyCode}</bdi></small></p>
       {filtered && r.filtered !== null && (
         <p className="note">{figureWord} · الرصيد الحقيقي <bdi dir="ltr">{money(r.balance)}</bdi></p>
       )}
@@ -70,6 +71,7 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
   const chipsOf = (r: WalletRow) => (
     <span className="btn-row">
       <span className="chip">{KIND_LABEL[r.kind as WalletKind]}</span>
+      {isBelowZero(r.balance) && <span className="chip chip-bad">{BELOW_ZERO_CHIP}</span>}
       {!r.isActive && <span className="chip chip-bad">موقوفة</span>}
       {r.stores.slice(0, 3).map((s) => <span key={s.id} className="chip">{s.name}</span>)}
       {r.stores.length > 3 && <span className="chip">+{r.stores.length - 3}</span>}
@@ -88,6 +90,7 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
         <b>{r.name}</b>
         <br />
         <small className="note">{KIND_LABEL[r.kind as WalletKind]}{r.stores.length ? ` · ${r.stores.map((s) => s.name).join('، ')}` : ''}</small>
+        {isBelowZero(r.balance) && <> <span className="chip chip-bad">{BELOW_ZERO_CHIP}</span></>}
       </Link>
       <span style={{ textAlign: 'end' }}>{figure(r)}</span>
     </>

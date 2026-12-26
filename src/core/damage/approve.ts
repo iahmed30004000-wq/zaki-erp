@@ -30,6 +30,7 @@ import { assertAmount } from '../wallets/dates';
 import { DEBTOR_LABEL, isOutcome, need, nextNumber } from './common';
 import { freeQty, heldIn } from './holds';
 import { shortfallValue } from './shortfall';
+import { planPieces } from './order-component';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -45,8 +46,8 @@ export interface Decision {
   note?: string;
 }
 
-type Account = 'STOCK_MATERIALS' | 'STOCK_FINISHED' | 'TRANSIT' | 'SHIPPED_OUT';
-interface Source { account: Account; value: Dec; itemId: string; batchId?: string; warehouseId?: string; transferId?: string }
+type Account = 'STOCK_MATERIALS' | 'STOCK_FINISHED' | 'TRANSIT' | 'SHIPPED_OUT' | 'WIP';
+interface Source { account: Account; value: Dec; itemId: string; batchId?: string; warehouseId?: string; transferId?: string; assemblyOrderId?: string }
 
 export function approveDamage(client: Client, d: Decision, userId: string) {
   return withCounter(client, { call: 'damage.approve', args: { d, userId }, docType: 'DAMAGE', docId: d.orderId }, () => approveIn(client, d, userId));
@@ -136,6 +137,21 @@ function approveIn(client: Client, d: Decision, userId: string) {
         const r = await takeLot(lot, 'REWORK_OUT');
         rework.push({ lotId: lot.id, batchId: lot.batchId, variantId: lot.itemVariantId, qty: D(lot.qty), value: r.value });
       }
+    } else if (o!.targetKind === 'ORDER_COMPONENT') {
+      // a component broke inside an open assembly order (decision 1 of 26/12): only it leaves the order's WIP, each piece at its own lot's cost
+      await tx.$executeRaw`SELECT id FROM assembly_order WHERE id = ${o!.assemblyOrderId!} FOR UPDATE`;
+      const order = await tx.assemblyOrder.findUniqueOrThrow({ where: { id: o!.assemblyOrderId! } });
+      if (order.status !== 'OPEN') throw new StockError('NOT_ALLOWED', 'أمر التجميع ما عاد مفتوح — ارفض الطلب');
+      for (const piece of await planPieces(tx, order.id, o!.componentItemId!, D(o!.qty))) {
+        const p = piece.pull;
+        await tx.assemblyPull.create({ data: { assemblyOrderId: order.id, pullNo: p.pullNo, materialItemId: p.materialItemId, batchId: p.batchId, qty: fixed(D(p.qty).negated(), 3), valueBase: fixed(piece.total.negated(), 6), unpriced: p.unpriced, reversalOfId: p.id, createdById: userId } });
+        if (piece.take.lessThan(D(p.qty))) {
+          // the part that did not break stays in the order: same lot, the rest of the quantity and of the value
+          await tx.assemblyPull.create({ data: { assemblyOrderId: order.id, pullNo: p.pullNo, materialItemId: p.materialItemId, batchId: p.batchId, qty: fixed(D(p.qty).minus(piece.take), 3), valueBase: fixed(piece.total.minus(piece.share), 6), unpriced: false, createdById: userId } });
+        }
+        sources.push({ account: 'WIP', value: piece.share, itemId: p.materialItemId, batchId: p.batchId, warehouseId: order.warehouseId, assemblyOrderId: order.id });
+        lossValue = lossValue.plus(piece.share);
+      }
     } else if (o!.targetKind === 'RETURNED_LOTS') {
       // goods that came back damaged or missing were already outside the shelf, in «مشحون»: that is what leaves
       const lots = await tx.shipLot.findMany({ where: { damageOrderId: o!.id, state: 'DAMAGED' } });
@@ -170,7 +186,7 @@ function approveIn(client: Client, d: Decision, userId: string) {
       for (const s of sources) {
         if (!s.value.greaterThan(ZERO)) continue;
         const v = valueLine(s.value);
-        lines.push({ account: s.account, amount: `-${v.amount}`, baseAmount: `-${v.baseAmount}`, currencyCode: cur, itemId: s.itemId, ...(s.batchId ? { batchId: s.batchId } : {}), ...(s.warehouseId ? { warehouseId: s.warehouseId } : {}), ...(s.transferId ? { transferId: s.transferId } : {}) });
+        lines.push({ account: s.account, amount: `-${v.amount}`, baseAmount: `-${v.baseAmount}`, currencyCode: cur, itemId: s.itemId, ...(s.batchId ? { batchId: s.batchId } : {}), ...(s.warehouseId ? { warehouseId: s.warehouseId } : {}), ...(s.transferId ? { transferId: s.transferId } : {}), ...(s.assemblyOrderId ? { assemblyOrderId: s.assemblyOrderId } : {}) });
       }
       const total = sum(sources.map((s) => s.value));
       const t = valueLine(total);
@@ -232,6 +248,8 @@ function approveIn(client: Client, d: Decision, userId: string) {
     await audit(tx, { userId, action: 'damage.approve', entity: 'DamageOrder', entityId: o!.id, after: { number: o!.number, outcome: d.outcome, value: fixed(lossValue, 6), reworkOrderId } });
     const waits = entryId ? (await tx.journalLine.count({ where: { entryId, amountBase: null } })) > 0 : false;
     const pendingRate = waits ? 'ما في سعر صرف لعملة المحفظة بهاليوم: المبلغ انحفظ بعملتها، وبينحسب بعملة الحساب لما تكتب السعر من «أسعار الصرف».' : null;
-    return { id: o!.id, number: o!.number, outcome: d.outcome, valueBase: fixed(lossValue, 6), receivableId, reworkOrderId, pendingRate };
+    // a broken component is pulled again in its place: the caller presses that pull right after (it may find too little in the warehouse)
+    const replace = o!.targetKind === 'ORDER_COMPONENT' ? { orderId: o!.assemblyOrderId!, materialItemId: o!.componentItemId!, qty: fixed(D(o!.qty), 3) } : null;
+    return { id: o!.id, number: o!.number, outcome: d.outcome, valueBase: fixed(lossValue, 6), receivableId, reworkOrderId, pendingRate, replace };
   });
 }

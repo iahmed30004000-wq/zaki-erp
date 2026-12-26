@@ -9,6 +9,7 @@ import { pullMaterials, returnPull } from '@/core/assembly/pull';
 import { dismissRecipeOffer, saveAsRecipe } from '@/core/assembly/save-recipe';
 import { type ComponentsAnswer, type PullPreview, componentsFor, previewPull } from '@/core/assembly/suggest';
 import { requirePermission } from '@/core/auth/guard';
+import { requestDamage } from '@/core/damage/request';
 import { db } from '@/core/db';
 import { ItemError, addComponentUse } from '@/core/items/items';
 import { LedgerError } from '@/core/ledger/errors';
@@ -145,4 +146,13 @@ export async function linkUseAction(materialItemId: string, productItemId: strin
     if (s) return { error: s };
     throw e;
   }
+}
+
+/** «انكسر منه» (decision 1 of 26/12): a component broke inside this open order. It asks the second hand; once approved only it is written off and pulled again. */
+export async function brokeAction(orderId: string, materialItemId: string, _prev: AssemblyState, fd: FormData): Promise<AssemblyState> {
+  const me = await requirePermission('damage.request');
+  return guarded(
+    async () => void (await requestDamage(db, { targetKind: 'ORDER_COMPONENT', assemblyOrderId: orderId, componentItemId: materialItemId, qty: text(fd, 'qty'), reasonId: text(fd, 'reasonId'), note: text(fd, 'note') }, me.id)),
+    [`/stock/assembly/${orderId}`, '/stock/damage']
+  );
 }

@@ -36,6 +36,8 @@ export function finishOrder(client: Client, input: FinishInput, userId: string) 
   return inTx(client, async (tx) => {
     const order = await lockOrder(tx, input.orderId);
     mustBeOpen(order);
+    // a broken component waiting for the second hand would leave its value inside the finished batch: it is decided first
+    if (await tx.damageOrder.count({ where: { targetKind: 'ORDER_COMPONENT', status: 'PENDING', assemblyOrderId: order.id } })) throw new StockError('NOT_ALLOWED', 'في مكوّن تالف بهالأمر بانتظار الاعتماد — احسمه من «إتلاف» أول');
     const pieces = assertAmount(input.pieces, 'عدد القطع', { positive: true });
     const product = await tx.item.findUniqueOrThrow({ where: { id: order.productItemId }, include: { variants: { where: { isActive: true } } } });
     let variants: { itemVariantId: string; qty: string }[] = [];

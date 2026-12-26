@@ -7,12 +7,13 @@ import { db } from '@/core/db';
 import { baseCurrency, rateHistory, rateRows, todayOf } from '@/core/rates/rates';
 import { refreshRates } from '@/core/rates/refresh-job';
 import { getSetting, secretStatus } from '@/core/settings/settings';
-import { addCurrency, refreshNow, saveAutoRating, saveProvider, setRate } from './actions';
+import { addCurrency, refreshNow, saveAutoRating, saveCarry, saveProvider, setRate } from './actions';
 
 // Clarity check. Seen first: سعر كل عملة اليوم · Behind a tap: الأيام اللي فاتت، وكتابة سعر يدوي، ورابط المصدر.
 export default async function RatesPage() {
   const me = await requirePermission('rates.view');
   const canEdit = me.permissions.has('rates.manage');
+  const canRules = me.permissions.has('accounting.manage');
   const [day, base] = await Promise.all([todayOf(db), baseCurrency(db)]);
   // Once a day, the first person to open this screen starts the fetch; it answers nothing and never blocks the page.
   after(async () => {
@@ -20,7 +21,7 @@ export default async function RatesPage() {
   });
   const rows = await rateRows(db, day);
   const histories = new Map(await Promise.all(rows.filter((r) => r.code !== base).map(async (r) => [r.code, await rateHistory(db, r.code, 15)] as const)));
-  const [provider, lastError, autoRating] = await Promise.all([secretStatus(db, 'rates.providerUrl'), getSetting(db, 'rates.lastError'), getSetting(db, 'rates.rateWaitingByAuto')]);
+  const [provider, lastError, autoRating, carryOn, carryDays] = await Promise.all([secretStatus(db, 'rates.providerUrl'), getSetting(db, 'rates.lastError'), getSetting(db, 'rates.rateWaitingByAuto'), getSetting(db, 'rates.carryLastKnown'), getSetting(db, 'rates.carryMaxDays')]);
   return (
     <div className="page">
       <div className="page-head">
@@ -29,11 +30,11 @@ export default async function RatesPage() {
           كم بتسوى وحدة من كل عملة بـ<bdi dir="ltr">{base}</bdi> (عملة الأساس). السعر بيتثبّت على القيد وقت ما بينكتب.
         </p>
       </div>
-      {canEdit && (
+      {(canEdit || canRules) && (
         <div className="btn-row">
-          <Link className="btn btn-ghost" href="/admin/accounting">قواعد الحساب</Link>
-          <AddCurrencyButton add={addCurrency} primary />
-          <ProviderButton hint={provider.hint} save={saveProvider} refresh={refreshNow} lastError={lastError} autoRating={autoRating} saveAuto={saveAutoRating} />
+          {canRules && <Link className="btn btn-ghost" href="/admin/accounting">قواعد الحساب</Link>}
+          {canEdit && <AddCurrencyButton add={addCurrency} primary />}
+          {canEdit && <ProviderButton hint={provider.hint} save={saveProvider} refresh={refreshNow} lastError={lastError} autoRating={autoRating} saveAuto={saveAutoRating} carry={{ on: carryOn, days: carryDays }} saveCarry={saveCarry} />}
         </div>
       )}
       <section aria-label="الأسعار">
@@ -51,6 +52,7 @@ export default async function RatesPage() {
               label: 'الحالة',
               render: (r) => {
                 if (r.today?.kind === 'FIXED') return <span className="chip">ثابت</span>;
+                if (r.today?.kind === 'CARRIED') return <span className="chip chip-warn">سعر قديم{r.today.from ? <> من <bdi dir="ltr">{r.today.from}</bdi></> : null}</span>;
                 if (r.today) return <span className={r.today.kind === 'MANUAL' ? 'chip chip-ok' : 'chip'}>{r.today.kind === 'MANUAL' ? 'يدوي' : 'تلقائي'}</span>;
                 if (r.earlier) return <span className="chip chip-warn">{r.stale ? 'سعر قديم' : 'سعر أمس'}</span>;
                 return <span className="chip chip-bad">{r.manualOnly ? 'اكتبه بإيدك' : 'ما في سعر لليوم'}</span>;

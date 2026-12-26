@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requirePermission } from '@/core/auth/guard';
-import { payNegativeReceivable, settleReceivable } from '@/core/damage/settle';
+import { offsetNegativeReceivable, payNegativeReceivable, settleReceivable } from '@/core/damage/settle';
 import { db } from '@/core/db';
 import { LedgerError } from '@/core/ledger/errors';
 import { StockError } from '@/core/stock/errors';
@@ -45,4 +45,17 @@ export async function payNegativeAction(id: string, _prev: ReceivableState, fd: 
   revalidatePath('/money/receivables');
   revalidatePath('/money/wallets');
   return { ok: true, note };
+}
+
+/** «اخصمه من كشف جاي»: what we owe back to a courier is taken off one of its next statements, by this press only (decision 9 of 26/12). */
+export async function offsetAction(id: string, _prev: ReceivableState, fd: FormData): Promise<ReceivableState> {
+  const me = await requirePermission('receivables.settle');
+  try {
+    await offsetNegativeReceivable(db, { receivableId: id, postingId: text(fd, 'postingId') }, me.id);
+  } catch (e) {
+    if (e instanceof StockError || e instanceof LedgerError) return { error: e.message };
+    throw e;
+  }
+  revalidatePath('/money/receivables');
+  return { ok: true };
 }
