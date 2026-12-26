@@ -60,8 +60,8 @@ describe.runIf(hasDb)('exchange rates (real Postgres)', () => {
     expect(await refreshRates(h.client, { now: next, fetcher: down })).toMatchObject({ status: 'FAILED' });
     expect(await h.client.exchangeRate.count({ where: { date: new Date('2026-12-11T00:00:00Z') } })).toBe(0);
     const jod = (await rateRows(h.client, '2026-12-11')).find((r) => r.code === 'JOD')!;
-    expect(jod.today).toBeNull();
-    expect(jod.earlier).toMatchObject({ day: '2026-12-10', kind: 'MANUAL' });
+    // «سعر قديم» (decision 6 of 26/12): the day with no rate reads the day before's, marked carried from it
+    expect(jod.today).toMatchObject({ kind: 'CARRIED', from: '2026-12-10' });
     const syp = (await rateRows(h.client, '2026-12-11')).find((r) => r.code === 'SYP')!;
     expect(syp).toMatchObject({ today: null, earlier: null, manualOnly: true });
   });
