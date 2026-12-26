@@ -63,7 +63,7 @@ export async function commandSnapshot(client: PrismaClient, range: Period, now: 
     const cur = recv.get(k) ?? { count: 0, amount: ZERO };
     recv.set(k, { count: cur.count + 1, amount: cur.amount.plus(D(r.amountBase)) });
   }
-  const lines = await client.journalLine.findMany({ where: { account: 'EXPENSE', entry: entryPeriod(range) }, select: { amountBase: true, currencyCode: true, entry: { select: { occurredOn: true } } } });
+  const lines = await client.journalLine.findMany({ where: { account: 'EXPENSE', entry: { ...entryPeriod(range), docType: { not: 'DAMAGE' } } }, select: { amountBase: true, currencyCode: true, entry: { select: { occurredOn: true } } } });
   const leftExpenses: { currencyCode: string; lines: number }[] = [];
   const daily = new Map<string, Dec>();
   for (const l of lines) {
