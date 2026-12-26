@@ -7,7 +7,7 @@ import { saveSwitchAction } from './actions';
 
 // Clarity check. Seen first: كل قاعدة بعنوانها وإذا شغّالة أو لا · Behind a tap: المثال بالأرقام (شو بينكتب هلق وشو بينكتب لو شغّلتها) ومفتاح التشغيل.
 export default async function AccountingPage() {
-  await requirePermission('rates.manage');
+  await requirePermission('accounting.manage');
   const keys = ACCOUNTING_SWITCHES.flatMap((s) => (s.number ? [s.key, s.number.key] : [s.key]));
   const values = await Promise.all(keys.map(async (k) => [k, await getSetting(db, k)] as const));
   return (

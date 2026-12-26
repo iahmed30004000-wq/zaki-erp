@@ -13,7 +13,7 @@ export interface SwitchState {
 
 /** One accounting switch, on or off. Only the keys the list names; every change is audited by `setSetting`. */
 export async function saveSwitchAction(key: string, _prev: SwitchState, fd: FormData): Promise<SwitchState> {
-  const me = await requirePermission('rates.manage');
+  const me = await requirePermission('accounting.manage');
   const found = ACCOUNTING_SWITCHES.find((s) => s.key === key);
   if (!found) return { error: 'هالقاعدة مو موجودة' };
   const on = fd.get('on') === 'on';

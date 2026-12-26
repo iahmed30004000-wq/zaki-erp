@@ -29,6 +29,16 @@ describe('the permission catalogue', () => {
     expect(keys('checker')).not.toContain('counts.count');
   });
 
+  it('the accounting rules screen is the owner’s alone (decision 26/12): its own key, held by the owner seed and by no other role', () => {
+    expect(ALL_PERMISSION_KEYS).toContain('accounting.manage');
+    for (const r of SYSTEM_ROLE_SEEDS) expect(r.keys.includes('accounting.manage'), r.code).toBe(r.code === 'owner');
+    const page = read('src/app/(app)/admin/accounting/page.tsx');
+    const actions = read('src/app/(app)/admin/accounting/actions.ts');
+    expect(page).toContain("requirePermission('accounting.manage')");
+    expect(actions).toContain("requirePermission('accounting.manage')");
+    expect(page + actions).not.toContain("'rates.manage'");
+  });
+
   it('answers questions about held keys, and labels every key in the team’s words', () => {
     expect(hasPermission(new Set(['a']), 'a')).toBe(true);
     expect(hasPermission(['a'], 'b')).toBe(false);

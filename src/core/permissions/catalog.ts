@@ -70,6 +70,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: 'partners.draw', label: 'سحب شريك' },
       { key: 'rates.view', label: 'شوف أسعار الصرف' },
       { key: 'rates.manage', label: 'اكتب أسعار الصرف' },
+      { key: 'accounting.manage', label: 'قواعد الحساب (تشغيل وإطفاء)' },
     ],
   },
   {
