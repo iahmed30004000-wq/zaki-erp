@@ -10,6 +10,7 @@ import { formatDecimalString } from '@/core/money/format';
 import { todayOf } from '@/core/rates/rates';
 import { KIND_LABEL, type WalletKind } from '@/core/wallets/labels';
 import { explainBalance, listMovements } from '@/core/wallets/movements';
+import { BELOW_ZERO_NOTE, isBelowZero } from '@/core/wallets/below-zero';
 import { balanceOf } from '@/core/wallets/wallets';
 import { openingCountAction, recordMovementAction, reverseMovementAction, setWalletActiveAction, updateWalletAction } from '../actions';
 
@@ -45,7 +46,8 @@ export default async function WalletPage({ params, searchParams }: { params: Pro
       </div>
       <section className="card" aria-label="الرصيد" style={{ display: 'grid', gap: 6 }}>
         <p className="note">الرصيد الحقيقي</p>
-        <p className="bigfig"><bdi dir="ltr">{formatDecimalString(balance, 2)}</bdi> <small><bdi dir="ltr">{wallet.currencyCode}</bdi></small></p>
+        <p className={isBelowZero(balance) ? 'bigfig bigfig-bad' : 'bigfig'}><bdi dir="ltr">{formatDecimalString(balance, 2)}</bdi> <small><bdi dir="ltr">{wallet.currencyCode}</bdi></small></p>
+        {isBelowZero(balance) && <p className="err" role="status">{BELOW_ZERO_NOTE}</p>}
         <Explain
           steps={[
             `الرصيد الافتتاحي: ${formatDecimalString(explained.opening, 3)}`,
