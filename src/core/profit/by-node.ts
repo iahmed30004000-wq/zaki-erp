@@ -41,6 +41,8 @@ export interface ByNode {
 }
 
 const UNASSIGNED = '-';
+/** The document type of a damage entry: its goods leave at cost, whatever the outcome's account. (A reversal of a damage entry is not recognised here: none exists yet; it needs handling the day one does.) */
+const WASTE_DOC = 'DAMAGE';
 const num = (v: Prisma.Decimal | null | undefined): Dec => (v ? D(v) : ZERO);
 type Parts = { income: Dec; cost: Dec; loss: Dec; expenses: Dec };
 const blank = (): Parts => ({ income: ZERO, cost: ZERO, loss: ZERO, expenses: ZERO });
@@ -52,12 +54,14 @@ export async function profitByNode(client: Client, p: Period, kind: NodeKind, o:
   const storeCountry = new Map((await client.storeMirror.findMany({ select: { id: true, countryId: true } })).map((s) => [s.id, s.countryId]));
 
   // the whole period, node or no node
-  const sumOf = async (account: string[]) => num((await client.journalLine.aggregate({ where: { account: { in: account }, entry }, _sum: { amountBase: true } }))._sum.amountBase);
+  const sumOf = async (account: string[], waste?: boolean) =>
+    num((await client.journalLine.aggregate({ where: { account: { in: account }, entry: waste === undefined ? entry : { ...entry, docType: waste ? WASTE_DOC : { not: WASTE_DOC } } }, _sum: { amountBase: true } }))._sum.amountBase);
+  // goods taken out as «مصروف» (samples, gifts) are waste at cost: they count as a loss on their product, not as an expense to split (owner, 26/12)
   const all: Parts = {
     income: (await sumOf(['INCOME_SALES', 'INCOME_OTHER'])).negated(),
     cost: await sumOf(['COGS']),
-    loss: await sumOf(['LOSS_DAMAGE']),
-    expenses: await sumOf(['EXPENSE']),
+    loss: (await sumOf(['LOSS_DAMAGE'])).plus(await sumOf(['EXPENSE'], true)),
+    expenses: await sumOf(['EXPENSE'], false),
   };
 
   const by = new Map<string, Parts>();
@@ -80,6 +84,13 @@ export async function profitByNode(client: Client, p: Period, kind: NodeKind, o:
     if (r.account === 'COGS') s.cost = s.cost.plus(v);
     else if (r.account === 'LOSS_DAMAGE') s.loss = s.loss.plus(v);
     else s.income = s.income.plus(v.negated());
+  }
+  const wasted = await client.journalLine.groupBy({ by: ['storeId', 'itemId', 'countryId'], where: { account: 'EXPENSE', entry: { ...entry, docType: WASTE_DOC } }, _sum: { amountBase: true } });
+  for (const r of wasted) {
+    const id = kind === 'ITEM' ? r.itemId : kind === 'STORE' ? r.storeId : r.countryId ?? (r.storeId ? storeCountry.get(r.storeId) ?? null : null);
+    if (id === null) continue;
+    const s = slot(id);
+    s.loss = s.loss.plus(num(r._sum.amountBase));
   }
 
   // expenses of the period, not cancelled, as they reach this level

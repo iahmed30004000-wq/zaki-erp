@@ -2,9 +2,9 @@
  * The second hand (02 §4.7): a person other than the one who asked decides. «وافق» takes the held units out of their own batches, each at its own
  * price, and posts ONE balanced entry whose debit side is the outcome:
  *
- *     LOSS          LOSS_DAMAGE ← STOCK_*            capital goes down, profit shows it as waste
+ *     LOSS          LOSS_DAMAGE ← STOCK_*            capital goes down, profit shows it as waste, one debit line per batch (product and batch carried)
  *     COMPENSATED   RECEIVABLE_COMPENSATION ← STOCK_* capital does not change; a receivable is opened against a courier, a supplier or someone else
- *     EXPENSE       EXPENSE (its type) ← STOCK_*      free samples and gifts at cost
+ *     EXPENSE       EXPENSE (its type) ← STOCK_*      free samples and gifts at cost: waste like a loss (per product and batch, owner 26/12), never split as an expense
  *     SOLD_OUTSIDE  COGS ← STOCK_*  and  WALLET ← INCOME_OTHER for what was received
  *     PARTNER       EQUITY_PARTNER ← STOCK_*          a draw in kind at cost, which counts in his statement
  *
@@ -175,9 +175,18 @@ function approveIn(client: Client, d: Decision, userId: string) {
       const total = sum(sources.map((s) => s.value));
       const t = valueLine(total);
       const dims = { itemId: o!.itemId, warehouseId: o!.warehouseId };
-      if (d.outcome === 'LOSS') lines.push({ account: 'LOSS_DAMAGE', amount: t.amount, baseAmount: t.baseAmount, currencyCode: cur, ...dims });
+      // a loss and an expense are waste at cost (owner, 26/12): one debit line per batch taken, carrying the product and the batch, so the waste is read
+      // at the level of the product and the batch and never goes through the expenses split
+      const waste = (account: 'LOSS_DAMAGE' | 'EXPENSE') => {
+        for (const s of sources) {
+          if (!s.value.greaterThan(ZERO)) continue;
+          const v = valueLine(s.value);
+          lines.push({ account, amount: v.amount, baseAmount: v.baseAmount, currencyCode: cur, itemId: s.itemId, warehouseId: s.warehouseId ?? o!.warehouseId, ...(s.batchId ? { batchId: s.batchId } : {}), ...(account === 'EXPENSE' ? { expenseTypeId: expenseTypeId! } : {}) });
+        }
+      };
+      if (d.outcome === 'LOSS') waste('LOSS_DAMAGE');
       if (d.outcome === 'COMPENSATED') lines.push({ account: 'RECEIVABLE_COMPENSATION', amount: t.amount, baseAmount: t.baseAmount, currencyCode: cur, receivableId: receivableId!, ...dims });
-      if (d.outcome === 'EXPENSE') lines.push({ account: 'EXPENSE', amount: t.amount, baseAmount: t.baseAmount, currencyCode: cur, expenseTypeId: expenseTypeId!, ...dims });
+      if (d.outcome === 'EXPENSE') waste('EXPENSE');
       if (d.outcome === 'PARTNER') lines.push({ account: 'EQUITY_PARTNER', amount: t.amount, baseAmount: t.baseAmount, currencyCode: cur, partnerId: partnerId!, ...dims });
       if (d.outcome === 'SOLD_OUTSIDE') {
         lines.push(

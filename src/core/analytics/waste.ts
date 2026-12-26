@@ -40,7 +40,7 @@ export async function wasteAnalysis(client: Client, p: Period, scope: Scope): Pr
   const reason = new Map<string, Acc>();
   const house = new Map<string, Acc>();
   const add = (a: Acc, outcome: string | null, v: Dec) => {
-    if (outcome === 'LOSS') a.loss = a.loss.plus(v);
+    if (outcome === 'LOSS' || outcome === 'EXPENSE') a.loss = a.loss.plus(v);
     else if (outcome === 'COMPENSATED') a.compensated = a.compensated.plus(v);
     else a.other = a.other.plus(v);
     a.count++;

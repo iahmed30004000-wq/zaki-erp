@@ -7,6 +7,7 @@ import { requestDamage } from '@/core/damage/request';
 import { settleReceivable } from '@/core/damage/settle';
 import { damageChoices, listDamage, listReceivables } from '@/core/damage/view';
 import { createItem } from '@/core/items/items';
+import { profitByNode } from '@/core/profit/by-node';
 import { D } from '@/core/money/decimal';
 import { drawsByPartner } from '@/core/partners/partners';
 import { todayOf } from '@/core/rates/rates';
@@ -159,6 +160,35 @@ describe.runIf(hasDb)('damage: request holds, a second hand decides, every outco
     const reason = await c().damageReason.findFirstOrThrow({ where: { name: 'عيّنات وهدايا' } });
     const line = await c().journalLine.aggregate({ where: { account: 'EXPENSE', expenseTypeId: reason.expenseTypeId }, _sum: { amountBase: true } });
     expect(D(line._sum.amountBase ?? '0').toString()).toBe('0.8');
+  });
+
+  it('waste is read per product and per batch: one debit line per batch taken, and the profit by product shows it as a loss, never as an expense to split', async () => {
+    const p = await prod('منتج الهدر');
+    await buy(p, '3', '3');
+    await buy(p, '5', '10'); // two batches, 1 and 2 each: 5 units = 3 + 2×2 = 7
+    const reason = await c().damageReason.findFirstOrThrow({ where: { name: 'عيّنات وهدايا' } });
+    const req = await ask(p, '5', 'عيّنات وهدايا');
+    await decide(req.id, 'EXPENSE');
+    const order = await c().damageOrder.findUniqueOrThrow({ where: { id: req.id }, include: { lots: true } });
+    const lines = await c().journalLine.findMany({ where: { entryId: order.journalEntryId!, account: 'EXPENSE' } });
+    expect(lines.length).toBe(order.lots.length);
+    expect(lines.length).toBe(2);
+    expect(lines.every((l) => l.itemId === p && l.batchId && l.expenseTypeId === reason.expenseTypeId)).toBe(true);
+    expect(lines.map((l) => l.batchId).sort()).toEqual(order.lots.map((l) => l.batchId).sort());
+    expect(lines.reduce((a, l) => a.plus(D(l.amountBase!)), D('0')).toString()).toBe('7');
+    const period = { from: today, to: today };
+    const byItem = await profitByNode(c(), period, 'ITEM');
+    const row = byItem.rows.find((r) => r.nodeId === p)!;
+    expect(row.loss).toBe('7.000');
+    expect(row.expenses).toBe('0.000');
+    // and a loss decided the same way reads the same
+    const q = await prod('منتج الخسارة');
+    await buy(q, '2', '4');
+    await decide((await ask(q, '1', 'تالف')).id, 'LOSS');
+    const after = await profitByNode(c(), period, 'ITEM');
+    expect(after.rows.find((r) => r.nodeId === q)!.loss).toBe('2.000');
+    expect(after.all.expenses).toBe(byItem.all.expenses);
+    expect(D(after.all.loss).minus(D(byItem.all.loss)).toString()).toBe('2'); // the whole-period loss moved by exactly the new loss
   });
 
   it('a partner takes goods: his draw rises by the cost and the wallets do not move', async () => {
