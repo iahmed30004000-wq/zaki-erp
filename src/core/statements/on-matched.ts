@@ -14,6 +14,7 @@ import { nextNumber } from '../damage/common';
 import { StockError } from '../stock/errors';
 import { type OrderFigures, applyOrders } from './apply';
 import { netOf } from './split';
+import { lockPosting } from './offset';
 
 const money = z.string().regex(/^\d+(\.\d+)?$/);
 export const lineSchema = z.object({ order_item_id: z.string().min(1), item_key: z.string().min(1), variant_key: z.string(), delivered_pieces: z.number().int().nonnegative() });
@@ -56,8 +57,9 @@ export async function bookMatched(tx: Prisma.TransactionClient, d: Matched, evKe
         receivableId: receivable.id, matchedOn: new Date(`${day}T00:00:00Z`),
       },
     });
-  } else if (posting.currencyCode !== cur) {
-    throw new StockError('BAD_INPUT', 'عملة الكشف تغيّرت عن اللي انسجّل أول مرة');
+  } else {
+    posting = await lockPosting(tx, posting.id); // an offset of the same statement waits (its total changes here)
+    if (posting.currencyCode !== cur) throw new StockError('BAD_INPUT', 'عملة الكشف تغيّرت عن اللي انسجّل أول مرة');
   }
   const r = await applyOrders(tx, {
     posting, orders: d.orders.map(figuresOf), key: `statement:${posting.id}:${evKey}`, day, memo: `كشف ${d.courier_name} — ${d.statement_id}`,
