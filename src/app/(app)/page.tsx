@@ -39,15 +39,15 @@ export default async function HomePage() {
         <p>هاي لوحة المهم. كل شاشة بتنضاف هون لما تنبني.</p>
       </div>
       {alert && (
-        <section className="card" role="alert" aria-label="تنبيه الدفاتر" style={{ borderColor: 'var(--sys-danger, #b3261e)' }}>
-          <h2 style={{ color: 'var(--sys-danger, #b3261e)' }}>الدفاتر ما سكّرت</h2>
+        <section className="card" role="alert" aria-label="تنبيه الدفاتر" style={{ borderColor: 'var(--sys-destructive)' }}>
+          <h2 style={{ color: 'var(--sys-destructive)' }}>الدفاتر ما سكّرت</h2>
           <p>{alert.problems[0]?.message ?? 'في فرق بالقيود.'} <small className="note">فحص ليلة <bdi dir="ltr" className="nw">{alert.day}</bdi></small></p>
           <Link className="btn" href="/money/ledger">افتح دفتر القيود</Link>
         </section>
       )}
       {reconAlert && (
-        <section className="card" role="alert" aria-label="تنبيه مطابقة المخزون" style={{ borderColor: 'var(--sys-danger, #b3261e)' }}>
-          <h2 style={{ color: 'var(--sys-danger, #b3261e)' }}>في {reconAlert.count} فرق بمطابقة المخزون</h2>
+        <section className="card" role="alert" aria-label="تنبيه مطابقة المخزون" style={{ borderColor: 'var(--sys-destructive)' }}>
+          <h2 style={{ color: 'var(--sys-destructive)' }}>في {reconAlert.count} فرق بمطابقة المخزون</h2>
           {reconAlert.lines.map((l) => <p key={l}>{l}</p>)}
           {reconAlert.more > 0 && <p className="note">وفي {reconAlert.more} غيرهم.</p>}
           <p className="note">{reconAlert.step}</p>

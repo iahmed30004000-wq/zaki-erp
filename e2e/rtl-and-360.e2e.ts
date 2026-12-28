@@ -135,15 +135,17 @@ test('owner day one: arranges the keeper role, adds a keeper; she sees it and ch
   await k.getByRole('button', { name: 'احفظ' }).click();
   await expect(k.getByText('انحفظ')).toBeVisible();
   await k.goto('/me/layout');
+  // Gone from both places a line can be on a phone: the bottom bar, and «المزيد» (which holds what the bar does not).
+  const bar = k.getByRole('navigation', { name: 'الشاشات الأساسية' });
+  await expect(bar.getByText('الرئيسية')).toHaveCount(0);
   await k.getByRole('button', { name: 'المزيد' }).click();
   await expect(k.getByRole('dialog').getByText('الرئيسية')).toHaveCount(0);
   await k.keyboard.press('Escape');
 
-  // «ارجع لترتيب المالك»
+  // «ارجع لترتيب المالك» — the line is back, first on her bar
   await k.getByRole('button', { name: 'ارجع لترتيب المالك' }).click();
   await k.waitForLoadState('networkidle');
-  await k.getByRole('button', { name: 'المزيد' }).click();
-  await expect(k.getByRole('dialog').getByText('الرئيسية')).toBeVisible();
+  await expect(bar.getByText('الرئيسية')).toBeVisible();
   await ctx.close();
 
   // the owner's other pages

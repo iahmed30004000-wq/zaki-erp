@@ -80,6 +80,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .navitem[aria-current='page'] { background: var(--sys-primary); color: var(--sys-primary-foreground); font-weight: 600; }
 .side .who { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--sys-sidebar-border); display: grid; gap: 2px; font-size: 14px; }
 .side .who small { color: var(--sys-sidebar-muted); }
+/* «المزيد» on the phone: the side menu's groups, on the sheet's own surface. */
+.moregroup .navgroup { margin: 6px 4px 0; font-size: 13px; font-weight: 600; color: var(--sys-muted); letter-spacing: 0; }
+.moregroup:first-of-type .navgroup { margin-top: 0; }
+.moregroup .rowitem[aria-current='page'] { color: var(--sys-primary); font-weight: 600; }
 
 /* ── pieces ── */
 .card {
