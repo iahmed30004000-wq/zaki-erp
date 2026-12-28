@@ -1016,8 +1016,11 @@ export const THEME_CHOICES: { key: string; ar: string; note: string }[] = [
   { key: AUTO_THEME, ar: 'تلقائي', note: 'يتبع الجهاز — داكنٌ ليلاً، فاتحٌ نهاراً.' },
 ];
 
-/** The one everybody gets until they choose. */
-export const DEFAULT_THEME = 'ops';
+/**
+ * The one everybody gets until they choose (or their role has one). 28/12/2026: «نظيف» — the owner chose «فاتح ونظيف» for
+ * the whole system; it was «ops». The «ADD-ONLY» note on `clean` above predates this and no longer holds for this line.
+ */
+export const DEFAULT_THEME = 'clean';
 
 /** Which palette `auto` resolves to, by the device's own setting. */
 export const AUTO_DARK = 'ops';

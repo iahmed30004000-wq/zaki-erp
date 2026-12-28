@@ -96,6 +96,9 @@ export const DASHBOARD_CARDS = [
   { id: 'start', label: 'ابدأ من هون' },
   { id: 'capital', label: 'رأس المال' },
   { id: 'profit', label: 'الربح الحقيقي هالشهر' },
+  // 28/12: the link with the orders system, and what waits for this person's decision (five = the plan's limit).
+  { id: 'links', label: 'الربط مع نظام الطلبات' },
+  { id: 'waiting', label: 'ناطر قرارك' },
 ];
 export const USERS_COLUMNS = [
   { id: 'name', label: 'الاسم' },

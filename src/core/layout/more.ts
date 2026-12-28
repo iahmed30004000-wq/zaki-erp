@@ -38,6 +38,19 @@ export function moreSections<T extends MenuLine>(
   return out;
 }
 
+/** Lines whose inner pages are their own tabs (the tab bar is the way around), so they draw no «رجوع». */
+export const TABBED_LINES: readonly string[] = ['/analytics'];
+
+/**
+ * The line an INNER page goes back to: `/stock/items/abc` → «الأصناف». Null on a line's own page, on a tab of a tabbed line,
+ * and on a page no line holds. One rule in the shell instead of a link typed into every detail page.
+ */
+export function parentLine<T extends { href: string }>(path: string, all: readonly T[], tabbed: readonly string[] = TABBED_LINES): T | null {
+  const h = currentHref(path, all.map((a) => a.href));
+  if (h === null || h === path || tabbed.includes(h)) return null;
+  return all.find((a) => a.href === h) ?? null;
+}
+
 /** The line this page belongs to: the LONGEST address that matches, so `/links/tokens` is «رموز الأنظمة», not «الأنظمة». */
 export function currentHref(path: string, hrefs: readonly string[]): string | null {
   let best: string | null = null;

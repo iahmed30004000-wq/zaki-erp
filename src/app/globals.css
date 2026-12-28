@@ -8,13 +8,14 @@
  */
 
 :root {
-  --sys-background: #0b1220; --sys-card: #121a2b; --sys-surface: #172036; --sys-surface-strong: #1d2943; --sys-border: #25314d;
-  --sys-border-strong: #33425f; --sys-border-input: #5b6a87; --sys-heading: #f2f6fc; --sys-foreground: #dbe4f3; --sys-muted-foreground: #9fb0cb;
-  --sys-muted: #8fa1bf; --sys-primary: #22d3ee; --sys-primary-foreground: #06202a; --sys-primary-hover: #67e8f9; --sys-primary-soft: #0d3340;
-  --sys-focus: #67e8f9; --sys-warning: #fbbf24; --sys-warning-soft: #3a2e0c; --sys-destructive: #f87171; --sys-destructive-soft: #3b1515;
-  --sys-success: #4ade80; --sys-success-soft: #0f3320; --sys-sidebar: #0e1626; --sys-sidebar-foreground: #dbe4f3;
-  --sys-sidebar-muted: #8fa1bf; --sys-sidebar-border: #1d2943; --sys-sidebar-hover: #172036; --sys-sidebar-heading: #f2f6fc; --sys-sidebar-accent: #22d3ee;
-  --sys-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -12px rgb(0 0 0 / 0.5); --sys-shadow-overlay: 0 24px 60px -16px rgb(0 0 0 / 0.65);
+  /* The fallback before the theme's own sheet (an error page, a page outside the layout) = the default «نظيف»: light pages, white cards. */
+  --sys-background: #F5F7FA; --sys-card: #FFFFFF; --sys-surface: #EDF0F5; --sys-surface-strong: #E1E6EE; --sys-border: #E1E5EC;
+  --sys-border-strong: #A9B1BF; --sys-border-input: #6B7585; --sys-heading: #111827; --sys-foreground: #1F2937; --sys-muted-foreground: #4B5565;
+  --sys-muted: #5B6575; --sys-primary: #1A6382; --sys-primary-foreground: #FFFFFF; --sys-primary-hover: #14526C; --sys-primary-soft: #E6F0F4;
+  --sys-focus: #1A6382; --sys-warning: #9A5B12; --sys-warning-soft: #FBF3E4; --sys-destructive: #B42318; --sys-destructive-soft: #FDEEEC;
+  --sys-success: #1E7A3A; --sys-success-soft: #E8F5EC; --sys-sidebar: #1B2433; --sys-sidebar-foreground: #C9D0DB;
+  --sys-sidebar-muted: #98A2B3; --sys-sidebar-border: #2E3A4E; --sys-sidebar-hover: #263246; --sys-sidebar-heading: #FFFFFF; --sys-sidebar-accent: #6FBAD3;
+  --sys-shadow-raised: 0 1px 2px rgb(17 24 39 / 0.05), 0 1px 3px rgb(17 24 39 / 0.07); --sys-shadow-overlay: 0 2px 6px rgb(17 24 39 / 0.07), 0 12px 32px rgb(17 24 39 / 0.14);
   --bar-h: 64px;
 }
 
@@ -85,7 +86,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .moregroup:first-of-type .navgroup { margin-top: 0; }
 .moregroup .rowitem[aria-current='page'] { color: var(--sys-primary); font-weight: 600; }
 
+/* «رجوع إلى …» above an inner page, aligned with the page. */
+.backline { max-width: 1040px; margin: -8px auto 8px; }
+.backline .btn { padding-inline: 6px; }
+
 /* ── pieces ── */
+/* An alert card (AlertCard): a coloured start edge and title — red = off, amber = waiting. */
+/* `.card.` in front: these come before `.card` below and must beat its border and its h2 colour. */
+.card.card-alert { border-inline-start: 4px solid var(--sys-destructive); }
+.card.card-alert h2 { color: var(--sys-destructive); }
+.card.card-alert-warn { border-inline-start-color: var(--sys-warning); }
+.card.card-alert-warn h2 { color: var(--sys-warning); }
+/* A home card that lists a few lines, each a link (the link's state, what waits for a decision). */
+.home-lines { display: grid; gap: 0; }
+.home-lines a { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--sys-border); }
+.home-lines a:last-child { border-bottom: 0; }
+.home-lines .grow { flex: 1; min-width: 0; }
 .card {
   background: var(--sys-card); border: 1px solid var(--sys-border); border-radius: 18px; padding: 18px; box-shadow: var(--sys-shadow-raised);
   display: grid; gap: 12px; min-width: 0;
