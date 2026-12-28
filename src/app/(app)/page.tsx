@@ -6,7 +6,7 @@ import { reconcileAlert } from '@/core/stock/reconcile-alert';
 import { AlertCard } from '@/components/ui/AlertCard';
 import { NeedsRate } from '@/components/ui/NeedsRate';
 import { db } from '@/core/db';
-import { omsLinkSummary, waitingFor, type LinkSummary } from '@/core/home/summary';
+import { homeAlerts, homeCards, omsLinkSummary, waitingFor, type AlertPart, type LinkSummary } from '@/core/home/summary';
 import { mergeNotes } from '@/core/ledger/unrated';
 import { applyLayout } from '@/core/layout/arrangement';
 import { DASHBOARD_CARDS } from '@/core/layout/registry';
@@ -19,7 +19,7 @@ import { todayOf } from '@/core/rates/rates';
 const fig = (v: string) => formatDecimalString(v, 3).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 const CHIP: Record<LinkSummary['tone'], string> = { ok: 'chip chip-ok', warn: 'chip chip-warn', bad: 'chip chip-bad', off: 'chip' };
 
-// Clarity check. Seen first: كلمة ترحيب، ورقمين كبار (رأس المال والربح الحقيقي هالشهر)، وحالة الربط مع نظام الطلبات بكلمة وحدة، وشو ناطر قرارك سطر لكل نوع — كلو حسب صلاحيات الشخص · Behind a tap: كل بطاقة بتفتح شاشتها. وإذا الدفاتر ما سكّرت أو المخزون فيه فرق بتطلع بطاقة حمرا فوق.
+// Clarity check. Seen first: كلمة ترحيب، ورقمين كبار (رأس المال والربح الحقيقي هالشهر)، وحالة الربط مع نظام الطلبات بكلمة وحدة، وشو ناطر قرارك سطر لكل نوع — كلو حسب صلاحيات الشخص · Behind a tap: كل بطاقة بتفتح شاشتها. وإذا الدفاتر ما سكّرت، أو المخزون فيه فرق، أو في مبالغ بلا سعر صرف، بتطلع بطاقة تنبيه وحدة فوق فيها كل شي مع طريقة تصليحه، وبطاقة «ابدأ» بتتنحّى لتضل خمس بطاقات.
 export default async function HomePage() {
   const user = await requirePermission('dashboard.view');
   const layout = await effectiveLayout(db, user, 'DASHBOARD');
@@ -35,6 +35,29 @@ export default async function HomePage() {
     can('links.manage') && show('links') ? omsLinkSummary(db) : Promise.resolve(null),
     show('waiting') && (can('proposals.decide') || can('damage.approve') || can('counts.approve')) ? waitingFor(db, user) : Promise.resolve(null),
   ]);
+  // Every alert of the day in ONE card (owner, 28/12): a part per alert, each with its own way to fix it.
+  const unrated = mergeNotes(cap?.needsRate, profit?.needsRate);
+  const alerts: (AlertPart & { body: React.ReactNode })[] = [];
+  if (alert)
+    alerts.push({
+      id: 'ledger', title: 'الدفاتر ما سكّرت', tone: 'bad', href: '/money/ledger', action: 'افتح دفتر القيود',
+      body: <p>{alert.problems[0]?.message ?? 'في فرق بالقيود.'} <small className="note">فحص ليلة <bdi dir="ltr" className="nw">{alert.day}</bdi></small></p>,
+    });
+  if (reconAlert)
+    alerts.push({
+      id: 'recon', title: `في ${reconAlert.count} فرق بمطابقة المخزون`, tone: 'bad', href: '/stock/reconcile', action: 'افتح مطابقة المخزون',
+      body: (
+        <>
+          {reconAlert.lines.map((l) => <p key={l}>{l}</p>)}
+          {reconAlert.more > 0 && <p className="note">وفي {reconAlert.more} غيرهم.</p>}
+          <p className="note">{reconAlert.step}</p>
+        </>
+      ),
+    });
+  if (unrated && unrated.lines > 0) alerts.push({ id: 'rates', title: 'في مبالغ ما انحسبت', tone: 'warn', body: <NeedsRate note={unrated} inAlert /> });
+  const card = homeAlerts(alerts);
+  const bodyOf = new Map(alerts.map((a) => [a.id, a.body]));
+  const shown = homeCards(cards, card !== null);
   // The one filled button of this screen, used by whichever state is drawn.
   const mainAction = <Link className="btn btn-primary" href="/me/layout">{cards.length === 0 ? 'افتح ترتيبي' : 'رتّب واجهتي'}</Link>;
   return (
@@ -43,19 +66,19 @@ export default async function HomePage() {
         <h1>أهلين {user.name}</h1>
         <p>أهم شي اليوم بنظرة وحدة: المال، الربط مع نظام الطلبات، وشو ناطر قرارك.</p>
       </div>
-      {alert && (
-        <AlertCard label="تنبيه الدفاتر" title="الدفاتر ما سكّرت" href="/money/ledger" action="افتح دفتر القيود">
-          <p>{alert.problems[0]?.message ?? 'في فرق بالقيود.'} <small className="note">فحص ليلة <bdi dir="ltr" className="nw">{alert.day}</bdi></small></p>
+      {card && (
+        <AlertCard label="تنبيهات اليوم" title={card.title} tone={card.tone} href={card.href} action={card.action}>
+          {card.parts.length === 0
+            ? alerts[0].body
+            : card.parts.map((a) => (
+                <div key={a.id} className="alert-part">
+                  <h3>{a.title}</h3>
+                  {bodyOf.get(a.id)}
+                  {a.href && a.action && <Link className="btn" href={a.href}>{a.action}</Link>}
+                </div>
+              ))}
         </AlertCard>
       )}
-      {reconAlert && (
-        <AlertCard label="تنبيه مطابقة المخزون" title={`في ${reconAlert.count} فرق بمطابقة المخزون`} href="/stock/reconcile" action="افتح مطابقة المخزون">
-          {reconAlert.lines.map((l) => <p key={l}>{l}</p>)}
-          {reconAlert.more > 0 && <p className="note">وفي {reconAlert.more} غيرهم.</p>}
-          <p className="note">{reconAlert.step}</p>
-        </AlertCard>
-      )}
-      <NeedsRate note={mergeNotes(cap?.needsRate, profit?.needsRate)} />
       {cards.length === 0 ? (
         <div className="empty">
           <b>ما في بطاقات ظاهرة</b>
@@ -63,7 +86,7 @@ export default async function HomePage() {
           {mainAction}
         </div>
       ) : (
-        cards.map((c) =>
+        shown.map((c) =>
           c.id === 'start' ? (
             <section key={c.id} className="card" aria-label={c.label}>
               <h2>{c.label}</h2>

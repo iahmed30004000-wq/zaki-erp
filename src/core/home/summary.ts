@@ -101,3 +101,37 @@ export async function waitingFor(client: Client, me: { id: string; permissions: 
   const proposals = byKind ? byKind.filter((g) => mayDecide(me, g.kind)).reduce((n, g) => n + g._count._all, 0) : null;
   return waitingLines({ proposals, damage, counts });
 }
+
+/**
+ * The home's alerts (the books did not close, stock differs, totals left lines out) are ONE card, not a card each (owner, 28/12).
+ * Its title: the alert's own when there is one, a count when there are more.
+ */
+export const alertsTitle = (titles: string[]): string =>
+  titles.length === 1 ? titles[0] : titles.length === 2 ? 'في شغلتين بدهن انتباهك' : `في ${titles.length} شغلات بدها انتباهك`;
+
+export interface AlertPart {
+  id: string;
+  title: string;
+  tone: 'bad' | 'warn';
+  href?: string;
+  action?: string;
+}
+
+/**
+ * The one alerts card from its parts: red when any part is red; one part → its own title and button on the card; several → a
+ * count for a title and a part each with its own button. null = no card.
+ */
+export function homeAlerts(parts: AlertPart[]): { title: string; tone: 'bad' | 'warn'; href?: string; action?: string; parts: AlertPart[] } | null {
+  if (parts.length === 0) return null;
+  const tone = parts.some((p) => p.tone === 'bad') ? 'bad' : 'warn';
+  if (parts.length === 1) return { title: parts[0].title, tone, href: parts[0].href, action: parts[0].action, parts: [] };
+  return { title: alertsTitle(parts.map((p) => p.title)), tone, parts };
+}
+
+/**
+ * With the alerts card on screen, the welcome card («ابدأ») steps aside so the home stays within five cards
+ * (`LIMITS.cardsPerScreen`): the alert is what matters that day, and «ترتيبي» is always in the menu.
+ */
+export function homeCards<T extends { id: string }>(cards: T[], hasAlerts: boolean): T[] {
+  return hasAlerts ? cards.filter((c) => c.id !== 'start') : cards;
+}
