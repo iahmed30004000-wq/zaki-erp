@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
 import { logout } from '@/app/(auth)/login/actions';
-import { currentHref, moreSections, parentLine } from '@/core/layout/more';
+import { currentHref, jumpMatches, moreSections, parentLine } from '@/core/layout/more';
 
 export interface NavEntry {
   id: string;
@@ -68,6 +68,97 @@ export function SideMenu({ items, groups, who }: { items: NavEntry[]; groups: { 
         <LogoutForm />
       </div>
     </aside>
+  );
+}
+
+/**
+ * Desktop: the bar above every screen — where you are (group › screen), «روح لشاشة…» to jump to any screen you may open, and
+ * who is signed in. Hidden on the phone, which has its own top bar.
+ */
+export function DeskBar({ all, groups, who }: { all: NavEntry[]; groups: { key: string; label: string }[]; who: { name: string; role: string } }) {
+  const path = usePathname();
+  const router = useRouter();
+  const box = useRef<HTMLInputElement>(null);
+  // what was typed belongs to the screen it was typed on: moving to another screen (by any way) closes the list
+  const [typed, setTyped] = useState({ q: '', at: path });
+  const q = typed.at === path ? typed.q : '';
+  const setQ = (v: string) => setTyped({ q: v, at: path });
+  const open = q.trim() !== '';
+  const hereHref = currentHref(path, all.map((i) => i.href));
+  const here = all.find((i) => i.href === hereHref);
+  const group = groups.find((g) => g.key === here?.group);
+  const hits = jumpMatches(all, q, groups);
+  const go = (href: string) => {
+    setQ('');
+    router.push(href);
+  };
+  // Ctrl+K (⌘K) puts the cursor in «روح لشاشة…» from anywhere (04-ui §3)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        box.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return (
+    <header className="deskbar">
+      <div className="where">
+        {group && group.label !== here?.label && <span className="note">{group.label}</span>}
+        {group && group.label !== here?.label && <Icon name="chevron-left" />}
+        <b>{here?.label ?? 'الإدارة العامة'}</b>
+      </div>
+      <div
+        className="jump"
+        role="search"
+        onBlur={(e) => {
+          // focus left the search and its list (a click elsewhere, Tab past the last result): close it
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setQ('');
+        }}
+      >
+        <Icon name="search" />
+        <label htmlFor="jump-q" className="sr-only">روح لشاشة</label>
+        <input
+          ref={box}
+          id="jump-q"
+          className="input"
+          type="search"
+          placeholder="روح لشاشة…"
+          autoComplete="off"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && hits[0]) go(hits[0].href);
+            if (e.key === 'Escape') setQ('');
+          }}
+          aria-controls={open && hits.length > 0 ? 'jump-list' : undefined}
+        />
+        {open && (
+          <div className="jump-pop">
+            {hits.length === 0 ? (
+              <p className="note" role="status">ما في شاشة بهالاسم</p>
+            ) : (
+              <ul id="jump-list" className="jump-list">
+                {hits.map((i) => (
+                  <li key={i.id}>
+                    <Link href={i.href} onClick={() => setQ('')}>
+                      <Icon name={i.icon} /> <span className="grow">{i.label}</span>
+                      <small className="note">{groups.find((g) => g.key === i.group)?.label}</small>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="me">
+        <span className="avatar" aria-hidden="true">{who.name.trim().charAt(0)}</span>
+        <span className="who-line"><b>{who.name}</b><small className="note">{who.role}</small></span>
+      </div>
+    </header>
   );
 }
 

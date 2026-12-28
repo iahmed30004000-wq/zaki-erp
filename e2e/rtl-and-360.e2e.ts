@@ -1394,6 +1394,33 @@ test('S19: with no provider the ready questions still answer and each number exp
   if (shots) await page.screenshot({ path: 'docs/screens/s19-inbox-undone.png' });
 });
 
+test('the dashboard look: on a desktop the bar says where you are and «روح لشاشة…» opens a screen; the home is a row of figures', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+  const page = await ctx.newPage();
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  const bar = page.locator('header.deskbar');
+  await expect(bar).toBeVisible();
+  await expect(bar.getByText(OWNER.name)).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/dashboard-home-desktop.png', fullPage: true });
+  await bar.getByLabel('روح لشاشة').fill('الاصناف');
+  await expect(bar.getByRole('link', { name: /الأصناف/ })).toBeVisible();
+  await bar.getByLabel('روح لشاشة').press('Enter');
+  await page.waitForURL('**/stock/items');
+  await expect(bar.locator('.where b')).toHaveText('الأصناف');
+  await checkLook(page, 'dashboard-items-desktop');
+  await ctx.close();
+  // on the phone (the default 360) the desk bar is not there; the phone bars are
+  const pctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+  const phone = await pctx.newPage();
+  await login(phone, OWNER);
+  await expect(phone.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await expect(phone.locator('header.deskbar')).toBeHidden();
+  await expect(phone.getByRole('navigation', { name: 'الشاشات الأساسية' })).toBeVisible();
+  await checkLook(phone, 'dashboard-home-phone');
+  await pctx.close();
+});
+
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();
