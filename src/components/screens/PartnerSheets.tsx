@@ -86,7 +86,7 @@ export function MoveSheet({ partners, wallets, stores, today, action, preview, o
           </div>
         </details>
         <section aria-label="بعد هالحركة" className="card stack-xs">
-          <h3 style={{ fontSize: 16, color: 'var(--sys-heading)' }}>بعد هالحركة</h3>
+          <h3 className="t16 heading">بعد هالحركة</h3>
           {p && f.amount.trim() ? (
             <>
               <p className="note">بعملة الحساب (<bdi dir="ltr">{p.baseCurrency}</bdi>): <b><bdi dir="ltr">{fig(p.baseValue, 2)}</bdi></b></p>

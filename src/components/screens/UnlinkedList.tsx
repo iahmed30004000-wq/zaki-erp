@@ -20,7 +20,7 @@ export function UnlinkedList({ rows, link, make }: {
   return (
     <div className="card">
       {rows.map((r) => (
-        <div key={r.productId} className="rowitem" style={{ flexWrap: 'wrap', alignItems: 'flex-start', padding: '12px 4px' }}>
+        <div key={r.productId} className="rowitem rowitem-wrap">
           <span className="grow">
             <b>{r.name}</b>
             <br />

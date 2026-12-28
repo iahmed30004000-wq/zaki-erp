@@ -40,7 +40,7 @@ function Row({ r, revoke }: { r: TokenRow; revoke: (id: string) => Promise<Token
   const [busy, start] = useTransition();
   const [msg, setMsg] = useState<TokenState>({});
   return (
-    <div className="rowitem" role="listitem" style={{ display: 'grid', gap: 6, opacity: r.revoked ? 0.55 : 1 }}>
+    <div className="rowitem stack-xs" role="listitem" data-dim={r.revoked ? 'true' : undefined}>
       <div className="rowitem rowitem-flat">
         <b className="grow">{r.name}</b>
         {r.revoked ? <span className="chip chip-bad">ملغي</span> : <span className="chip chip-ok">شغّال</span>}
@@ -49,7 +49,7 @@ function Row({ r, revoke }: { r: TokenRow; revoke: (id: string) => Promise<Token
       <button type="button" className="btn btn-ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'خبّي التفاصيل' : 'شو بيقدر يقرا؟'}</button>
       {open && (
         <div className="stack-sm">
-          <ul style={{ paddingInlineStart: 18 }}>
+          <ul className="indent">
             {r.scopes.map((s) => <li key={s}>{s}</li>)}
             {r.withCosts && <li>بيشوف الأسعار والكلف</li>}
           </ul>
@@ -68,7 +68,7 @@ function NewKey({ scopes, systems, canCosts, create, onClose }: { scopes: ScopeC
     return (
       <div className="stack">
         <p>مفتاح «{state.name}» جاهز. انسخه هلّق: ما رح تقدر تشوفه مرة ثانية.</p>
-        <p className="card" style={{ wordBreak: 'break-all', userSelect: 'all' }}><bdi dir="ltr" className="nw" style={{ whiteSpace: 'normal' }}>{state.key}</bdi></p>
+        <p className="card key-show"><bdi dir="ltr" className="nw wrap">{state.key}</bdi></p>
         <button type="button" className="btn" onClick={onClose}>نسخته، سكّر</button>
       </div>
     );
@@ -88,13 +88,13 @@ function NewKey({ scopes, systems, canCosts, create, onClose }: { scopes: ScopeC
       <fieldset className="fs stack-xs">
         <legend>شو بيقدر يقرا؟</legend>
         {scopes.map((s) => (
-          <label key={s.scope} className="rowitem" style={{ borderBottom: 0, padding: 0, minHeight: 44, opacity: s.money && !canCosts ? 0.5 : 1 }}>
+          <label key={s.scope} className="rowitem rowitem-flat rowitem-44 dim-off">
             <input type="checkbox" name="scope" value={s.scope} disabled={s.money && !canCosts} className="tick" />
             <span className="grow">{s.label}</span>
           </label>
         ))}
       </fieldset>
-      <label className="rowitem" style={{ borderBottom: 0, padding: 0, minHeight: 44, opacity: canCosts ? 1 : 0.5 }}>
+      <label className="rowitem rowitem-flat rowitem-44 dim-off">
         <input type="checkbox" name="costs" disabled={!canCosts} className="tick" />
         <span className="grow">بيشوف الأسعار والكلف كمان</span>
       </label>

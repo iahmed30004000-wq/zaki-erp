@@ -97,14 +97,14 @@ function Pending(p: { days: AdDay[]; canApprove: boolean; actions: { approve: Ac
         <section key={d.day} className="card" aria-label={d.day}>
           <div className="rowitem"><b className="grow">{ltr(d.day)}</b><span>{d.totals.map((t) => <span key={t.currency}>{ltr(fig(t.amount))} {ltr(t.currency)} </span>)}</span></div>
           {d.rows.map((r) => (
-            <div key={r.id} className="rowitem" style={{ alignItems: 'flex-start', gap: 10 }}>
-              {p.canApprove && <input type="checkbox" name="pick" value={r.id} disabled={!!r.issue} aria-label={`اختار ${r.campaign}`} style={{ width: 24, height: 24, marginTop: 8 }} />}
+            <div key={r.id} className="rowitem items-start">
+              {p.canApprove && <input type="checkbox" name="pick" value={r.id} disabled={!!r.issue} aria-label={`اختار ${r.campaign}`} className="tick tick-top" />}
               <span className="grow">
                 <b>{r.item ?? <span className="chip chip-dot chip-warn">بدّها ربط بمنتج</span>}</b>
                 <small className="note">{r.store} · {ltr(r.campaign)}{r.wallet ? <> · {r.wallet}</> : null}{r.source === 'OMS_MANUAL' || r.source === 'MANUAL' ? ' · بإيدك' : ''}</small>
                 {r.issue && r.needs === null && <small className="err">{r.issue}</small>}
                 {p.canApprove && (
-                  <span className="btn-row" style={{ marginTop: 6 }}>
+                  <span className="btn-row mt-xs">
                     {r.needs === 'PRODUCT' && <button type="button" className="btn" onClick={() => p.open({ kind: 'product', row: r })}>اربط بمنتج</button>}
                     {r.needs === 'ACCOUNT' && <button type="button" className="btn" onClick={() => p.open({ kind: 'account', row: r })}>اربط بحساب</button>}
                     <button type="button" className="btn btn-ghost" onClick={() => p.open({ kind: 'reject', row: r })}>ارفض</button>

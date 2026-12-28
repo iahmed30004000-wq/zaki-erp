@@ -47,7 +47,7 @@ export function ProfitScreen(p: {
 
       <section className="card hero" aria-label="الربح الحقيقي">
         <span className="note">الربح الحقيقي · {ltr(p.period.from === '1970-01-01' ? 'من البداية' : p.period.from)} {p.period.from === '1970-01-01' ? null : <>← {ltr(p.period.to)}</>}</span>
-        <b className="hero-fig" style={neg(p.real.real) ? { color: 'var(--sys-destructive)' } : undefined}>{ltr(fig(p.real.real))}</b>
+        <b className={neg(p.real.real) ? 'hero-fig neg' : 'hero-fig'}>{ltr(fig(p.real.real))}</b>
         <span className="hero-sub"><Explain steps={p.steps} /></span>
       </section>
       <NeedsRate note={p.real.needsRate} />
@@ -73,7 +73,7 @@ export function ProfitScreen(p: {
           {p.nodes.rows.map((r) => (
             <div key={r.nodeId} role="listitem" className="order-row">
               <span className="grow"><b>{r.name}</b><small className="note">إيراد {ltr(fig(r.income))} · كلفة {ltr(fig(r.cost))} · مصاريف {ltr(fig(r.expenses))}</small></span>
-              <span className="side-fig"><b style={neg(r.profit) ? { color: 'var(--sys-destructive)' } : undefined}>{ltr(fig(r.profit))}</b><Explain steps={p.nodeSteps[r.nodeId] ?? []} /></span>
+              <span className="side-fig"><b className={neg(r.profit) ? 'neg' : undefined}>{ltr(fig(r.profit))}</b><Explain steps={p.nodeSteps[r.nodeId] ?? []} /></span>
             </div>
           ))}
           {p.nodes.rest && (

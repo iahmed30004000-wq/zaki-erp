@@ -53,7 +53,7 @@ export function RoleKeys({ role, held, locked, save, reset, canReset }: {
       </div>
       {locked && <p className="note">دور المالك بيحمل كل الصلاحيات دايماً — ما بينقص منه شي، عشان النظام يضل إله مفتاح.</p>}
       {PERMISSION_GROUPS.map((g) => (
-        <fieldset key={g.key} className="perm-group" style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset key={g.key} className="perm-group fs">
           <legend><h3>{g.label}</h3></legend>
           {g.keys.map((k) => (
             <label key={k.key} className="check">

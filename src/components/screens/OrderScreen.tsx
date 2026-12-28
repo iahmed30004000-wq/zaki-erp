@@ -113,7 +113,7 @@ export function OrderScreen({ order, wallets, today, can, reasons = [], broke, c
           {order.costs === null && <p className="note">الكلف بتظهر لمين عنده صلاحية الأسعار.</p>}
           {order.costs?.map((c) => (
             <div key={c.id} className="stack-xs">
-              <p className="note" style={c.reversed ? { textDecoration: 'line-through' } : undefined}>{c.typeName}: {ltr(fig(c.amountBase))}{c.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(c.commissionBase))}</> : null} · {c.day}{c.reversed ? ' · انلغت' : ''}</p>
+              <p className="note" data-struck={c.reversed ? 'true' : undefined}>{c.typeName}: {ltr(fig(c.amountBase))}{c.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(c.commissionBase))}</> : null} · {c.day}{c.reversed ? ' · انلغت' : ''}</p>
               {open && can.cost && c.canReverse && <ReverseCost reverse={reverseCost.bind(null, c.id)} />}
             </div>
           ))}
@@ -311,8 +311,8 @@ function OfferSheet({ save, dismiss, onClose, onSaved }: { save: Act; dismiss: A
       <div className="stack">
         <p className="note">بتنكتب وصفة نسخة 1 من اللي انسحب (منه اللي رجّعته) على عدد القطع اللي طلعت. بعدها بتعدّلها بالسحب والإفلات.</p>
         {state.error && <p className="err" role="alert">{state.error}</p>}
-        <form action={act}><button className="btn btn-primary" type="submit" disabled={pending || pending2} style={{ width: '100%' }}>{pending ? 'لحظة…' : 'احفظها وصفة'}</button></form>
-        <form action={act2}><button className="btn btn-ghost" type="submit" disabled={pending || pending2} style={{ width: '100%' }}>مش هلّق</button></form>
+        <form action={act}><button className="btn btn-primary w100" type="submit" disabled={pending || pending2}>{pending ? 'لحظة…' : 'احفظها وصفة'}</button></form>
+        <form action={act2}><button className="btn btn-ghost w100" type="submit" disabled={pending || pending2}>مش هلّق</button></form>
       </div>
     </Sheet>
   );

@@ -46,7 +46,7 @@ export function EditItem({ item, categories, update, setActive }: {
               </select>
             </div>
             {item.alertLevel !== undefined && <div className="field"><label htmlFor="ei-alert">حد التنبيه «قرّبت تخلص» (فاضي = بلا حد)</label><input id="ei-alert" name="alertLevel" className="input" inputMode="decimal" dir="ltr" autoComplete="off" defaultValue={item.alertLevel} /></div>}
-            <label className="rowitem" style={{ borderBottom: 0 }}><input type="checkbox" name="isTest" defaultChecked={item.isTest} /> <span>صنف تجريبي (بيختفي من يومك العادي)</span></label>
+            <label className="rowitem no-rule"><input type="checkbox" name="isTest" defaultChecked={item.isTest} /> <span>صنف تجريبي (بيختفي من يومك العادي)</span></label>
             {state.error && <p className="err" role="alert">{state.error}</p>}
             <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'لحظة…' : 'احفظ'}</button>
           </form>
@@ -134,7 +134,7 @@ export function UsesChecklist({ products, toggle }: { products: { id: string; na
   return (
     <div>
       {products.map((p) => (
-        <label key={p.id} className="rowitem" style={{ minHeight: 48 }}>
+        <label key={p.id} className="rowitem h48">
           <input
             type="checkbox"
             checked={on.has(p.id)}

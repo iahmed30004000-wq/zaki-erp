@@ -92,7 +92,7 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
         <small className="note">{KIND_LABEL[r.kind as WalletKind]}{r.stores.length ? ` · ${r.stores.map((s) => s.name).join('، ')}` : ''}</small>
         {isBelowZero(r.balance) && <> <span className="chip chip-bad">{BELOW_ZERO_CHIP}</span></>}
       </Link>
-      <span style={{ textAlign: 'end' }}>{figure(r)}</span>
+      <span className="ta-end">{figure(r)}</span>
     </>
   );
   return (

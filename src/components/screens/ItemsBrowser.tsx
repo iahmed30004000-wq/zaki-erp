@@ -89,7 +89,7 @@ export function ItemsBrowser({ rows, query, initialView, units, categories, canE
         <button type="button" aria-pressed={query.tab === 'MATERIAL'} onClick={() => go({ tab: 'MATERIAL', sourcing: '', needsLink: false })}>مواد وإكسسوارات</button>
       </div>
       <form className="btn-row" onSubmit={(e) => { e.preventDefault(); go({ q: q.trim() }); }} role="search">
-        <input className="input grow" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="دوّر بالاسم أو الرمز" aria-label="دوّر بالاسم أو الرمز" style={{ flex: 1, minWidth: 0 }} />
+        <input className="input grow flex1" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="دوّر بالاسم أو الرمز" aria-label="دوّر بالاسم أو الرمز" />
         <button type="submit" className="btn">دوّر</button>
       </form>
       <FilterBar level={[]} chips={chips} onToggle={toggle} />

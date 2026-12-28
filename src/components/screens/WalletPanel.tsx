@@ -114,7 +114,7 @@ function EditSheet({ wallet, stores, countries, update, setActive, onClose }: {
         <fieldset className="field fs">
           <legend className="lbl">المتاجر اللي بتستعملها</legend>
           {stores.map((s) => (
-            <label key={s.id} className="rowitem" style={{ minHeight: 48 }}><input type="checkbox" name="storeIds" value={s.id} defaultChecked={wallet.storeIds.includes(s.id)} /> <span className="grow">{s.label}</span></label>
+            <label key={s.id} className="rowitem h48"><input type="checkbox" name="storeIds" value={s.id} defaultChecked={wallet.storeIds.includes(s.id)} /> <span className="grow">{s.label}</span></label>
           ))}
         </fieldset>
         {state.error && <p className="err" role="alert">{state.error}</p>}

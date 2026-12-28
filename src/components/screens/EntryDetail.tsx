@@ -26,7 +26,7 @@ export function EntryDetailButton({ title, lines, total }: { title: string; line
                 <span className="grow">
                   <b>{l.account}</b>
                   <br />
-                  <small className="note" dir="ltr" style={{ display: 'inline-block' }}>{l.amount} {l.currency} × {l.rate}</small>
+                  <small className="note iblock" dir="ltr">{l.amount} {l.currency} × {l.rate}</small>
                 </span>
                 <b dir="ltr">{l.base}</b>
               </div>

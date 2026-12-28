@@ -30,11 +30,11 @@ export function RateEditButton({ code, day, current, label, history, save }: {
         <Sheet title={`سعر ${code} لليوم`} onClose={() => setOpen(false)}>
           <RateForm code={code} day={day} current={current} save={save} done={() => setOpen(false)} />
           {history.length > 0 && (
-            <div style={{ borderTop: '1px solid var(--sys-border)', paddingTop: 12 }}>
-              <h3 style={{ fontSize: 15, marginBottom: 6 }}>الأيام اللي فاتت</h3>
+            <div className="split">
+              <h3 className="subhead">الأيام اللي فاتت</h3>
               {history.map((h) => (
                 <div className="rowitem" key={`${h.day}-${h.kind}`}>
-                  <span className="grow" dir="ltr" style={{ textAlign: 'start' }}>{h.day}</span>
+                  <span className="grow ta-start" dir="ltr">{h.day}</span>
                   <b dir="ltr">{h.rate}</b>
                   <span className="chip">{kindWord(h.kind)}</span>
                 </div>

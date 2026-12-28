@@ -223,7 +223,7 @@ export function ExpenseSheet({ wallets, tree, types, today, baseCurrency, action
           </div>
         </details>
         <section aria-label="وين بينزل هالمصروف" className="stack-sm">
-          <h3 style={{ fontSize: 16, color: 'var(--sys-heading)' }}>وين بينزل هالمصروف</h3>
+          <h3 className="t16 heading">وين بينزل هالمصروف</h3>
           {shown.preview && f.amount.trim() ? (
             shown.preview.baseAmount === null ? (
               <p className="note" role="status">⚠️ {shown.preview.pendingRate}</p>

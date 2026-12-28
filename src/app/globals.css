@@ -434,3 +434,71 @@ section.card[aria-label='المجموع'] .bigfig { font-size: 34px; }
 .rowitem.rowitem-44 { min-height: 44px; }
 /* `.order-row .grow` (gap 2) is more specific than `.stack-xs`: a difference line on the count review keeps its 6. */
 .order-row .grow.stack-xs { gap: 6px; }
+
+/*
+ * ── the rest of the hand-typed styles, named (28/12, step 3b): 83 → 8. What stays inline is a value only known at run
+ * time — a bar's width, a dragged line's place, a theme's own colours in its swatch, a tile's hue.
+ */
+/* layout */
+.min0 { min-width: 0; }
+.flex1 { flex: 1; min-width: 0; }
+.block { display: block; }
+.iblock { display: inline-block; }
+.self-end { align-self: end; }
+.items-start { align-items: flex-start; }
+.jstart { justify-content: flex-start; }
+.spread { display: flex; justify-content: space-between; gap: 8px; }
+.inline-sm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* the same, never wrapping: a counted line and its «شيل» stay on one row, the name wraps inside */
+.row-sm { display: flex; align-items: center; gap: 8px; }
+.gap-sm { gap: 8px; }
+.center { justify-items: center; text-align: center; }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.w100 { width: 100%; }
+.w-qty { width: 110px; flex: none; }
+.m0 { margin: 0; }
+.mt-xs { margin-top: 6px; }
+.pb { padding-bottom: 10px; }
+.pad-sm { padding: 12px; }
+.indent { padding-inline-start: 18px; }
+.h48 { min-height: 48px; }
+.h56 { min-height: 56px; }
+.h88 { min-height: 88px; }
+.no-rule { border-bottom: 0; }
+.rowitem.rowitem-wrap { flex-wrap: wrap; align-items: flex-start; padding: 12px 4px; }
+.tick-top { margin-top: 6px; }
+/* the bottom action of a long form stays above the phone's bottom bar */
+.sticky-action { position: sticky; bottom: calc(var(--bar-h) + 12px); }
+/* text: the class twice on purpose: it must beat `.card h2` (a tag under a class), as the inline style it replaced did */
+.ta-start { text-align: start; }
+.ta-end { text-align: end; }
+.t16.t16 { font-size: 16px; }
+.t17.t17 { font-size: 17px; }
+.t18.t18 { font-size: 18px; }
+.t20.t20 { font-size: 20px; }
+.heading.heading { color: var(--sys-heading); }
+.lead.lead { margin: 0; font-size: 18px; line-height: 1.6; }
+.subhead.subhead { font-size: 15px; margin-bottom: 6px; }
+.upper { text-transform: uppercase; }
+.pre { white-space: pre-wrap; }
+.wrap { white-space: normal; }
+/* a one-time code or key the person copies: selected whole on a tap, broken anywhere */
+.code-show { font-size: 18px; letter-spacing: 2px; user-select: all; }
+.key-show { word-break: break-all; user-select: all; }
+/* pieces */
+.btn-bare { text-align: start; background: none; border: 0; min-height: 48px; cursor: pointer; }
+.bar-track { display: block; height: 10px; border-radius: 6px; background: var(--sys-border); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 6px; background: var(--sys-primary); }
+.bar-fill.bar-fill-bad { background: var(--sys-destructive); }
+.swatch { display: flex; height: 44px; border-radius: 12px; overflow: hidden; border: 1px solid var(--sys-border); }
+/* a picture/file button: the real file input lies over it, invisible, so a tap anywhere opens the picker */
+.file-pick { position: relative; overflow: hidden; cursor: pointer; }
+.file-pick-input { position: absolute; inset: 0; opacity: 0; font-size: 16px; width: 100%; height: 100%; cursor: pointer; }
+/* chosen and off, said by the element's own state instead of a colour typed per screen */
+.card[role='radio'][aria-checked='true'] { outline: 2px solid var(--sys-primary); }
+.order-row[role='radio'][aria-checked='true'] { border-color: var(--sys-primary); }
+.dim-off:has(input:disabled) { opacity: .5; }
+[data-dim='true'] { opacity: .55; }
+[data-struck='true'] { text-decoration: line-through; }
+/* a figure below zero is red (twice, to beat `.hero-fig`'s own colour) */
+.neg.neg { color: var(--sys-destructive); }

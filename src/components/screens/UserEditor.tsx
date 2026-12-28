@@ -64,7 +64,7 @@ export function EditUserButton({ user, roles, update, setPassword }: {
       <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>عدّل</button>
       {open && (
         <Sheet title={user.name} onClose={() => setOpen(false)}>
-          <p className="note" dir="ltr" style={{ textAlign: 'start' }}>{user.email}</p>
+          <p className="note ta-start" dir="ltr">{user.email}</p>
           <form action={uAction} className="stack">
             <div className="field"><label htmlFor={`e-name-${user.id}`}>الاسم</label><input id={`e-name-${user.id}`} name="name" className="input" defaultValue={user.name} required /></div>
             <div className="field">
