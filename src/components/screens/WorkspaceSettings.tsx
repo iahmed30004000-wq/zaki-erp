@@ -27,7 +27,7 @@ export function WorkspaceSettings({ values, warehouses, boards, items, alerts, w
   const [state, act, pending] = useActionState<WsState, FormData>(save, {});
   return (
     <>
-      <form action={act} className="card" style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="card stack">
         {SWITCHES.map((s) => (
           <label key={s.field} className="rowitem" style={{ borderBottom: 0, padding: 0, minHeight: 44, alignItems: 'flex-start' }}>
             <input type="checkbox" name={s.field} defaultChecked={Boolean(values[s.name])} style={{ width: 22, height: 22, marginTop: 4 }} />
@@ -36,7 +36,7 @@ export function WorkspaceSettings({ values, warehouses, boards, items, alerts, w
         ))}
         <details>
           <summary>اللوحات والإعدادات</summary>
-          <div style={{ display: 'grid', gap: 14, marginTop: 12 }}>
+          <div className="stack mt">
             <p className="note">اكتب رقم اللوحة (من مدير المهمات) اللي بتنفتح فيها مهام كل مخزن. «الباقي» لأي مهمة مش تابعة لمخزن.</p>
             {[...warehouses, { id: 'default', name: 'الباقي' }].map((w) => (
               <div className="field" key={w.id}>
@@ -77,7 +77,7 @@ function Alerts({ items, alerts, saveAlert }: { items: { id: string; name: strin
   const [state, act, pending] = useActionState<WsState, FormData>(saveAlert, {});
   const [open, setOpen] = useState(false);
   return (
-    <section className="card" style={{ display: 'grid', gap: 10 }}>
+    <section className="card stack-sm">
       <h2 style={{ fontSize: 18 }}>حدود التنبيه</h2>
       <p className="note">لما يصير المتاح بصنف على الحد أو تحته، بيصير «قرّبت تخلص». بدون حد، الصنف بيتنبه بس لما يوصل صفر.</p>
       {alerts.length === 0 ? <p className="note">ما حطيت حد لأي صنف.</p> : (
@@ -94,7 +94,7 @@ function Alerts({ items, alerts, saveAlert }: { items: { id: string; name: strin
       )}
       <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'سكّر' : 'حط حد لصنف'}</button>
       {open && (
-        <form action={act} style={{ display: 'grid', gap: 10 }}>
+        <form action={act} className="stack-sm">
           <div className="field">
             <label htmlFor="al-item">الصنف</label>
             <select id="al-item" name="itemId" className="select">

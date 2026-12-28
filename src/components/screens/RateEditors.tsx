@@ -54,7 +54,7 @@ function RateForm({ code, day, current, save, done }: { code: string; day: strin
     return r;
   }, {});
   return (
-    <form action={action} style={{ display: 'grid', gap: 14 }}>
+    <form action={action} className="stack">
       <input type="hidden" name="code" value={code} />
       <div className="field">
         <label htmlFor={`r-day-${code}`}>اليوم</label>
@@ -100,7 +100,7 @@ function AddForm({ add, done }: { add: Act; done: () => void }) {
     return r;
   }, {});
   return (
-    <form action={action} style={{ display: 'grid', gap: 14 }}>
+    <form action={action} className="stack">
       <div className="field">
         <label htmlFor="c-code">رمز العملة (3 لـ5 أحرف)</label>
         <input id="c-code" name="code" className="input" required dir="ltr" maxLength={5} autoCapitalize="characters" autoComplete="off" />
@@ -124,7 +124,7 @@ export function ProviderButton({ hint, save, refresh, lastError, autoRating, sav
       {open && (
         <Sheet title="مصدر الأسعار التلقائي" onClose={() => setOpen(false)}>
           <p className="note">{hint ? `الرابط محفوظ ومخفي (آخره ${hint}). اكتب رابط جديد إذا بدك تغيّره.` : 'ما في رابط مكتوب. الأسعار بتنكتب بإيدك.'}</p>
-          <form action={sAction} style={{ display: 'grid', gap: 14 }}>
+          <form action={sAction} className="stack">
             <div className="field">
               <label htmlFor="p-url">رابط المصدر</label>
               <input id="p-url" name="url" className="input" type="password" dir="ltr" autoComplete="off" placeholder="https://" required />
@@ -133,14 +133,14 @@ export function ProviderButton({ hint, save, refresh, lastError, autoRating, sav
             {sState.ok && <p className="note" role="status">انحفظ</p>}
             <button className="btn btn-primary" type="submit" disabled={sPending}>احفظ الرابط</button>
           </form>
-          <form action={rAction} style={{ display: 'grid', gap: 10, borderTop: '1px solid var(--sys-border)', paddingTop: 14 }}>
+          <form action={rAction} className="stack-sm split">
             {lastError && <p className="err">{`آخر محاولة: ${lastError}`}</p>}
             {rState.error && <p className="err" role="alert">{rState.error}</p>}
             {rState.ok && <p className="note" role="status">{rState.note ?? 'تم'}</p>}
             <button className="btn" type="submit" disabled={rPending || !hint}>{rPending ? 'لحظة…' : 'جيب الأسعار هلق'}</button>
           </form>
-          <form action={aAction} style={{ display: 'grid', gap: 10, borderTop: '1px solid var(--sys-border)', paddingTop: 14 }}>
-            <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <form action={aAction} className="stack-sm split">
+            <label className="hrow">
               <input type="checkbox" name="on" defaultChecked={autoRating} />
               <span>سعّر الحركات المنتظرة بالسعر التلقائي</span>
             </label>
@@ -149,8 +149,8 @@ export function ProviderButton({ hint, save, refresh, lastError, autoRating, sav
             {aState.ok && <p className="note" role="status">{aState.note ?? 'انحفظ'}</p>}
             <button className="btn" type="submit" disabled={aPending}>احفظ</button>
           </form>
-          <form action={cAction} style={{ display: 'grid', gap: 10, borderTop: '1px solid var(--sys-border)', paddingTop: 14 }}>
-            <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <form action={cAction} className="stack-sm split">
+            <label className="hrow">
               <input type="checkbox" name="on" defaultChecked={carry.on} />
               <span>يوم بلا سعر (عطلة) بياخد آخر سعر معروف</span>
             </label>

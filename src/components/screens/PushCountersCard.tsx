@@ -15,7 +15,7 @@ export function PushCountersCard({ mode, save }: { mode: string; save: (prev: Li
   return (
     <details className="card">
       <summary>تبليغ عدّاد نظام الطلبات بحركات المخزون</summary>
-      <form action={action} style={{ display: 'grid', gap: 12, paddingTop: 10 }}>
+      <form action={action} className="stack pt">
         <div className="field">
           <label htmlFor="pc-mode">الوضع</label>
           <select id="pc-mode" name="mode" className="select" defaultValue={mode}>{CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>

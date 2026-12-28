@@ -21,7 +21,7 @@ function On({ begin, enable }: { begin: Begin; enable: Act }) {
       {!s.secret ? (
         <button type="button" className="btn" onClick={async () => setShown(await begin())}>شغّل الخطوة التانية</button>
       ) : (
-        <form action={action} style={{ display: 'grid', gap: 14 }}>
+        <form action={action} className="stack">
           <p className="note">افتح تطبيق المصادقة على جوالك وأضف حساب بالإدخال اليدوي بهالمفتاح، بعدين اكتب الرمز اللي بيطلعلك.</p>
           <p><b dir="ltr" className="nw" style={{ fontSize: 18, letterSpacing: 2, userSelect: 'all' }}>{s.secret.replace(/(.{4})/g, '$1 ').trim()}</b></p>
           <input type="hidden" name="secret" value={s.secret} />
@@ -44,7 +44,7 @@ function Off({ disable }: { disable: Act }) {
       <p><span className="chip chip-ok">شغّالة</span></p>
       <details>
         <summary>طفّيها</summary>
-        <form action={action} style={{ display: 'grid', gap: 14, paddingTop: 10 }}>
+        <form action={action} className="stack pt">
           <p className="note">لازم كلمة المرور ورمز حالي من التطبيق. بعدها بتنسجّل خروج من كل الأجهزة.</p>
           <div className="field"><label htmlFor="sc-pw">كلمة المرور</label><input id="sc-pw" name="password" type="password" className="input" autoComplete="current-password" required /></div>
           <div className="field"><label htmlFor="sc-c2">الرمز من التطبيق</label><input id="sc-c2" name="code" className="input" inputMode="numeric" dir="ltr" autoComplete="one-time-code" required /></div>

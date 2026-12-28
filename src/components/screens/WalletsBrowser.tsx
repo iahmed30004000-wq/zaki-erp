@@ -78,7 +78,7 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
     </span>
   );
   const card = (r: WalletRow) => (
-    <Link className="card wallet-card" href={`/money/wallets/${r.id}`} style={{ display: 'grid', gap: 8 }}>
+    <Link className="card wallet-card stack-sm" href={`/money/wallets/${r.id}`}>
       <h2>{r.name}</h2>
       {figure(r)}
       {chipsOf(r)}
@@ -97,7 +97,7 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
   );
   return (
     <>
-      <section className="card" aria-label="المجموع" style={{ display: 'grid', gap: 6 }}>
+      <section className="card stack-xs" aria-label="المجموع">
         <p className="note">{filtered ? (query.level === 'store' ? 'حركة المتجر على المحافظ' : 'حركة البلد على المحافظ') : 'مجموع المحافظ'} · بعملة الأساس <bdi dir="ltr">{totals.baseCurrency}</bdi></p>
         <p className="bigfig"><bdi dir="ltr">{formatDecimalString(totals.base, 2)}</bdi></p>
         {totals.perCurrency.length > 0 && (
@@ -133,7 +133,7 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
       )}
       {menu && (
         <Sheet title="شو بدك تسجّل؟" onClose={() => setMenu(false)}>
-          <div style={{ display: 'grid', gap: 10 }}>
+          <div className="stack-sm">
             {canManage && <button type="button" className="btn" onClick={() => { setMenu(false); setSheet('wallet'); }}>محفظة جديدة</button>}
             {canMove && <button type="button" className="btn" disabled={walletOpts.length === 0} onClick={() => { setMenu(false); setSheet('move'); }}>حركة جديدة</button>}
           </div>

@@ -19,11 +19,11 @@ let nextKey = 1;
 export function CostLines({ lines, wallets, onChange, idPrefix, openingCurrency }: { lines: Line[]; wallets: WalletChoice[]; onChange: (l: Line[]) => void; idPrefix: string; openingCurrency?: string }) {
   const set = (key: number, patch: Partial<Line>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div className="stack">
       {lines.map((l, i) => {
         const w = openingCurrency ? { currencyCode: openingCurrency } : wallets.find((x) => x.id === l.walletId);
         return (
-          <div key={l.key} className="card" style={{ display: 'grid', gap: 10 }}>
+          <div key={l.key} className="card stack-sm">
             <ListPicker list="cost-types" label="نوع الكلفة" value={l.costTypeId} onChange={(id) => set(l.key, { costTypeId: id })} />
             <div className="field">
               <label htmlFor={`${idPrefix}-a-${l.key}`}>المبلغ {w ? <>({ltr(w.currencyCode)})</> : null}</label>
@@ -39,7 +39,7 @@ export function CostLines({ lines, wallets, onChange, idPrefix, openingCurrency 
                 </div>
                 <details>
                   <summary>عمولة</summary>
-                  <div className="field" style={{ marginTop: 8 }}>
+                  <div className="field mt">
                     <label htmlFor={`${idPrefix}-c-${l.key}`}>العمولة (بتنضاف على كلفة الصنف)</label>
                     <input id={`${idPrefix}-c-${l.key}`} className="input" inputMode="decimal" dir="ltr" autoComplete="off" value={l.commission} onChange={(e) => set(l.key, { commission: e.target.value })} />
                   </div>
@@ -122,7 +122,7 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
 
   if (state.ok) {
     return (
-      <div className="card" role="status" style={{ display: 'grid', gap: 10 }}>
+      <div className="card stack-sm" role="status">
         <h2>انحفظت الدفعة <bdi dir="ltr">{state.number}</bdi></h2>
         <p className="note">بتلاقيها بتبويب «الدفعات» عند الصنف، والحركة بسجل «حركات المخزون».</p>
         <div className="btn-row"><a className="btn" href="/stock/receive">استلام دفعة ثانية</a><Link className="btn btn-ghost" href="/stock/items">رجوع للأصناف</Link></div>
@@ -131,9 +131,9 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
   }
 
   return (
-    <form action={act} style={{ display: 'grid', gap: 16 }}>
+    <form action={act} className="stack">
       {initial && <input type="hidden" name="draftId" value={initial.draftId} />}
-      <section className="card" aria-label="شو استلمنا" style={{ display: 'grid', gap: 12 }}>
+      <section className="card stack" aria-label="شو استلمنا">
         <h2>شو استلمنا</h2>
         <div className="field">
           <label htmlFor="rc-item">الصنف</label>
@@ -155,7 +155,7 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
       </section>
 
       {variants && (
-        <section className="card" aria-label="الألوان والمقاسات" style={{ display: 'grid', gap: 12 }}>
+        <section className="card stack" aria-label="الألوان والمقاسات">
           <h2>الألوان والمقاسات</h2>
           <p className="note">وزّع العدد على الألوان والمقاسات. المجموع لازم يطلع مثل عدد الدفعة.</p>
           {variants.length === 0 && <p className="err">هالصنف ما إلو ألوان ولا مقاسات — أضفها من صفحة الصنف.</p>}
@@ -171,7 +171,7 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
         </section>
       )}
 
-      <section className="card" aria-label="التكاليف" style={{ display: 'grid', gap: 12 }}>
+      <section className="card stack" aria-label="التكاليف">
         <h2>التكاليف</h2>
         {!canPrice ? (
           <p className="note">سعر الدفعة بينكتب من الشخص المسؤول عن الأسعار. بتنحفظ هلق «بدون سعر».</p>
@@ -190,12 +190,12 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
                 <CostLines lines={lines} wallets={wallets} onChange={setLines} idPrefix="rc" openingCurrency={opening ? baseCurrency : undefined} />
                 <div className="btn-row"><button type="button" className="btn btn-ghost" onClick={() => setLines((l) => [...l, emptyLine(wallets[0]?.id ?? '')])}>+ كلفة ثانية</button></div>
                 {p && p.unitCost && (
-                  <div className="card" role="status" aria-live="polite" style={{ display: 'grid', gap: 6 }}>
+                  <div className="card stack-xs" role="status" aria-live="polite">
                     <span className="note">كلفة القطعة</span>
                     <span className="bigfig">{ltr(fig(p.unitCost, 6))} {ltr(p.baseCurrency)}</span>
                     <details>
                       <summary>كيف انحسب؟</summary>
-                      <div style={{ display: 'grid', gap: 4, paddingTop: 8 }}>
+                      <div className="stack-xs pt">
                         {p.lines.map((l, i) => <p key={i} className="note">{l.label}: {ltr(fig(l.amountBase, 3))}{l.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(l.commissionBase, 3))}</> : null}</p>)}
                         <p className="note">المجموع {ltr(fig(p.total, 3))} ÷ العدد {ltr(fig(p.qty))} = {ltr(fig(p.unitCost, 6))}</p>
                       </div>
@@ -214,7 +214,7 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
         <input type="hidden" name="opening" value={opening && !noPrice && canPrice && canOpening ? '1' : ''} />
       </section>
 
-      <section className="card" aria-label="الإثبات" style={{ display: 'grid', gap: 12 }}>
+      <section className="card stack" aria-label="الإثبات">
         <h2>إثبات الاستلام</h2>
         <div className="field">
           <span>صورة الفاتورة أو البضاعة</span>

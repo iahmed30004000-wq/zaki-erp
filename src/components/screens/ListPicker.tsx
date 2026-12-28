@@ -72,7 +72,7 @@ function ExtraFields({ fields, submit, busy }: { fields: FieldDef[]; submit: (ex
   }, [fields]);
   return (
     <form
-      style={{ display: 'grid', gap: 14 }}
+      className="stack"
       onSubmit={(e) => {
         e.preventDefault();
         submit(values);

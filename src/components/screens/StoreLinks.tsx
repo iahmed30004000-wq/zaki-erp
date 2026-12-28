@@ -53,7 +53,7 @@ function EditLinks({ row, warehouses, save, onClose }: { row: StoreLinkRow; ware
   const free = warehouses.filter((w) => !ids.includes(w.id));
   return (
     <Sheet title={row.storeName} onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">المخزن الأول بالقائمة هو الأول بالأولوية. المصاريف اللي بتنزل على المخزن بتنقسم على متاجره حسب هالربط.</p>
         {ids.length === 0 ? <p className="note">المتجر مو مربوط بأي مخزن.</p> : (
           <div className="card" role="list">

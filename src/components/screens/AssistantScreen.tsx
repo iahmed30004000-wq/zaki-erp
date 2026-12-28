@@ -16,7 +16,7 @@ export function AssistantScreen({ ready, linked, canDecide, ask }: {
   return (
     <>
       {!linked && <p className="note" role="status">ما في مزوّد ذكاء مربوط — الأرقام والشرح شغّالين عادي.</p>}
-      <form action={act} style={{ display: 'grid', gap: 12 }}>
+      <form action={act} className="stack">
         <div className="field">
           <label htmlFor="as-q">سؤالك</label>
           <textarea id="as-q" name="question" className="input" rows={3} maxLength={600} placeholder="اكتب سؤالك هون" style={{ minHeight: 88 }} />
@@ -28,14 +28,14 @@ export function AssistantScreen({ ready, linked, canDecide, ask }: {
       </form>
       {state.error && <p className="err" role="alert"><Ltr text={state.error} /></p>}
       {state.text && (
-        <section className="card" aria-label="الجواب" style={{ display: 'grid', gap: 10 }}>
+        <section className="card stack-sm" aria-label="الجواب">
           {state.asked && <p className="note"><Ltr text={state.asked} /></p>}
           <p style={{ whiteSpace: 'pre-wrap' }}><Ltr text={state.text} /></p>
           {state.sources && state.sources.length > 0 && (
-            <div style={{ display: 'grid', gap: 4 }}>
+            <div className="stack-xs">
               <b>من وين الأرقام؟</b>
               {state.sources.map((f, i) => (
-                <div key={i} className="rowitem" style={{ borderBottom: 0, padding: 0, minHeight: 44 }}>
+                <div key={i} className="rowitem rowitem-flat rowitem-44">
                   <span className="grow"><Ltr text={f.label} />: <bdi dir="ltr" className="nw">{f.value}</bdi></span>
                   <Explain title={f.label} steps={[f.formula]} />
                 </div>
@@ -43,7 +43,7 @@ export function AssistantScreen({ ready, linked, canDecide, ask }: {
             </div>
           )}
           {state.proposals && state.proposals.length > 0 && (
-            <div style={{ display: 'grid', gap: 6 }}>
+            <div className="stack-xs">
               <b>اقتراح انضاف لصندوق الموافقات</b>
               {state.proposals.map((p) => <p key={p.id} className="note"><Ltr text={p.sentence} /></p>)}
               {canDecide && <Link href="/ai/inbox" className="btn btn-ghost">افتح صندوق الموافقات</Link>}

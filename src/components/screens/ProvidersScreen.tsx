@@ -43,8 +43,8 @@ function Row({ r, first, last, move, test, onEdit }: { r: ProviderRow; first: bo
   const [msg, setMsg] = useState<ProviderState>({});
   const s = STATE[r.state];
   return (
-    <div className="rowitem" role="listitem" style={{ display: 'grid', gap: 6 }}>
-      <div className="rowitem" style={{ borderBottom: 0, padding: 0 }}>
+    <div className="rowitem stack-xs" role="listitem">
+      <div className="rowitem rowitem-flat">
         <button type="button" className="btn btn-ghost btn-icon" aria-label="لفوق" disabled={busy || first} onClick={() => start(async () => { await move(r.id, -1); })}><Icon name="arrow-up" /></button>
         <button type="button" className="btn btn-ghost btn-icon" aria-label="لتحت" disabled={busy || last} onClick={() => start(async () => { await move(r.id, 1); })}><Icon name="arrow-down" /></button>
         <b className="grow"><bdi dir="ltr" className="nw">{r.name}</bdi></b>
@@ -52,7 +52,7 @@ function Row({ r, first, last, move, test, onEdit }: { r: ProviderRow; first: bo
       </div>
       <button type="button" className="btn btn-ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'خبّي التفاصيل' : 'التفاصيل'}</button>
       {open && (
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div className="stack-sm">
           <dl className="kv">
             <div><dt>الموديل</dt><dd><bdi dir="ltr" className="nw">{r.model}</bdi></dd></div>
             <div><dt>المفتاح</dt><dd>{r.hasKey ? <>محفوظ <bdi dir="ltr" className="nw">…{r.keyHint}</bdi></> : 'مو مكتوب'}</dd></div>
@@ -74,7 +74,7 @@ function Row({ r, first, last, move, test, onEdit }: { r: ProviderRow; first: bo
 function Form({ row, kinds, save, onDone }: { row: ProviderRow | null; kinds: { kind: string; label: string }[]; save: (prev: ProviderState, fd: FormData) => Promise<ProviderState>; onDone: () => void }) {
   const [state, act, pending] = useActionState<ProviderState, FormData>(async (p, fd) => { const r = await save(p, fd); if (r.ok) onDone(); return r; }, {});
   return (
-    <form action={act} style={{ display: 'grid', gap: 14 }}>
+    <form action={act} className="stack">
       {row && <input type="hidden" name="id" value={row.id} />}
       <div className="field"><label htmlFor="pv-name">الاسم</label><input id="pv-name" name="name" className="input" defaultValue={row?.name ?? ''} autoComplete="off" required /></div>
       <div className="field"><label htmlFor="pv-kind">النوع</label>
@@ -84,8 +84,8 @@ function Form({ row, kinds, save, onDone }: { row: ProviderRow | null; kinds: { 
       <div className="field"><label htmlFor="pv-url">العنوان (للأنواع اللي بتحتاجه)</label><input id="pv-url" name="url" className="input" dir="ltr" placeholder={row?.hasUrl ? 'محفوظ — اتركه فاضي لتبقيه' : 'https://…'} autoComplete="off" /></div>
       <div className="field"><label htmlFor="pv-key">المفتاح</label><input id="pv-key" name="key" type="password" className="input" dir="ltr" placeholder={row?.hasKey ? `محفوظ …${row.keyHint ?? ''} — اتركه فاضي لتبقيه` : ''} autoComplete="off" /></div>
       <div className="field"><label htmlFor="pv-budget">ميزانية الشهر (بآلاف التوكن؛ صفر = بلا حد)</label><input id="pv-budget" name="budget" className="input" inputMode="numeric" defaultValue={row?.budgetK ?? 0} /></div>
-      <label className="rowitem" style={{ borderBottom: 0, padding: 0, minHeight: 44 }}><input type="checkbox" name="isLocal" defaultChecked={row?.isLocal ?? false} style={{ width: 22, height: 22 }} /><span className="grow">محلّي (على جهازك أو شبكتك)</span></label>
-      <label className="rowitem" style={{ borderBottom: 0, padding: 0, minHeight: 44 }}><input type="checkbox" name="enabled" defaultChecked={row?.enabled ?? true} style={{ width: 22, height: 22 }} /><span className="grow">شغّال</span></label>
+      <label className="rowitem rowitem-flat rowitem-44"><input type="checkbox" name="isLocal" defaultChecked={row?.isLocal ?? false} className="tick" /><span className="grow">محلّي (على جهازك أو شبكتك)</span></label>
+      <label className="rowitem rowitem-flat rowitem-44"><input type="checkbox" name="enabled" defaultChecked={row?.enabled ?? true} className="tick" /><span className="grow">شغّال</span></label>
       {state.error && <p className="err" role="alert">{state.error}</p>}
       <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'احفظ'}</button>
     </form>

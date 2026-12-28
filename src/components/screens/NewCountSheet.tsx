@@ -14,7 +14,7 @@ export function NewCountSheet({ warehouses, today, action }: { warehouses: { id:
       <div className="btn-row"><button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>ورقة جرد جديدة</button></div>
       {open && (
         <Sheet title="ورقة جرد جديدة" onClose={() => setOpen(false)}>
-          <form action={act} style={{ display: 'grid', gap: 14 }}>
+          <form action={act} className="stack">
             <div className="field">
               <label htmlFor="ns-wh">أي مخزن؟</label>
               <select id="ns-wh" name="warehouseId" className="select" defaultValue={warehouses.length === 1 ? warehouses[0]!.id : ''} required>

@@ -62,11 +62,11 @@ export function SplitLines({ rows, deep = false }: { rows: TreeRow[]; deep?: boo
   const groups = order.map((l) => ({ level: l, rows: rows.filter((r) => r.level === l) })).filter((g) => g.rows.length);
   if (groups.length === 0) return <p className="note">ما في شي تحت هالمستوى ينقسم عليه: المبلغ بيضل هون.</p>;
   return (
-    <div style={{ display: 'grid', gap: 10 }}>
+    <div className="stack-sm">
       {groups.map((g, i) => (
         <details key={g.level} open={deep || i < 2}>
           <summary>{LEVEL_WORD[g.level]} ({g.rows.length})</summary>
-          <div className="card" role="list" style={{ marginTop: 8 }}>
+          <div className="card mt" role="list">
             {g.rows.map((r) => (
               <div key={`${r.level}:${r.nodeId}:${r.parentId ?? ''}`} className="mv-row" role="listitem">
                 <div className="mv-main">
@@ -134,7 +134,7 @@ export function ExpenseSheet({ wallets, tree, types, today, baseCurrency, action
 
   return (
     <Sheet title={title} onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <ListPicker list="expense-types" label="نوع المصروف" value={f.typeId} onChange={pickType} name="expenseTypeId" required />
         <div className="field">
           <label htmlFor="ne-amount">المبلغ {wallet ? <>(<bdi dir="ltr">{wallet.currencyCode}</bdi>)</> : null}</label>
@@ -203,7 +203,7 @@ export function ExpenseSheet({ wallets, tree, types, today, baseCurrency, action
           kids.length === 0 ? (
             <p className="note">ما في تحت هالمستوى شي ينقسم عليه، اختار طريقة غير النسب.</p>
           ) : (
-            <div className="card" style={{ display: 'grid', gap: 10 }}>
+            <div className="card stack-sm">
               {kids.map((k) => (
                 <div key={k.node.id} className="field">
                   <label htmlFor={`ne-p-${k.node.id}`}>{k.node.name} (٪)</label>
@@ -217,12 +217,12 @@ export function ExpenseSheet({ wallets, tree, types, today, baseCurrency, action
         <div className="field"><label htmlFor="ne-day">اليوم</label><input id="ne-day" name="day" type="date" className="input" value={f.day} max={today} required onChange={(e) => set({ day: e.target.value })} /></div>
         <details>
           <summary>عمولة وملاحظة</summary>
-          <div style={{ display: 'grid', gap: 14, marginTop: 12 }}>
+          <div className="stack mt">
             <div className="field"><label htmlFor="ne-comm">عمولة المحفظة (اختياري)</label><input id="ne-comm" name="commission" className="input" inputMode="decimal" dir="ltr" autoComplete="off" value={f.commission} onChange={(e) => set({ commission: e.target.value })} /></div>
             <div className="field"><label htmlFor="ne-note">ملاحظة</label><input id="ne-note" name="note" className="input" autoComplete="off" value={f.note} onChange={(e) => set({ note: e.target.value })} /></div>
           </div>
         </details>
-        <section aria-label="وين بينزل هالمصروف" style={{ display: 'grid', gap: 8 }}>
+        <section aria-label="وين بينزل هالمصروف" className="stack-sm">
           <h3 style={{ fontSize: 16, color: 'var(--sys-heading)' }}>وين بينزل هالمصروف</h3>
           {shown.preview && f.amount.trim() ? (
             shown.preview.baseAmount === null ? (

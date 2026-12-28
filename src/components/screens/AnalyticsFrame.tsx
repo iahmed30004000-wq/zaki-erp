@@ -81,9 +81,9 @@ export function Bars({ title, rows }: { title: string; rows: { key: string; labe
   return (
     <section className="card" aria-label={title}>
       <h2>{title}</h2>
-      <div role="img" aria-label={`${title}: ${rows.map((r) => `${r.label} ${r.text ?? fig(r.value)}`).join('، ')}`} style={{ display: 'grid', gap: 10 }}>
+      <div role="img" aria-label={`${title}: ${rows.map((r) => `${r.label} ${r.text ?? fig(r.value)}`).join('، ')}`} className="stack-sm">
         {rows.map((r, i) => (
-          <div key={r.key} style={{ display: 'grid', gap: 4 }}>
+          <div key={r.key} className="stack-xs">
             <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</span><b>{ltr(r.text ?? fig(r.value))}</b></span>
             <span aria-hidden="true" style={{ display: 'block', height: 10, borderRadius: 6, background: 'var(--sys-border)' }}>
               <span style={{ display: 'block', height: '100%', width: `${widths[i]}%`, borderRadius: 6, background: r.value.startsWith('-') ? 'var(--sys-destructive)' : 'var(--sys-primary)' }} />
@@ -99,8 +99,8 @@ export function Bars({ title, rows }: { title: string; rows: { key: string; labe
 export function Behind({ summary, formula, children }: { summary: string; formula: string[]; children: ReactNode }) {
   return (
     <details className="card">
-      <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>{summary}</summary>
-      <div style={{ display: 'grid', gap: 12, paddingTop: 8 }}>
+      <summary className="hrow">{summary}</summary>
+      <div className="stack pt">
         {children}
         <div aria-label="المعادلة"><b>المعادلة</b><ol>{formula.map((f, i) => <li key={i}>{f}</li>)}</ol></div>
       </div>

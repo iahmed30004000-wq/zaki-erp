@@ -42,7 +42,7 @@ export function CapitalScreen(p: {
       </div>
       {p.warehouses.length > 0 && (
         <details className="note">
-          <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>{p.warehouseId ? `مخزن: ${p.warehouses.find((w) => w.id === p.warehouseId)?.name ?? ''}` : 'حسب مخزن (بضاعة بس)'}</summary>
+          <summary className="hrow">{p.warehouseId ? `مخزن: ${p.warehouses.find((w) => w.id === p.warehouseId)?.name ?? ''}` : 'حسب مخزن (بضاعة بس)'}</summary>
           <div className="chips" role="group" aria-label="المخزن">{p.warehouses.map((w) => <span key={w.id}>{chip(w.name, { warehouse: w.id }, p.warehouseId === w.id)}</span>)}</div>
         </details>
       )}

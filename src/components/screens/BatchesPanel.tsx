@@ -43,7 +43,7 @@ export function BatchesPanel({ rows, baseCurrency, wallets, today, canAddCost, a
           </div>
           <details>
             <summary>تفاصيل</summary>
-            <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
+            <div className="stack-xs pt">
               {b.supplierName && <p className="note">من: {b.supplierName}</p>}
               <p className="note">استلام: {b.receivedAt.slice(0, 10)}</p>
               {b.variants.length > 0 && <p className="note">{b.variants.map((v) => `${v.label}: ${fig(v.qtyOnHand)}`).join(' · ')}</p>}
@@ -99,12 +99,12 @@ function CostSheet({ row, wallets, today, action, onClose }: { row: BatchRow; wa
   const w = wallets.find((x) => x.id === walletId);
   return (
     <Sheet title={`أضف كلفة على ${row.number}`} onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">الكلفة بتنوزّع على القطع اللي ضلت ({fig(row.qtyOnHand)}). القطع اللي طلعت قبل بتضل بكلفتها.</p>
         <ListPicker list="cost-types" label="نوع الكلفة" value={type} onChange={setType} name="costTypeId" required />
         <div className="field"><label htmlFor="ac-amount">المبلغ {w ? <>({ltr(w.currencyCode)})</> : null}</label><input id="ac-amount" name="amount" className="input" inputMode="decimal" dir="ltr" required autoComplete="off" /></div>
         <div className="field"><label htmlFor="ac-wallet">انحسب من محفظة</label><select id="ac-wallet" name="walletId" className="select" value={walletId} onChange={(e) => setWalletId(e.target.value)} required>{wallets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>
-        <details><summary>عمولة</summary><div className="field" style={{ marginTop: 8 }}><label htmlFor="ac-comm">العمولة</label><input id="ac-comm" name="commission" className="input" inputMode="decimal" dir="ltr" autoComplete="off" /></div></details>
+        <details><summary>عمولة</summary><div className="field mt"><label htmlFor="ac-comm">العمولة</label><input id="ac-comm" name="commission" className="input" inputMode="decimal" dir="ltr" autoComplete="off" /></div></details>
         <DayField id="ac-day" today={today} />
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'أضف الكلفة'}</button>
@@ -119,7 +119,7 @@ function PriceSheet({ row, wallets, today, action, onClose }: { row: BatchRow; w
   const [lines, setLines] = useState<Line[]>(() => [emptyLine(wallets[0]?.id ?? '')]);
   return (
     <Sheet title={`سعر ${row.number}`} onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">السعر الأول بينكتب مرة وحدة. بعده أي تغيير بيكون تصحيح برقم وسبب.</p>
         <CostLines lines={lines} wallets={wallets} onChange={setLines} idPrefix="pr" />
         <div className="btn-row"><button type="button" className="btn btn-ghost" onClick={() => setLines((l) => [...l, emptyLine(wallets[0]?.id ?? '')])}>+ كلفة ثانية</button></div>
@@ -139,7 +139,7 @@ function FixSheet({ row, wallets, today, action, onClose }: { row: BatchRow; wal
   const w = wallets.find((x) => x.id === walletId);
   return (
     <Sheet title={`صحّح سعر ${row.number}`} onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">اكتب الفرق: بالموجب لو كلّفت أكتر، وبالسالب لو كلّفت أقل. بيوصل للقطع اللي ضلت، وحصة اللي طلع بتنكتب فرق سعر.</p>
         <div className="field"><label htmlFor="fx-amount">الفرق {w ? <>({ltr(w.currencyCode)})</> : null}</label><input id="fx-amount" name="amount" className="input" inputMode="decimal" dir="ltr" required autoComplete="off" /></div>
         <div className="field"><label htmlFor="fx-wallet">المحفظة</label><select id="fx-wallet" name="walletId" className="select" value={walletId} onChange={(e) => setWalletId(e.target.value)} required>{wallets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>

@@ -415,3 +415,22 @@ section.card[aria-label='المجموع'] .bigfig { font-size: 34px; }
 }
 /* a square button that only holds an icon (the up/down of an ordered list): 44 px, no side padding, so a row of them and a name and a chip fit 360 px */
 .btn-icon { min-width: 44px; min-height: 44px; padding: 0; flex: none; }
+
+/*
+ * ── the spacing scale (28/12, «منظّم أكتر»): three steps instead of seven hand-typed gaps (4·6·8·10·12·14·16) ──
+ * Last in the sheet on purpose: they replaced inline styles, so they must win over a component's own gap the same way.
+ * A new screen uses these; `tests/guards/inline-styles.test.ts` stops inline styles from growing back.
+ */
+.stack { display: grid; gap: 14px; }
+.stack-sm { display: grid; gap: 8px; }
+.stack-xs { display: grid; gap: 6px; }
+.pt { padding-top: 10px; }
+.mt { margin-top: 10px; }
+.split { border-top: 1px solid var(--sys-border); padding-top: 14px; }
+.hrow { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.tick { width: 22px; height: 22px; accent-color: var(--sys-primary); flex: none; }
+.fs { border: 0; padding: 0; margin: 0; min-width: 0; }
+.rowitem.rowitem-flat { border-bottom: 0; padding: 0; }
+.rowitem.rowitem-44 { min-height: 44px; }
+/* `.order-row .grow` (gap 2) is more specific than `.stack-xs`: a difference line on the count review keeps its 6. */
+.order-row .grow.stack-xs { gap: 6px; }

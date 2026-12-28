@@ -31,7 +31,7 @@ export function MovementList({ rows, currencyCode, storeNames, countryNames, can
             {r.reversed && <span className="chip chip-warn">معكوسة</span>}
             <details>
               <summary>تفاصيل</summary>
-              <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
+              <div className="stack-xs pt">
                 <p className="note">الرصيد بعدها: <bdi dir="ltr">{fig(r.balanceAfter)} {currencyCode}</bdi></p>
                 {r.storeId && <p className="note">المتجر: {storeNames[r.storeId] ?? '—'}</p>}
                 {r.countryId && <p className="note">البلد: {countryNames[r.countryId] ?? '—'}</p>}
@@ -56,7 +56,7 @@ function ReverseSheet({ entryId, reverse, onClose }: { entryId: string; reverse:
   }, {});
   return (
     <Sheet title="عكس الحركة" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">بتضل الحركة الأصلية ظاهرة ومشطوبة، وبتنكتب حركة عكسية ورا سبب. ما في حذف.</p>
         <div className="field"><label htmlFor="rv-reason">ليش؟</label><input id="rv-reason" name="reason" className="input" required autoComplete="off" /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}

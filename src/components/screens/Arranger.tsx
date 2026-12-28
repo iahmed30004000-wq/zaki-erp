@@ -46,7 +46,7 @@ export function Arranger({ entries, initial, save, reset, withSlots = false, res
   };
 
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
+    <div className="stack">
       <ul className="arr">
         {order.map((id, i) => (
           <li key={id} data-hidden={hidden.includes(id)}>

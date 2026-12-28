@@ -21,7 +21,7 @@ export function NameSheetButton({ label, title, action }: { label: string; title
       <button type="button" className="btn" onClick={() => setOpen(true)}>{label}</button>
       {open && (
         <Sheet title={title} onClose={() => setOpen(false)}>
-          <form action={act} style={{ display: 'grid', gap: 14 }}>
+          <form action={act} className="stack">
             <div className="field"><label htmlFor="rname">الاسم</label><input id="rname" name="name" className="input" required autoFocus /></div>
             {state.error && <p className="err" role="alert">{state.error}</p>}
             <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'تمام'}</button>
@@ -46,7 +46,7 @@ export function RoleKeys({ role, held, locked, save, reset, canReset }: {
   const [pending, start] = useTransition();
   const toggle = (k: string) => { setKeys((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k])); setMsg(null); };
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
+    <div className="stack">
       <div className="field">
         <label htmlFor="role-name">اسم الدور</label>
         <input id="role-name" className="input" value={name} onChange={(e) => { setName(e.target.value); setMsg(null); }} />
