@@ -86,7 +86,7 @@ export function Bars({ title, rows }: { title: string; rows: { key: string; labe
           <div key={r.key} style={{ display: 'grid', gap: 4 }}>
             <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</span><b>{ltr(r.text ?? fig(r.value))}</b></span>
             <span aria-hidden="true" style={{ display: 'block', height: 10, borderRadius: 6, background: 'var(--sys-border)' }}>
-              <span style={{ display: 'block', height: '100%', width: `${widths[i]}%`, borderRadius: 6, background: r.value.startsWith('-') ? 'var(--sys-danger, #b3261e)' : 'var(--sys-primary)' }} />
+              <span style={{ display: 'block', height: '100%', width: `${widths[i]}%`, borderRadius: 6, background: r.value.startsWith('-') ? 'var(--sys-destructive)' : 'var(--sys-primary)' }} />
             </span>
           </div>
         ))}

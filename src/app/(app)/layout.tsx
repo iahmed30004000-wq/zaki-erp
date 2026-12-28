@@ -16,7 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="shell">
       <SideMenu items={items.map(strip)} groups={NAV_GROUPS} who={who} />
       <div style={{ minWidth: 0 }}>
-        <PhoneBars bottom={bottom.map(strip)} all={items.map(strip)} who={who} />
+        <PhoneBars bottom={bottom.map(strip)} all={items.map(strip)} groups={NAV_GROUPS} pinned={layout.pinned} who={who} />
         <main className="content">{children}</main>
       </div>
     </div>
