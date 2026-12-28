@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Sheet } from '@/components/ui/Sheet';
 import { logout } from '@/app/(auth)/login/actions';
-import { currentHref, moreSections } from '@/core/layout/more';
+import { currentHref, moreSections, parentLine } from '@/core/layout/more';
 
 export interface NavEntry {
   id: string;
@@ -22,6 +22,20 @@ function LogoutForm() {
     <form action={logout}>
       <button className="btn btn-ghost" type="submit"><Icon name="lock" /> اخرج</button>
     </form>
+  );
+}
+
+/** On an inner page (an item, an order, a transfer…): the way back to its line, above the page. Nothing on a line's own page. */
+export function BackLink({ all }: { all: NavEntry[] }) {
+  const path = usePathname();
+  const up = parentLine(path, all);
+  if (!up) return null;
+  return (
+    <nav className="backline" aria-label="مكانك">
+      <Link href={up.href} className="btn btn-ghost">
+        <Icon name="chevron-right" /> رجوع إلى {up.label}
+      </Link>
+    </nav>
   );
 }
 
