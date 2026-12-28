@@ -159,6 +159,21 @@ export interface UnlinkedRow {
   proposal: { itemId: string; itemName: string } | null;
 }
 
+/**
+ * How many products of each store have no item yet (the go-live check), in two reads: the list and its links. No proposal is
+ * worked out here. null = the order system's product list has not arrived (that is not «nothing unlinked»).
+ */
+export async function unlinkedCountByStore(client: Client): Promise<Map<string, number> | null> {
+  const products = (await snapshotOf(client)).products;
+  if (!Array.isArray(products)) return null;
+  const linked = new Set(
+    (await client.productLink.findMany({ where: { omsProductId: { in: products.map((p) => p.id) } }, select: { omsProductId: true } })).map((l) => l.omsProductId)
+  );
+  const out = new Map<string, number>();
+  for (const p of products) if (!linked.has(p.id)) out.set(p.store_id, (out.get(p.store_id) ?? 0) + 1);
+  return out;
+}
+
 /** Products of the order system not yet tied to an item, each with its proposal if there is one. */
 export async function unlinkedProducts(client: Client): Promise<UnlinkedRow[]> {
   const snap = await snapshotOf(client);
