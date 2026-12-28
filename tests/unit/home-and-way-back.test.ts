@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkSummary, waitingFor, waitingLines, type LinkFacts } from '@/core/home/summary';
+import { alertsTitle, homeAlerts, homeCards, linkSummary, waitingFor, waitingLines, type LinkFacts } from '@/core/home/summary';
 import { parentLine } from '@/core/layout/more';
 import { DASHBOARD_CARDS, NAV_ITEMS } from '@/core/layout/registry';
 import { LIMITS } from '@/components/ui/limits';
@@ -72,6 +72,34 @@ describe('the home card «ناطر قرارك»', () => {
   it('the home still offers at most five cards', () => {
     expect(DASHBOARD_CARDS.map((c) => c.id)).toEqual(['start', 'capital', 'profit', 'links', 'waiting']);
     expect(DASHBOARD_CARDS.length).toBeLessThanOrEqual(LIMITS.cardsPerScreen);
+  });
+
+  it('all the alerts are one card, and with it the welcome card steps aside: never more than five', () => {
+    const withAlerts = homeCards(DASHBOARD_CARDS, true);
+    expect(withAlerts.map((c) => c.id)).not.toContain('start');
+    expect(withAlerts.length + 1).toBeLessThanOrEqual(LIMITS.cardsPerScreen);
+    expect(homeCards(DASHBOARD_CARDS, false)).toEqual(DASHBOARD_CARDS);
+    // a layout without the welcome card is already small enough
+    const noStart = DASHBOARD_CARDS.filter((c) => c.id !== 'start');
+    expect(homeCards(noStart, true)).toEqual(noStart);
+    expect(homeCards(noStart, true).length + 1).toBeLessThanOrEqual(LIMITS.cardsPerScreen);
+  });
+
+  it('the alerts card says the one alert, or how many there are', () => {
+    expect(alertsTitle(['الدفاتر ما سكّرت'])).toBe('الدفاتر ما سكّرت');
+    expect(alertsTitle(['أ', 'ب'])).toBe('في شغلتين بدهن انتباهك');
+    expect(alertsTitle(['أ', 'ب', 'ج'])).toBe('في 3 شغلات بدها انتباهك');
+  });
+
+  it('the alerts card: none → no card; one → its own title and button; several → a part each; red wins over amber', () => {
+    const ledger = { id: 'ledger', title: 'الدفاتر ما سكّرت', tone: 'bad' as const, href: '/money/ledger', action: 'افتح دفتر القيود' };
+    const rates = { id: 'rates', title: 'في مبالغ ما انحسبت', tone: 'warn' as const };
+    expect(homeAlerts([])).toBeNull();
+    expect(homeAlerts([ledger])).toEqual({ title: 'الدفاتر ما سكّرت', tone: 'bad', href: '/money/ledger', action: 'افتح دفتر القيود', parts: [] });
+    expect(homeAlerts([rates])).toMatchObject({ tone: 'warn', href: undefined, action: undefined, parts: [] });
+    const two = homeAlerts([rates, ledger])!;
+    expect(two).toMatchObject({ title: 'في شغلتين بدهن انتباهك', tone: 'bad', parts: [rates, ledger] });
+    expect(two.href).toBeUndefined();
   });
 });
 

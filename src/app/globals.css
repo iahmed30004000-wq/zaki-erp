@@ -97,6 +97,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .card.card-alert h2 { color: var(--sys-destructive); }
 .card.card-alert-warn { border-inline-start-color: var(--sys-warning); }
 .card.card-alert-warn h2 { color: var(--sys-warning); }
+/* the home's one alerts card: a part per alert, a rule between them */
+.card.card-alert .alert-part { display: grid; gap: 8px; justify-items: start; }
+.card.card-alert .alert-part + .alert-part { border-top: 1px solid var(--sys-border); padding-top: 12px; margin-top: 12px; }
+.card.card-alert .alert-part h3 { margin: 0; font-size: 16px; }
+.card.card-alert .alert-part p { margin: 0; }
+.card.card-alert .needs-rate { background: none; color: inherit; padding: 0; }
 /* A home card that lists a few lines, each a link (the link's state, what waits for a decision). */
 .home-lines { display: grid; gap: 0; }
 .home-lines a { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--sys-border); }
