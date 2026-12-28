@@ -45,7 +45,7 @@ export function TransfersScreen({ rows, wallets, today, filters, canMake, create
               {r.ratePending && !r.reversed && <span className="chip chip-warn">⚠️ بينتظر سعر الصرف</span>}
               <details>
                 <summary>تفاصيل</summary>
-                <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
+                <div className="stack-xs pt">
                   <p className="note">وصل: <bdi dir="ltr">{fig(r.amountIn)} {r.to.currencyCode}</bdi></p>
                   <p className="note">السعر: <bdi dir="ltr">{r.rate}</bdi></p>
                   {r.ratePending && !r.reversed && <p className="note">⚠️ ما في سعر صرف لإحدى العملتين: المبلغ انحفظ بعملة كل محفظة، وفرق الصرف بيتكتب لما يتكتب السعر. 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>}
@@ -61,7 +61,7 @@ export function TransfersScreen({ rows, wallets, today, filters, canMake, create
       {sheet === 'new' && <NewTransfer wallets={wallets} today={today} action={create} onClose={() => setSheet(null)} />}
       {sheet === 'filters' && (
         <Sheet title="فلاتر التحويلات" onClose={() => setSheet(null)}>
-          <form method="get" style={{ display: 'grid', gap: 14 }}>
+          <form method="get" className="stack">
             <div className="field">
               <label htmlFor="tf-wallet">المحفظة</label>
               <select id="tf-wallet" name="wallet" className="select" defaultValue={filters.walletId}>
@@ -99,7 +99,7 @@ function NewTransfer({ wallets, today, action, onClose }: { wallets: WalletChoic
   const shownRate = inn.trim() ? rateFrom(out, inn) : rate;
   return (
     <Sheet title="تحويل جديد" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <div className="field">
           <label htmlFor="nt-from">من</label>
           <select id="nt-from" name="fromWalletId" className="select" value={from} onChange={(e) => setFrom(e.target.value)} required>
@@ -135,7 +135,7 @@ function NewTransfer({ wallets, today, action, onClose }: { wallets: WalletChoic
         <div className="field"><label htmlFor="nt-day">اليوم</label><input id="nt-day" name="day" type="date" className="input" defaultValue={today} max={today} required /></div>
         <details>
           <summary>عمولة وملاحظة</summary>
-          <div style={{ display: 'grid', gap: 14, marginTop: 12 }}>
+          <div className="stack mt">
             <div className="field"><label htmlFor="nt-comm">عمولة من المحفظة الطالعة (اختياري)</label><input id="nt-comm" name="commission" className="input" inputMode="decimal" dir="ltr" autoComplete="off" /></div>
             <div className="field"><label htmlFor="nt-note">ملاحظة</label><input id="nt-note" name="note" className="input" autoComplete="off" /></div>
           </div>
@@ -155,7 +155,7 @@ function ReverseSheet({ id, reverse, onClose }: { id: string; reverse: (transfer
   }, {});
   return (
     <Sheet title="عكس التحويل" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">بينعكس الطرفين والعمولة مرة وحدة. بيضل التحويل ظاهر ومعلّم «معكوس».</p>
         <div className="field"><label htmlFor="rt-reason">ليش؟</label><input id="rt-reason" name="reason" className="input" required autoComplete="off" /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}

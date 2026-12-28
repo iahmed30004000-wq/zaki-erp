@@ -53,7 +53,7 @@ export function OrderScreen({ order, wallets, today, can, reasons = [], broke, c
   const close = () => setSheet(null);
   const empty = order.materials.length === 0 && (order.costs?.length ?? 0) === 0;
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
+    <div className="stack">
       <section className="hero" aria-label="ملخّص الأمر">
         <div className="hero-top">
           <ProductTile name={order.productName} size="lg" />
@@ -79,7 +79,7 @@ export function OrderScreen({ order, wallets, today, can, reasons = [], broke, c
 
       <details className="card" open={open && order.materials.length > 0}>
         <summary>المواد المسحوبة ({order.materials.length})</summary>
-        <div style={{ display: 'grid', gap: 8, paddingTop: 8 }}>
+        <div className="stack-sm pt">
           {order.materials.length === 0 && <p className="note">ما انسحب شي لسا.</p>}
           {order.materials.map((m) => (
             <div key={m.materialItemId} className="mv-row">
@@ -91,7 +91,7 @@ export function OrderScreen({ order, wallets, today, can, reasons = [], broke, c
               {open && can.broke && broke && <div className="btn-row"><button type="button" className="btn btn-ghost" onClick={() => setSheet({ broke: { materialItemId: m.materialItemId, name: m.name, qty: m.qty } })}>انكسر منه</button></div>}
               <details>
                 <summary>من وين؟</summary>
-                <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
+                <div className="stack-xs pt">
                   {m.pulls.map((p) => (
                     <div key={p.pullNo} className="mv-row">
                       <p className="note">سحب {p.pullNo}: {ltr(fig(p.qty))} · {p.lots.map((l) => `${l.batchNumber}${l.unpriced ? ' (بدون سعر)' : ''}`).join('، ')}{p.returned ? (p.gone ? ' · ما ضل منها شي (فيها تالف انشطب)' : ' · مرجّع') : ''}</p>
@@ -108,11 +108,11 @@ export function OrderScreen({ order, wallets, today, can, reasons = [], broke, c
 
       <details className="card">
         <summary>التكاليف{order.costs ? ` (${order.costs.length})` : ''}</summary>
-        <div style={{ display: 'grid', gap: 8, paddingTop: 8 }}>
+        <div className="stack-sm pt">
           {order.costs?.length === 0 && <p className="note">ما انضافت كلفة.</p>}
           {order.costs === null && <p className="note">الكلف بتظهر لمين عنده صلاحية الأسعار.</p>}
           {order.costs?.map((c) => (
-            <div key={c.id} style={{ display: 'grid', gap: 6 }}>
+            <div key={c.id} className="stack-xs">
               <p className="note" style={c.reversed ? { textDecoration: 'line-through' } : undefined}>{c.typeName}: {ltr(fig(c.amountBase))}{c.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(c.commissionBase))}</> : null} · {c.day}{c.reversed ? ' · انلغت' : ''}</p>
               {open && can.cost && c.canReverse && <ReverseCost reverse={reverseCost.bind(null, c.id)} />}
             </div>
@@ -123,20 +123,20 @@ export function OrderScreen({ order, wallets, today, can, reasons = [], broke, c
 
       <details className="card">
         <summary>الناتج</summary>
-        <div style={{ display: 'grid', gap: 8, paddingTop: 8 }}>
+        <div className="stack-sm pt">
           {order.outputBatchNumber ? <p className="note">دفعة {ltr(order.outputBatchNumber)} · <Link href={`/stock/items/${order.productItemId}`}>شوفها عند الصنف</Link></p> : <p className="note">لسا ما خلص.</p>}
         </div>
       </details>
 
       {order.recipeOffer && can.recipe && (
-        <div className="card" style={{ display: 'grid', gap: 8 }}>
+        <div className="card stack-sm">
           <p>هالمنتج ما إله وصفة. بدك نحفظ اللي انسحب وصفة له؟</p>
           <div className="btn-row"><button type="button" className="btn" onClick={() => setSheet('offer')}>احفظها وصفة</button></div>
         </div>
       )}
 
       {open && (
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div className="stack-sm">
           {can.finish && <button type="button" className="btn btn-primary" disabled={empty} onClick={() => setSheet('finish')}>جاهز</button>}
           {empty && can.open && <CancelLine action={cancel} onDone={() => router.push('/stock/assembly')} />}
         </div>
@@ -159,7 +159,7 @@ function CancelLine({ action, onDone }: { action: Act; onDone: () => void }) {
     return r;
   }, {});
   return (
-    <form action={act} style={{ display: 'grid', gap: 6 }}>
+    <form action={act} className="stack-xs">
       <button type="submit" className="btn btn-ghost" disabled={pending}>ألغِ الأمر الفاضي</button>
       {state.error && <p className="err" role="alert">{state.error}</p>}
     </form>
@@ -193,7 +193,7 @@ function PullSheet({ order, components, preview, link, canLink, action, onClose 
   const problems = pull.preview?.problems ?? {};
   return (
     <Sheet title="اسحب كمان" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         {!answer ? <p className="note">لحظة…</p> : (
           <>
             <ComponentLines lines={answer.lines} qty={pull.qty} ticked={pull.ticked} problems={problems} canLink={canLink} productName={order.productName} idPrefix="pm" onQty={pull.setQty} onTick={pull.setTick} onLink={(mid) => void link(mid, order.productItemId).then(() => load(all))} />
@@ -213,7 +213,7 @@ function BackSheet({ info, action, onClose }: { info: { pullNo: number; material
   const [state, act, pending] = useSheet(action.bind(null, info.pullNo, info.materialItemId), onClose);
   return (
     <Sheet title={`رجّع ${info.name}`} onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">بترجع لنفس الدفعات اللي طلعت منها، بنفس سعرها. السحبة الأصلية بتضل ظاهرة.</p>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'رجّعه'}</button>
@@ -228,7 +228,7 @@ function BrokeSheet({ info, reasons, action, onClose }: { info: { materialItemId
   const reason = reasons.find((r) => r.id === reasonId);
   return (
     <Sheet title={`انكسر من ${info.name}`} onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">بينشطب التالف بس، بكلفة دفعته، وبينسحب بداله من المخزن. ما بيصير شي لحد ما شخص تاني يوافق من «إتلاف».</p>
         <div className="field"><label htmlFor="bk-q">كم قطعة انكسرت؟ (بالأمر {ltr(fig(info.qty))})</label><input id="bk-q" name="qty" className="input" inputMode="decimal" dir="ltr" autoComplete="off" required /></div>
         <div className="field"><label htmlFor="bk-r">السبب</label><select id="bk-r" name="reasonId" className="select" value={reasonId} onChange={(e) => setReasonId(e.target.value)} required>{reasons.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select></div>
@@ -247,11 +247,11 @@ function CostSheet({ wallets, today, action, onClose }: { wallets: WalletChoice[
   const w = wallets.find((x) => x.id === walletId);
   return (
     <Sheet title="أضف كلفة" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <ListPicker list="cost-types" label="نوع الكلفة" value={type} onChange={setType} name="costTypeId" required />
         <div className="field"><label htmlFor="oc-amount">المبلغ {w ? <>({ltr(w.currencyCode)})</> : null}</label><input id="oc-amount" name="amount" className="input" inputMode="decimal" dir="ltr" required autoComplete="off" /></div>
         <div className="field"><label htmlFor="oc-wallet">انحسب من محفظة</label><select id="oc-wallet" name="walletId" className="select" value={walletId} onChange={(e) => setWalletId(e.target.value)} required>{wallets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>
-        <details><summary>عمولة</summary><div className="field" style={{ marginTop: 8 }}><label htmlFor="oc-comm">العمولة</label><input id="oc-comm" name="commission" className="input" inputMode="decimal" dir="ltr" autoComplete="off" /></div></details>
+        <details><summary>عمولة</summary><div className="field mt"><label htmlFor="oc-comm">العمولة</label><input id="oc-comm" name="commission" className="input" inputMode="decimal" dir="ltr" autoComplete="off" /></div></details>
         <div className="field"><label htmlFor="oc-day">اليوم</label><input id="oc-day" name="day" type="date" className="input" dir="ltr" defaultValue={today} max={today} required /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'أضف الكلفة'}</button>
@@ -278,14 +278,14 @@ function FinishSheet({ order, orderId, previewFinish, seeCost, action, onClose }
   const off = order.hasVariants && total > 0 && Math.abs(typed - total) > 0.0005;
   return (
     <Sheet title="جاهز" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <div className="field">
           <label htmlFor="fn-pieces">كم قطعة طلعت؟</label>
           <input id="fn-pieces" name="pieces" className="input" inputMode="decimal" dir="ltr" required autoComplete="off" value={pieces} onChange={(e) => setPieces(e.target.value)} />
         </div>
         {order.suggestedPieces && <div className="btn-row"><button type="button" className="chipbtn" onClick={() => setPieces(order.suggestedPieces!)}>حسب الوصفة: {ltr(fig(order.suggestedPieces, 0))}</button></div>}
         {order.hasVariants && (
-          <div style={{ display: 'grid', gap: 10 }}>
+          <div className="stack-sm">
             <p className="note">وزّع القطع على الألوان والمقاسات.</p>
             {order.variants.map((v) => (
               <div key={v.id} className="field"><label htmlFor={`fn-v-${v.id}`}>{v.label}</label><input id={`fn-v-${v.id}`} name={`variant:${v.id}`} className="input" inputMode="decimal" dir="ltr" autoComplete="off" value={vq[v.id] ?? ''} onChange={(e) => setVq((x) => ({ ...x, [v.id]: e.target.value }))} /></div>
@@ -308,7 +308,7 @@ function OfferSheet({ save, dismiss, onClose, onSaved }: { save: Act; dismiss: A
   const [, act2, pending2] = useSheet(dismiss, onClose);
   return (
     <Sheet title="احفظها وصفة؟" onClose={onClose}>
-      <div style={{ display: 'grid', gap: 14 }}>
+      <div className="stack">
         <p className="note">بتنكتب وصفة نسخة 1 من اللي انسحب (منه اللي رجّعته) على عدد القطع اللي طلعت. بعدها بتعدّلها بالسحب والإفلات.</p>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <form action={act}><button className="btn btn-primary" type="submit" disabled={pending || pending2} style={{ width: '100%' }}>{pending ? 'لحظة…' : 'احفظها وصفة'}</button></form>
@@ -324,7 +324,7 @@ function ReverseCost({ reverse }: { reverse: Act }) {
   return (
     <details>
       <summary>ألغِ الكلفة</summary>
-      <form action={act} style={{ display: 'grid', gap: 8, paddingTop: 8 }}>
+      <form action={act} className="stack-sm pt">
         <div className="field"><label>ليش؟</label><input name="reason" className="input" autoComplete="off" maxLength={300} required /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <div className="btn-row"><button className="btn btn-danger" type="submit" disabled={pending}>ألغِ</button></div>

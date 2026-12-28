@@ -44,7 +44,7 @@ export function Viewable<T>({ screen, initial, items, id, card, row, title, labe
 }) {
   const [view, setView] = useState<View>(initial);
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
+    <div className="stack">
       <ViewSwitch screen={screen} initial={view} onChange={setView} />
       {view === 'wheel' && <CoverFlow count={items.length} label={label} title={(i) => title(items[i])} card={(i) => card(items[i])} />}
       {view === 'grid' && <div className="grid">{items.map((it) => <div key={id(it)}>{card(it)}</div>)}</div>}

@@ -34,7 +34,7 @@ export default async function AssemblyPage({ searchParams }: { searchParams: Pro
       <div className="chips" role="group" aria-label="الحالة">{tab('open', 'قيد التجميع', !done)}{tab('done', 'خلصت', done)}</div>
       <details className="card" open={active > 0}>
         <summary>فلاتر ({active})</summary>
-        <form method="get" style={{ display: 'grid', gap: 12, paddingTop: 10 }}>
+        <form method="get" className="stack pt">
           {done && <input type="hidden" name="tab" value="done" />}
           <div className="field"><label htmlFor="as-product">المنتج</label><select id="as-product" name="product" className="select" defaultValue={f.productId}><option value="">الكل</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
           <div className="field"><label htmlFor="as-wh">المخزن</label><select id="as-wh" name="warehouse" className="select" defaultValue={f.warehouseId}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>

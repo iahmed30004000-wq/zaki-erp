@@ -64,8 +64,8 @@ export function NewDamage({ warehouses, reasons, choices, action }: {
   const ready = !!kind && !!wh && !!pick && !!reason && (!needsQty || !!qty.trim()) && (kind !== 'BATCH_COMPONENT' || !!component) && (!batch || batch.variants.length === 0 || !needsQty || !!variant);
 
   return (
-    <form action={act} style={{ display: 'grid', gap: 16 }}>
-      <section className="card" aria-label="شو صار بالبضاعة؟" style={{ display: 'grid', gap: 12 }}>
+    <form action={act} className="stack">
+      <section className="card stack" aria-label="شو صار بالبضاعة؟">
         <h2 style={{ fontSize: 17 }}>شو صار بالبضاعة؟</h2>
         <div className="pick4" role="group" aria-label="نوع الإتلاف">
           {KINDS.map((k) => (
@@ -79,7 +79,7 @@ export function NewDamage({ warehouses, reasons, choices, action }: {
       </section>
 
       {kind && (
-        <section className="card" aria-label="أي قطع" style={{ display: 'grid', gap: 12 }}>
+        <section className="card stack" aria-label="أي قطع">
           {warehouses.length > 1 && (
             <div className="field">
               <label htmlFor="nd-wh">من أي مخزن؟</label>
@@ -149,7 +149,7 @@ export function NewDamage({ warehouses, reasons, choices, action }: {
       )}
 
       {kind && pick && (
-        <section className="card" aria-label="ليش" style={{ display: 'grid', gap: 12 }}>
+        <section className="card stack" aria-label="ليش">
           <div className="field">
             <label htmlFor="nd-reason">ليش؟</label>
             <select id="nd-reason" name="reasonId" className="select" value={reason} onChange={(e) => setReason(e.target.value)} required>

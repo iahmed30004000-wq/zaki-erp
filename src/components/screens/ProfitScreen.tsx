@@ -35,8 +35,8 @@ export function ProfitScreen(p: {
         {KEYS.map((k) => <Link key={k} className="chipbtn" aria-pressed={p.periodKey === k} href={href(q({ p: k, from: '', to: '' }))}>{PERIOD_LABELS[k]}</Link>)}
       </div>
       <details className="note" open={p.periodKey === 'custom'}>
-        <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>{PERIOD_LABELS.custom}</summary>
-        <form method="get" action="/money/profit" style={{ display: 'grid', gap: 12 }}>
+        <summary className="hrow">{PERIOD_LABELS.custom}</summary>
+        <form method="get" action="/money/profit" className="stack">
           <input type="hidden" name="p" value="custom" />
           <input type="hidden" name="by" value={p.by} />
           <div className="field"><label htmlFor="pf-from">من</label><input id="pf-from" className="input" type="date" name="from" defaultValue={p.period.from === '1970-01-01' ? '' : p.period.from} required /></div>

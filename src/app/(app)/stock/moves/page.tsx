@@ -30,7 +30,7 @@ export default async function MovesPage({ searchParams }: { searchParams: Promis
       </div>
       <details className="card" open={active > 0}>
         <summary>فلاتر ({active})</summary>
-        <form method="get" style={{ display: 'grid', gap: 12, paddingTop: 10 }}>
+        <form method="get" className="stack pt">
           <div className="field"><label htmlFor="mv-type">النوع</label><select id="mv-type" name="type" className="select" defaultValue={f.type}><option value="">الكل</option>{Object.entries(MOVE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
           <div className="field"><label htmlFor="mv-wh">المخزن</label><select id="mv-wh" name="warehouse" className="select" defaultValue={f.warehouseId}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
           <div className="field"><label htmlFor="mv-item">الصنف</label><select id="mv-item" name="item" className="select" defaultValue={f.itemId}><option value="">الكل</option>{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></div>
@@ -53,7 +53,7 @@ export default async function MovesPage({ searchParams }: { searchParams: Promis
                 </div>
                 <details>
                   <summary>تفاصيل</summary>
-                  <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
+                  <div className="stack-xs pt">
                     <p className="note">المخزن: {m.warehouseName}</p>
                     {m.batchNumber && <p className="note">الدفعة: <bdi dir="ltr">{m.batchNumber}</bdi></p>}
                     {m.valueBase !== null && <p className="note">القيمة: <bdi dir="ltr">{fig(m.valueBase)}</bdi></p>}

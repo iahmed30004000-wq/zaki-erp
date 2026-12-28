@@ -46,7 +46,7 @@ export function MoveSheet({ partners, wallets, stores, today, action, preview, o
   const p = shown.preview;
   return (
     <Sheet title="سحب جديد" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <div className="field">
           <span id="pm-kind-l">شو صار؟</span>
           <div className="chips" role="group" aria-labelledby="pm-kind-l">
@@ -74,7 +74,7 @@ export function MoveSheet({ partners, wallets, stores, today, action, preview, o
         <div className="field"><label htmlFor="pm-day">اليوم</label><input id="pm-day" name="day" type="date" className="input" value={f.day} max={today} required onChange={(e) => set({ day: e.target.value })} /></div>
         <details>
           <summary>متجر وملاحظة</summary>
-          <div style={{ display: 'grid', gap: 14, marginTop: 12 }}>
+          <div className="stack mt">
             <div className="field">
               <label htmlFor="pm-store">المتجر (إذا غير متجر المحفظة)</label>
               <select id="pm-store" name="storeId" className="select" defaultValue="">
@@ -85,7 +85,7 @@ export function MoveSheet({ partners, wallets, stores, today, action, preview, o
             <div className="field"><label htmlFor="pm-note">ملاحظة</label><input id="pm-note" name="note" className="input" autoComplete="off" /></div>
           </div>
         </details>
-        <section aria-label="بعد هالحركة" className="card" style={{ display: 'grid', gap: 6 }}>
+        <section aria-label="بعد هالحركة" className="card stack-xs">
           <h3 style={{ fontSize: 16, color: 'var(--sys-heading)' }}>بعد هالحركة</h3>
           {p && f.amount.trim() ? (
             <>
@@ -123,10 +123,10 @@ export function SharesSheet({ initial, action, onClose }: { initial: ShareDraft[
   const patch = (key: string, p: Partial<ShareDraft>) => setRows((a) => a.map((r) => (r.key === key ? { ...r, ...p } : r)));
   return (
     <Sheet title="الشركاء ونسبهم" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">مجموع نسب الشركاء الشغّالين لازم يكون 100 بالضبط. اللي بتوقّفه بيضل اسمه بسحوباته.</p>
         {rows.map((r, i) => (
-          <div key={r.key} className="card" style={{ display: 'grid', gap: 10 }}>
+          <div key={r.key} className="card stack-sm">
             <input type="hidden" name="row" value={r.key} />
             <input type="hidden" name={`id:${r.key}`} value={r.id} />
             <div className="field"><label htmlFor={`sh-n-${r.key}`}>اسم الشريك {i + 1}</label><input id={`sh-n-${r.key}`} name={`name:${r.key}`} className="input" autoComplete="off" value={r.name} onChange={(e) => patch(r.key, { name: e.target.value })} /></div>

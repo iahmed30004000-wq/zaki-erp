@@ -30,10 +30,10 @@ export function ListScreen({ def, rows, canEdit, initialView, users, defaults, c
 }) {
   const shared = { def, users, defaults };
   const card = (r: RowView) => (
-    <div className="card" style={{ display: 'grid', gap: 8 }}>
+    <div className="card stack-sm">
       <h2>{r.title}</h2>
       {r.subtitle && <p className="note">{r.subtitle}</p>}
-      <div className="rowitem" style={{ borderBottom: 0, padding: 0 }}>
+      <div className="rowitem rowitem-flat">
         <span className="grow">{r.active ? <span className="chip">{r.figure}</span> : <span className="chip chip-bad">موقوف</span>}</span>
         {canEdit && <EditRow {...shared} row={r} update={update} toggle={toggle} />}
       </div>
@@ -84,7 +84,7 @@ function EditRow({ def, users, defaults, row, update, toggle }: Shared & { row: 
       {open && (
         <Sheet title={row.title} onClose={() => setOpen(false)}>
           <RowForm def={def} users={users} values={{ ...defaults, ...row.values }} action={update.bind(null, row.id)} submitLabel="احفظ التعديل" done={() => setOpen(false)} />
-          <form action={tAction} style={{ display: 'grid', gap: 10, borderTop: '1px solid var(--sys-border)', paddingTop: 14 }}>
+          <form action={tAction} className="stack-sm split">
             <p className="note">{row.active ? 'التوقيف بيخبّيه من الاختيارات وبيضل بالسجل. ما في حذف.' : 'هذا موقوف. رجّعه إذا بدك ترجع تستعمله.'}</p>
             {tState.error && <p className="err" role="alert">{tState.error}</p>}
             <button className="btn" type="submit" disabled={tPending}>{row.active ? 'وقّفه' : 'رجّعه'}</button>
@@ -110,7 +110,7 @@ function RowForm({ def, users, values, action, submitLabel, done }: {
   }, {});
   const [refs, setRefs] = useState<Record<string, string | null>>(() => Object.fromEntries(def.fields.filter((f) => f.kind === 'ref').map((f) => [f.id, values[f.id] || null])));
   return (
-    <form action={run} style={{ display: 'grid', gap: 14 }}>
+    <form action={run} className="stack">
       {def.fields.map((f) => (
         <Input key={f.id} f={f} def={def} value={values[f.id] ?? ''} users={users} ref_={refs[f.id] ?? null} setRef={(id) => setRefs((r) => ({ ...r, [f.id]: id }))} />
       ))}

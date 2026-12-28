@@ -31,7 +31,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       <div className="chips" role="group" aria-label="الحالة">{tab('road', 'بالطريق', !old)}{tab('old', 'القديمة', old)}</div>
       <details className="card" open={active > 0}>
         <summary>فلاتر ({active})</summary>
-        <form method="get" style={{ display: 'grid', gap: 12, paddingTop: 10 }}>
+        <form method="get" className="stack pt">
           {old && <input type="hidden" name="tab" value="old" />}
           <div className="field"><label htmlFor="tr-from">من</label><select id="tr-from" name="from" className="select" defaultValue={f.from}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
           <div className="field"><label htmlFor="tr-to">إلى</label><select id="tr-to" name="to" className="select" defaultValue={f.to}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>

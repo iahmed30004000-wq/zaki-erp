@@ -53,7 +53,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     const current = recipes.find((r) => !r.archived);
     const components: BuilderComponent[] = mats.map((m) => ({ id: m.id, name: m.name, unitName: m.unit.name, packs: m.units.map((u) => u.label), referenced: usedIds.has(m.id) }));
     builder = (
-      <section className="card" aria-label="الوصفة" style={{ display: 'grid', gap: 12 }}>
+      <section className="card stack" aria-label="الوصفة">
         <h2>الوصفة</h2>
         <p className="note">اسحب المكوّن على المنتج واكتب كميته للقطعة الواحدة. الوصفة اختيارية، وكل حفظ بيعمل نسخة جديدة بدون ما ينمسح القديم.</p>
         {mats.length === 0 && <p className="note">ما في مواد لسا. أضفها من تبويب «مواد وإكسسوارات».</p>}
@@ -78,7 +78,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     ]);
     const usedIds = new Set(used.map((u) => u.productItemId));
     uses = (
-      <section className="card" aria-label="بيستعمل لـ" style={{ display: 'grid', gap: 8 }}>
+      <section className="card stack-sm" aria-label="بيستعمل لـ">
         <h2>بيستعمل لـ</h2>
         <p className="note">المنتجات اللي بتحتاج هالمادة. هاد ترتيب بس، مو قفل: تقدر تستعملها بأي منتج.</p>
         {canEdit ? <UsesChecklist products={products.map((p) => ({ ...p, on: usedIds.has(p.id) }))} toggle={toggleUseAction.bind(null, id)} /> : <p className="note">{products.filter((p) => usedIds.has(p.id)).map((p) => p.name).join('، ') || '—'}</p>}
@@ -102,7 +102,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       </div>
       {builder}
       {uses}
-      <section className="card" aria-label="الدفعات" style={{ display: 'grid', gap: 10 }}>
+      <section className="card stack-sm" aria-label="الدفعات">
         <h2>الدفعات</h2>
         <p className="note">كل دفعة بعددها وسعرها. اللي أقدم بيطلع أول.</p>
         <BatchesPanel rows={batches} baseCurrency={base} wallets={wallets.map((w) => ({ id: w.id, label: w.name, currencyCode: w.currencyCode }))} today={today} canAddCost={canAddCost} addCost={addCostAction} priceIt={priceBatchAction} correct={correctPriceAction} />

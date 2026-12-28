@@ -85,10 +85,10 @@ export function CountPad({ sheet, items, save, add, remove, submit }: {
 
   if (total === 0 || at === total || at === -1) {
     return (
-      <div style={{ display: 'grid', gap: 16 }}>
+      <div className="stack">
         {total === 0 && <div className="empty"><h2>الورقة فاضية</h2><p>ضيف الأصناف اللي بتعدّها.</p></div>}
         {total > 0 && (
-          <section className="card" aria-label="اللي كتبته" style={{ display: 'grid', gap: 4 }}>
+          <section className="card stack-xs" aria-label="اللي كتبته">
             <h2 style={{ fontSize: 17 }}>راجع اللي كتبته</h2>
             {sheet.lines.map((l, i) => (
               <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -110,7 +110,7 @@ export function CountPad({ sheet, items, save, add, remove, submit }: {
 
   const cur = values[line!.id] ?? '';
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
+    <div className="stack">
       <div className="steps" aria-label={`البند ${at + 1} من ${total}`}>
         <small className="note">{at + 1} من {total}</small>
       </div>
@@ -137,7 +137,7 @@ function AddItem({ items, onPick, busy }: { items: { id: string; label: string }
   return (
     <details>
       <summary>صنف لقيته وما كان بالورقة</summary>
-      <div className="field" style={{ paddingTop: 10 }}>
+      <div className="field pt">
         <label htmlFor="cp-add">اختار الصنف</label>
         <select id="cp-add" className="select" defaultValue="" disabled={busy} onChange={(e) => e.target.value && onPick(e.target.value)}>
           <option value="">اختار</option>

@@ -22,12 +22,12 @@ export function InboxScreen({ stopped, pending, done, approve, reject, undo, sto
     <>
       {stopped && <p className="err" role="status">التنفيذ موقوف. الاقتراحات بتضل توصل وبتنتظر، وما بيتنفّذ ولا شي.</p>}
       {first ? (
-        <section className="card" aria-label="اقتراح" style={{ display: 'grid', gap: 10 }}>
-          <div className="rowitem" style={{ borderBottom: 0, padding: 0 }}><h2 className="grow">{first.kindLabel}</h2><span className="chip">{FROM[first.source] ?? first.source}</span></div>
+        <section className="card stack-sm" aria-label="اقتراح">
+          <div className="rowitem rowitem-flat"><h2 className="grow">{first.kindLabel}</h2><span className="chip">{FROM[first.source] ?? first.source}</span></div>
           <p><Ltr text={first.sentence} /></p>
           <p className="note">ليش؟ <Ltr text={first.reason} /></p>
           {first.figures.map((f, i) => (
-            <div key={i} className="rowitem" style={{ borderBottom: 0, padding: 0, minHeight: 44 }}>
+            <div key={i} className="rowitem rowitem-flat rowitem-44">
               <span className="grow"><Ltr text={f.label} />: <bdi dir="ltr" className="nw">{f.value}</bdi></span>
               <Explain title={f.label} steps={[f.formula]} />
             </div>
@@ -53,8 +53,8 @@ export function InboxScreen({ stopped, pending, done, approve, reject, undo, sto
         <div className="card" role="list">
           {done.length === 0 && <p className="note">لسا ما انعمل شي.</p>}
           {done.map((c) => (
-            <div key={c.id} className="rowitem" role="listitem" style={{ display: 'grid', gap: 6 }}>
-              <div className="rowitem" style={{ borderBottom: 0, padding: 0 }}><b className="grow">{c.kindLabel}</b><span className={`chip ${WORD[c.status]?.cls ?? ''}`}>{WORD[c.status]?.word ?? c.status}</span></div>
+            <div key={c.id} className="rowitem stack-xs" role="listitem">
+              <div className="rowitem rowitem-flat"><b className="grow">{c.kindLabel}</b><span className={`chip ${WORD[c.status]?.cls ?? ''}`}>{WORD[c.status]?.word ?? c.status}</span></div>
               <p className="note"><Ltr text={c.sentence} /></p>
               {c.error && <p className="err"><Ltr text={c.error} /></p>}
               {c.status === 'EXECUTED' && c.undoable && c.allowed && <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => go(() => undo(c.id))}>تراجع</button>}

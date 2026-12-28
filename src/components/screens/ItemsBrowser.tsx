@@ -65,7 +65,7 @@ export function ItemsBrowser({ rows, query, initialView, units, categories, canE
   );
   // The stock figures wait for the stock itself (phase 3): until then they say so instead of showing a made-up zero.
   const card = (r: ItemRow) => (
-    <Link className="card item-card" href={`/stock/items/${r.id}`} style={{ display: 'grid', gap: 8 }}>
+    <Link className="card item-card stack-sm" href={`/stock/items/${r.id}`}>
       <h2>{r.name}</h2>
       <p className="note"><bdi dir="ltr">{r.sku}</bdi> · {r.unitName}{r.categoryName ? ` · ${r.categoryName}` : ''}</p>
       {marks(r)}
@@ -116,7 +116,7 @@ function NewItem({ tab, units, categories, create }: { tab: Kind; units: Opt[]; 
       <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>صنف جديد</button>
       {open && (
         <Sheet title="صنف جديد" onClose={() => setOpen(false)}>
-          <form action={act} style={{ display: 'grid', gap: 14 }}>
+          <form action={act} className="stack">
             <div className="field"><label htmlFor="ni-name">الاسم</label><input id="ni-name" name="name" className="input" required autoComplete="off" /></div>
             <div className="field">
               <label htmlFor="ni-kind">النوع</label>

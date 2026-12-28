@@ -28,7 +28,7 @@ export function EditItem({ item, categories, update, setActive }: {
       <button type="button" className="btn" onClick={() => setOpen(true)}>عدّل</button>
       {open && (
         <Sheet title="عدّل الصنف" onClose={() => setOpen(false)}>
-          <form action={act} style={{ display: 'grid', gap: 14 }}>
+          <form action={act} className="stack">
             <div className="field"><label htmlFor="ei-name">الاسم</label><input id="ei-name" name="name" className="input" required defaultValue={item.name} autoComplete="off" /></div>
             {item.kind === 'PRODUCT' && (
               <div className="field">
@@ -72,7 +72,7 @@ export function VariantsPanel({ variants, add, setActive }: {
   const [state, act, busy] = useActionState<ItemState, FormData>(add, {});
   const [pending, start] = useTransition();
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div className="stack">
       {variants.length === 0 ? <p className="note">ما في ألوان أو مقاسات. الصنف بيتباع كما هو.</p> : (
         <div>
           {variants.map((v) => (
@@ -84,7 +84,7 @@ export function VariantsPanel({ variants, add, setActive }: {
           ))}
         </div>
       )}
-      <form action={act} style={{ display: 'grid', gap: 10 }}>
+      <form action={act} className="stack-sm">
         <div className="field"><label htmlFor="vp-label">لون أو مقاس جديد</label><input id="vp-label" name="label" className="input" required autoComplete="off" /></div>
         <div className="field"><label htmlFor="vp-opts">خياراته (اختياري، افصلهم بفاصلة)</label><input id="vp-opts" name="options" className="input" autoComplete="off" /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}
@@ -104,7 +104,7 @@ export function UnitsPanel({ baseUnit, units, add, archive }: {
   const [state, act, busy] = useActionState<ItemState, FormData>(add, {});
   const [pending, start] = useTransition();
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div className="stack">
       {units.length === 0 ? <p className="note">ما في وحدات تعبئة. الوحدة الأساسية: {baseUnit}.</p> : (
         <div>
           {units.map((u) => (
@@ -115,7 +115,7 @@ export function UnitsPanel({ baseUnit, units, add, archive }: {
           ))}
         </div>
       )}
-      <form action={act} style={{ display: 'grid', gap: 10 }}>
+      <form action={act} className="stack-sm">
         <div className="field"><label htmlFor="up-label">اسم الوحدة</label><input id="up-label" name="label" className="input" required autoComplete="off" placeholder="مثلاً كرتونة" /></div>
         <div className="field"><label htmlFor="up-num">كم {baseUnit} بالواحدة؟</label><input id="up-num" name="num" className="input" inputMode="numeric" required autoComplete="off" dir="ltr" /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}

@@ -12,7 +12,7 @@ export function ThemePicker({ current, onPick, clearLabel, onClear }: {
 }) {
   const [pending, start] = useTransition();
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div className="stack">
       <div className="grid" role="radiogroup" aria-label="الثيم">
         {THEME_CHOICES.map((t) => {
           const v = t.key === AUTO_THEME ? null : themeByKey(t.key).vars;

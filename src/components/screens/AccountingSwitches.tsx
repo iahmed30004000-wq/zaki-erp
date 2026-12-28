@@ -21,11 +21,11 @@ function Card({ item, on, values, save }: { item: AccountingSwitch; on: boolean;
   const [state, act, busy] = useActionState<SwitchState, FormData>((p, fd) => save(item.key, p, fd), {});
   return (
     <details role="listitem" className="card" open={on}>
-      <summary style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44 }}>
+      <summary className="hrow">
         <b className="grow">{item.title}</b>
         <span className={`chip chip-dot ${on ? 'chip-ok' : ''}`}>{on ? 'شغّالة' : 'مطفية'}</span>
       </summary>
-      <div style={{ display: 'grid', gap: 12, paddingTop: 10 }}>
+      <div className="stack pt">
         <p className="note"><b>هلق:</b> {item.today}</p>
         <p className="note"><b>لو شغّلتها:</b> {item.ifOn}</p>
         <div className="order-list" role="list" aria-label="مثال بالأرقام">
@@ -37,11 +37,11 @@ function Card({ item, on, values, save }: { item: AccountingSwitch; on: boolean;
             </div>
           ))}
         </div>
-        <form action={act} style={{ display: 'grid', gap: 10 }}>
+        <form action={act} className="stack-sm">
           {item.number && (
             <div className="field"><label htmlFor={`n-${item.key}`}>{item.number.label}</label><input id={`n-${item.key}`} name="number" className="input" inputMode="decimal" dir="ltr" autoComplete="off" defaultValue={String(values[item.number.key] ?? '')} placeholder={item.number.hint} required /></div>
           )}
-          <label style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44 }}><input type="checkbox" name="on" defaultChecked={on} style={{ width: 22, height: 22 }} /><span>شغّل هالقاعدة</span></label>
+          <label className="hrow"><input type="checkbox" name="on" defaultChecked={on} className="tick" /><span>شغّل هالقاعدة</span></label>
           {state.error && <p className="err" role="alert">{state.error}</p>}
           {state.ok && <p className="note" role="status">انحفظ</p>}
           <div className="btn-row"><button className="btn" type="submit" disabled={busy}>احفظ</button></div>
