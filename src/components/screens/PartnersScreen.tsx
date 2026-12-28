@@ -52,9 +52,9 @@ export function PartnersScreen({ statement, moves, wallets, stores, today, canMa
                   <span className="chip"><bdi dir="ltr">{l.sharePercent}</bdi>٪</span>
                   {!l.isActive && <span className="chip chip-warn">موقوف</span>}
                 </div>
-                <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: 0 }}>
-                  <div><dt className="note">نصيبه</dt><dd className="bigfig" style={{ margin: 0 }}>{l.entitlement === null ? '—' : <bdi dir="ltr">{fig(l.entitlement, places)}</bdi>}</dd></div>
-                  <div><dt className="note">سحوباته</dt><dd className="bigfig" style={{ margin: 0 }}><bdi dir="ltr">{fig(l.draws, places)}</bdi></dd></div>
+                <dl className="cols2">
+                  <div><dt className="note">نصيبه</dt><dd className="bigfig m0">{l.entitlement === null ? '—' : <bdi dir="ltr">{fig(l.entitlement, places)}</bdi>}</dd></div>
+                  <div><dt className="note">سحوباته</dt><dd className="bigfig m0"><bdi dir="ltr">{fig(l.draws, places)}</bdi></dd></div>
                 </dl>
                 {l.balance === null ? <p className="note">الرصيد: —</p> : l.broken && !/^0(\.0+)?$/.test(l.broken)
                   ? <p><span className="chip chip-bad">مكسور عليه <bdi dir="ltr">{fig(l.broken, places)}</bdi></span></p>

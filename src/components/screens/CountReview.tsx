@@ -49,7 +49,7 @@ export function CountReview({ review, canApprove, approve, voidIt }: {
           {shown.map((l) => {
             const c = costs[l.id]!;
             return (
-              <div key={l.id} role="listitem" className="order-row" style={{ alignItems: 'start' }}>
+              <div key={l.id} role="listitem" className="order-row items-start">
                 <span className="grow stack-xs">
                   <b>{l.name}{l.variantLabel ? <small className="note"> · {l.variantLabel}</small> : null}</b>
                   {opening ? (

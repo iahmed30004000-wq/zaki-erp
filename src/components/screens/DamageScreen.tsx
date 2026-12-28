@@ -33,7 +33,7 @@ export function DamageScreen({ rows, old, canApprove, expenseTypes, partners, wa
     <>
       <div className="order-list" role="list" aria-label="الإتلاف">
         {rows.map((r) => (
-          <button key={r.id} type="button" role="listitem" className="order-row" style={{ textAlign: 'start' }} aria-label={`إتلاف ${r.number}`} onClick={() => setOpen(r)}>
+          <button key={r.id} type="button" role="listitem" className="order-row ta-start" aria-label={`إتلاف ${r.number}`} onClick={() => setOpen(r)}>
             <ProductTile name={r.itemName} size="md" />
             <span className="grow">
               <b>{r.itemName}</b>

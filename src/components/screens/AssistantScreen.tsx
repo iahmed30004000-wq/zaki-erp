@@ -19,7 +19,7 @@ export function AssistantScreen({ ready, linked, canDecide, ask }: {
       <form action={act} className="stack">
         <div className="field">
           <label htmlFor="as-q">سؤالك</label>
-          <textarea id="as-q" name="question" className="input" rows={3} maxLength={600} placeholder="اكتب سؤالك هون" style={{ minHeight: 88 }} />
+          <textarea id="as-q" name="question" className="input h88" rows={3} maxLength={600} placeholder="اكتب سؤالك هون" />
         </div>
         <div className="chips" role="group" aria-label="أسئلة جاهزة">
           {ready.map((q) => <button key={q.id} type="submit" name="ready" value={q.id} className="chipbtn" disabled={pending}>{q.text}</button>)}
@@ -30,7 +30,7 @@ export function AssistantScreen({ ready, linked, canDecide, ask }: {
       {state.text && (
         <section className="card stack-sm" aria-label="الجواب">
           {state.asked && <p className="note"><Ltr text={state.asked} /></p>}
-          <p style={{ whiteSpace: 'pre-wrap' }}><Ltr text={state.text} /></p>
+          <p className="pre"><Ltr text={state.text} /></p>
           {state.sources && state.sources.length > 0 && (
             <div className="stack-xs">
               <b>من وين الأرقام؟</b>

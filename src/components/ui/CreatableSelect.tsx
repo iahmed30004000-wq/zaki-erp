@@ -81,7 +81,7 @@ export function CreatableSelect({ label, options, value, onChange, onCreate, cre
               </button>
             </li>
           )}
-          {matches.length === 0 && q === '' && <li className="note" style={{ padding: 12 }}>ما في شي بعد — اكتب اسم وبنضيفه</li>}
+          {matches.length === 0 && q === '' && <li className="note pad-sm">ما في شي بعد — اكتب اسم وبنضيفه</li>}
         </ul>
       )}
       {creating !== null && createForm && (

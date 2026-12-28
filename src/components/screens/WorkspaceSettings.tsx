@@ -29,8 +29,8 @@ export function WorkspaceSettings({ values, warehouses, boards, items, alerts, w
     <>
       <form action={act} className="card stack">
         {SWITCHES.map((s) => (
-          <label key={s.field} className="rowitem" style={{ borderBottom: 0, padding: 0, minHeight: 44, alignItems: 'flex-start' }}>
-            <input type="checkbox" name={s.field} defaultChecked={Boolean(values[s.name])} style={{ width: 22, height: 22, marginTop: 4 }} />
+          <label key={s.field} className="rowitem rowitem-flat rowitem-44 items-start">
+            <input type="checkbox" name={s.field} defaultChecked={Boolean(values[s.name])} className="tick tick-top" />
             <span className="grow"><b>{s.label}</b><br /><small className="note">{s.hint}</small></span>
           </label>
         ))}
@@ -50,7 +50,7 @@ export function WorkspaceSettings({ values, warehouses, boards, items, alerts, w
             </div>
             <div className="field">
               <label htmlFor="ws-box">كل صندوق لأي محفظة؟</label>
-              <textarea id="ws-box" name="boxWallets" className="input" rows={4} defaultValue={values.boxWallets} placeholder="اسم الصندوق = اسم المحفظة" style={{ fontSize: 16 }} />
+              <textarea id="ws-box" name="boxWallets" className="input t16" rows={4} defaultValue={values.boxWallets} placeholder="اسم الصندوق = اسم المحفظة" />
               <p className="note">سطر لكل صندوق. المحافظ: {wallets.join('، ') || 'ما في'}. إذا الصندوق ما إله محفظة بنفس العملة، المسودة بتستنى وبتقلك «اختر المحفظة».</p>
             </div>
             <div className="field">
@@ -78,7 +78,7 @@ function Alerts({ items, alerts, saveAlert }: { items: { id: string; name: strin
   const [open, setOpen] = useState(false);
   return (
     <section className="card stack-sm">
-      <h2 style={{ fontSize: 18 }}>حدود التنبيه</h2>
+      <h2 className="t18">حدود التنبيه</h2>
       <p className="note">لما يصير المتاح بصنف على الحد أو تحته، بيصير «قرّبت تخلص». بدون حد، الصنف بيتنبه بس لما يوصل صفر.</p>
       {alerts.length === 0 ? <p className="note">ما حطيت حد لأي صنف.</p> : (
         <div role="list">

@@ -72,7 +72,7 @@ export function AnalyticsFrame({ tab, level, periodKey, scopeLabel, choices, chi
 
 /** One sentence that says the finding. */
 export function Finding({ children }: { children: ReactNode }) {
-  return <section className="card" aria-label="الخلاصة"><p style={{ margin: 0, fontSize: 18, lineHeight: 1.6 }}>{children}</p></section>;
+  return <section className="card" aria-label="الخلاصة"><p className="lead">{children}</p></section>;
 }
 
 /** A bar chart drawn from the same rows as the table under it. */
@@ -84,9 +84,10 @@ export function Bars({ title, rows }: { title: string; rows: { key: string; labe
       <div role="img" aria-label={`${title}: ${rows.map((r) => `${r.label} ${r.text ?? fig(r.value)}`).join('، ')}`} className="stack-sm">
         {rows.map((r, i) => (
           <div key={r.key} className="stack-xs">
-            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</span><b>{ltr(r.text ?? fig(r.value))}</b></span>
-            <span aria-hidden="true" style={{ display: 'block', height: 10, borderRadius: 6, background: 'var(--sys-border)' }}>
-              <span style={{ display: 'block', height: '100%', width: `${widths[i]}%`, borderRadius: 6, background: r.value.startsWith('-') ? 'var(--sys-destructive)' : 'var(--sys-primary)' }} />
+            <span className="spread"><span className="ellipsis">{r.label}</span><b>{ltr(r.text ?? fig(r.value))}</b></span>
+            <span aria-hidden="true" className="bar-track">
+              {/* the width is the figure itself: the one style a class cannot hold */}
+              <span className={r.value.startsWith('-') ? 'bar-fill bar-fill-bad' : 'bar-fill'} style={{ width: `${widths[i]}%` }} />
             </span>
           </div>
         ))}

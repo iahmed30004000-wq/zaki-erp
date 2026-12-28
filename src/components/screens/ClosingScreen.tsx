@@ -40,7 +40,7 @@ function Open({ r, day, canRecord, record }: { r: ClosingView; day: string; canR
   const diff = counted.trim() ? difference(counted, r.book) : null;
   const differs = diff !== null && !/^-?0\.000$/.test(diff);
   return (
-    <form action={act} className="mv-row" style={{ gap: 10 }}>
+    <form action={act} className="mv-row gap-sm">
       <div className="mv-main"><b className="grow">{r.walletName}</b><small className="note"><bdi dir="ltr">{r.currencyCode}</bdi></small></div>
       <div className="field">
         <label htmlFor={`cl-${r.walletId}`}>المعدود</label>

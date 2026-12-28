@@ -43,7 +43,7 @@ function ProductsBody({ data }: { data: { rows: ProductRow[]; minSample: number 
                 <small className="note">كشوف {ltr(fig(r.income))} − كلفة {ltr(fig(r.cost))} − إعلانات {ltr(fig(r.ads))} − مصاريف {ltr(fig(r.expenses))}</small>
                 <small className="note">{r.margin !== null ? <>هامش {ltr(r.margin)}٪ · </> : null}{r.confirmedOrders} طلب مؤكد {r.smallSample ? <Small /> : null}</small>
               </span>
-              <span className="side-fig"><b style={neg(r.profit) ? { color: 'var(--sys-destructive)' } : undefined}>{ltr(fig(r.profit))}</b></span>
+              <span className="side-fig"><b className={neg(r.profit) ? 'neg' : undefined}>{ltr(fig(r.profit))}</b></span>
             </div>
           ))}
         </div>

@@ -23,7 +23,7 @@ function On({ begin, enable }: { begin: Begin; enable: Act }) {
       ) : (
         <form action={action} className="stack">
           <p className="note">افتح تطبيق المصادقة على جوالك وأضف حساب بالإدخال اليدوي بهالمفتاح، بعدين اكتب الرمز اللي بيطلعلك.</p>
-          <p><b dir="ltr" className="nw" style={{ fontSize: 18, letterSpacing: 2, userSelect: 'all' }}>{s.secret.replace(/(.{4})/g, '$1 ').trim()}</b></p>
+          <p><b dir="ltr" className="nw code-show">{s.secret.replace(/(.{4})/g, '$1 ').trim()}</b></p>
           <input type="hidden" name="secret" value={s.secret} />
           <input type="hidden" name="uri" value={s.uri ?? ''} />
           <div className="field"><label htmlFor="sc-code">الرمز من التطبيق</label><input id="sc-code" name="code" className="input" inputMode="numeric" dir="ltr" autoComplete="one-time-code" required /></div>

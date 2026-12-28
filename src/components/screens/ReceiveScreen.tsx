@@ -218,9 +218,9 @@ export function ReceiveScreen({ items, wallets, today, canPrice, canOpening = fa
         <h2>إثبات الاستلام</h2>
         <div className="field">
           <span>صورة الفاتورة أو البضاعة</span>
-          <label className="btn" style={{ position: 'relative', overflow: 'hidden', cursor: 'pointer' }}>
+          <label className="btn file-pick">
             {photoName ? 'تم اختيار الصورة — غيّرها' : 'اختار أو صوّر'}
-            <input id="rc-proof" name="proof" type="file" accept="image/*" style={{ position: 'absolute', inset: 0, opacity: 0, fontSize: 16, width: '100%', height: '100%', cursor: 'pointer' }} onChange={(e) => { setHasPhoto((e.target.files?.length ?? 0) > 0); setPhotoName(e.target.files?.[0]?.name ?? ''); }} />
+            <input id="rc-proof" name="proof" type="file" accept="image/*" className="file-pick-input" onChange={(e) => { setHasPhoto((e.target.files?.length ?? 0) > 0); setPhotoName(e.target.files?.[0]?.name ?? ''); }} />
           </label>
         </div>
         {!hasPhoto && (

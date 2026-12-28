@@ -128,7 +128,7 @@ export function NewTransfer({ warehouses, wallets, canPay, seeCost, things, prev
         <details className="card">
           <summary>التكاليف (شحن، جمرك…)</summary>
           <div className="pt">
-            <p className="note" style={{ paddingBottom: 10 }}>بتنحسب من المحفظة وبتنضاف على كلفة القطع اللي بتوصل بس.</p>
+            <p className="note pb">بتنحسب من المحفظة وبتنضاف على كلفة القطع اللي بتوصل بس.</p>
             <CostLines lines={costs} wallets={wallets} onChange={setCosts} idPrefix="nt-c" />
             <div className="btn-row pt"><button type="button" className="btn" onClick={() => setCosts((c) => [...c, emptyLine(wallets[0]?.id ?? '')])}>كلفة تانية</button></div>
           </div>

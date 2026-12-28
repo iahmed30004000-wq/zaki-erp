@@ -30,10 +30,10 @@ function Card({ item, on, values, save }: { item: AccountingSwitch; on: boolean;
         <p className="note"><b>لو شغّلتها:</b> {item.ifOn}</p>
         <div className="order-list" role="list" aria-label="مثال بالأرقام">
           {item.example.map((e) => (
-            <div key={e.label} role="listitem" className="order-row" style={{ display: 'block' }}>
+            <div key={e.label} role="listitem" className="order-row block">
               <b>{e.label}</b>
-              <small className="note" style={{ display: 'block' }}>هلق: {e.today}</small>
-              <small className="note" style={{ display: 'block' }}>لو شغّلتها: {e.ifOn}</small>
+              <small className="note block">هلق: {e.today}</small>
+              <small className="note block">لو شغّلتها: {e.ifOn}</small>
             </div>
           ))}
         </div>

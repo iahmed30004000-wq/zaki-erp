@@ -29,7 +29,7 @@ export function NewWalletSheet({ countries, stores, currencies, action, onClose,
         <div className="field"><label htmlFor="nw-name">اسم المحفظة</label><input id="nw-name" name="name" className="input" required autoComplete="off" /></div>
         <div className="field">
           <label htmlFor="nw-cur">العملة</label>
-          <input id="nw-cur" name="currencyCode" className="input" required dir="ltr" autoComplete="off" list="nw-cur-list" maxLength={5} style={{ textTransform: 'uppercase' }} />
+          <input id="nw-cur" name="currencyCode" className="input upper" required dir="ltr" autoComplete="off" list="nw-cur-list" maxLength={5} />
           <datalist id="nw-cur-list">{currencies.map((c) => <option key={c} value={c} />)}</datalist>
         </div>
         <div className="field">
@@ -49,7 +49,7 @@ export function NewWalletSheet({ countries, stores, currencies, action, onClose,
           <legend className="lbl">المتاجر اللي بتستعملها</legend>
           {stores.length === 0 && <p className="note">ما في متاجر لسا. اربط مدير الطلبات من «الربط».</p>}
           {stores.map((s) => (
-            <label key={s.id} className="rowitem" style={{ minHeight: 48 }}><input type="checkbox" name="storeIds" value={s.id} /> <span className="grow">{s.label}</span></label>
+            <label key={s.id} className="rowitem h48"><input type="checkbox" name="storeIds" value={s.id} /> <span className="grow">{s.label}</span></label>
           ))}
         </fieldset>
         {state.error && <p className="err" role="alert">{state.error}</p>}

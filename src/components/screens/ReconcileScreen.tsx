@@ -65,7 +65,7 @@ export function ReconcileScreen({ view, check, close, alertOn, alertMinQty, save
 function DiffRow({ row, close }: { row: View['rows'][number]; close: (id: string, prev: ReconState, fd: FormData) => Promise<ReconState> }) {
   const [state, act, busy] = useActionState<ReconState, FormData>((p, fd) => close(row.id, p, fd), {});
   return (
-    <details role="listitem" className="order-row" style={{ display: 'block' }}>
+    <details role="listitem" className="order-row block">
       <summary className="hrow">
         <span className="grow"><b>{row.item}</b><small className="note">{row.warehouse} · {row.field}</small></span>
         <span className="side-fig"><b>{ltr(fig(row.erp))} ↔ {ltr(fig(row.oms))}</b><small className="note">عندنا ↔ عند المتجر</small></span>

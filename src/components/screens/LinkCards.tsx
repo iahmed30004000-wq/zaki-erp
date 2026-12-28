@@ -61,9 +61,9 @@ function Card({ c, ...p }: { c: CardView } & Props) {
   const [busy, start] = useTransition();
   const run = (fn: Act) => start(async () => setMsg(await fn()));
   return (
-    <article className="card" aria-label={c.name} style={c.ready ? undefined : { opacity: 0.55 }}>
+    <article className="card" aria-label={c.name} data-dim={c.ready ? undefined : 'true'}>
       <div className="rowitem rowitem-flat">
-        <h2 className="grow" style={{ fontSize: 18 }}>{c.name}</h2>
+        <h2 className="grow t18">{c.name}</h2>
         {c.standIn && c.ready && <span className="chip chip-warn">عيّنة تجريبية</span>}
         {healthChip(c)}
       </div>
@@ -141,7 +141,7 @@ function CardForm({ c, save, test, importIt, pushMirror, done }: { c: CardView; 
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'احفظ'}</button>
       </form>
-      <div style={{ borderTop: '1px solid var(--sys-border)', paddingTop: 12, display: 'grid', gap: 10 }}>
+      <div className="stack-sm split">
         <div className="btn-row">
           <button type="button" className="btn" disabled={busy} onClick={() => run(() => test(c.code))}>جرّب الاتصال</button>
           {c.code === 'OMS' && <button type="button" className="btn" disabled={busy} onClick={() => run(importIt)}>{c.imported ? 'استورد من جديد' : 'استيراد أولي'}</button>}
