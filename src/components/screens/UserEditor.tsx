@@ -33,7 +33,7 @@ function NewUserForm({ roles, create, done }: { roles: RoleOption[]; create: Act
     return r;
   }, {});
   return (
-    <form action={action} style={{ display: 'grid', gap: 14 }}>
+    <form action={action} className="stack">
       <div className="field"><label htmlFor="n-name">الاسم</label><input id="n-name" name="name" className="input" required /></div>
       <div className="field"><label htmlFor="n-email">الإيميل</label><input id="n-email" name="email" type="email" className="input" required dir="ltr" /></div>
       <PasswordInput name="password" label="كلمة المرور (10 أحرف أو أكتر)" autoComplete="new-password" minLength={10} />
@@ -64,8 +64,8 @@ export function EditUserButton({ user, roles, update, setPassword }: {
       <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>عدّل</button>
       {open && (
         <Sheet title={user.name} onClose={() => setOpen(false)}>
-          <p className="note" dir="ltr" style={{ textAlign: 'start' }}>{user.email}</p>
-          <form action={uAction} style={{ display: 'grid', gap: 14 }}>
+          <p className="note ta-start" dir="ltr">{user.email}</p>
+          <form action={uAction} className="stack">
             <div className="field"><label htmlFor={`e-name-${user.id}`}>الاسم</label><input id={`e-name-${user.id}`} name="name" className="input" defaultValue={user.name} required /></div>
             <div className="field">
               <label htmlFor={`e-role-${user.id}`}>الدور</label>
@@ -84,7 +84,7 @@ export function EditUserButton({ user, roles, update, setPassword }: {
             {uState.ok && <p className="note" role="status">انحفظ</p>}
             <button className="btn" type="submit" disabled={uPending}>احفظ التعديل</button>
           </form>
-          <form action={pAction} style={{ display: 'grid', gap: 14, borderTop: '1px solid var(--sys-border)', paddingTop: 14 }}>
+          <form action={pAction} className="stack split">
             <PasswordInput name="password" label="كلمة مرور جديدة" autoComplete="new-password" minLength={10} />
             {pState.error && <p className="err" role="alert">{pState.error}</p>}
             {pState.ok && <p className="note" role="status">انغيّرت كلمة المرور وطلعت كل جلساته</p>}
@@ -115,13 +115,13 @@ export function ScopeButton({ choices, current, save }: { choices: ScopeChoices;
       <button type="button" className="btn btn-ghost" onClick={() => setOpen(true)}>{label}</button>
       {open && (
         <Sheet title="نطاق المخازن" onClose={() => setOpen(false)}>
-          <form action={action} style={{ display: 'grid', gap: 14 }}>
+          <form action={action} className="stack">
             <p className="note">اختار البلدان والمخازن اللي بيشتغل فيها. إذا ما اخترت شي ما في حد عليه. بيأثر على إرسال وإلغاء واستلام النقل بين المخازن.</p>
-            <fieldset style={{ border: 0, padding: 0, display: 'grid', gap: 6 }}><legend><b>بلدان (كل مخازنها)</b></legend>
-              {choices.countries.map((c) => <label key={c.id} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44 }}><input type="checkbox" name="country" value={c.id} defaultChecked={current.countryIds.includes(c.id)} style={{ width: 22, height: 22 }} /><span>{c.name}</span></label>)}
+            <fieldset className="fs stack-xs"><legend><b>بلدان (كل مخازنها)</b></legend>
+              {choices.countries.map((c) => <label key={c.id} className="hrow"><input type="checkbox" name="country" value={c.id} defaultChecked={current.countryIds.includes(c.id)} className="tick" /><span>{c.name}</span></label>)}
             </fieldset>
-            <fieldset style={{ border: 0, padding: 0, display: 'grid', gap: 6 }}><legend><b>مخازن</b></legend>
-              {choices.warehouses.map((w) => <label key={w.id} style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44 }}><input type="checkbox" name="warehouse" value={w.id} defaultChecked={current.warehouseIds.includes(w.id)} style={{ width: 22, height: 22 }} /><span>{w.name}</span></label>)}
+            <fieldset className="fs stack-xs"><legend><b>مخازن</b></legend>
+              {choices.warehouses.map((w) => <label key={w.id} className="hrow"><input type="checkbox" name="warehouse" value={w.id} defaultChecked={current.warehouseIds.includes(w.id)} className="tick" /><span>{w.name}</span></label>)}
             </fieldset>
             {state.error && <p className="err" role="alert">{state.error}</p>}
             <button className="btn btn-primary" type="submit" disabled={pending}>احفظ النطاق</button>

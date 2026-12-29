@@ -44,7 +44,7 @@ export default async function WalletPage({ params, searchParams }: { params: Pro
         <h1>{wallet.name}</h1>
         <p>{KIND_LABEL[wallet.kind as WalletKind]} · <bdi dir="ltr">{wallet.currencyCode}</bdi> · {countryNames[wallet.countryId] ?? '—'}{linked.length ? ` · ${linked.map((s) => s.label).join('، ')}` : ''}{wallet.isActive ? '' : ' · موقوفة'}</p>
       </div>
-      <section className="card" aria-label="الرصيد" style={{ display: 'grid', gap: 6 }}>
+      <section className="card stack-xs" aria-label="الرصيد">
         <p className="note">الرصيد الحقيقي</p>
         <p className={isBelowZero(balance) ? 'bigfig bigfig-bad' : 'bigfig'}><bdi dir="ltr">{formatDecimalString(balance, 2)}</bdi> <small><bdi dir="ltr">{wallet.currencyCode}</bdi></small></p>
         {isBelowZero(balance) && <p className="err" role="status">{BELOW_ZERO_NOTE}</p>}

@@ -8,13 +8,14 @@
  */
 
 :root {
-  --sys-background: #0b1220; --sys-card: #121a2b; --sys-surface: #172036; --sys-surface-strong: #1d2943; --sys-border: #25314d;
-  --sys-border-strong: #33425f; --sys-border-input: #5b6a87; --sys-heading: #f2f6fc; --sys-foreground: #dbe4f3; --sys-muted-foreground: #9fb0cb;
-  --sys-muted: #8fa1bf; --sys-primary: #22d3ee; --sys-primary-foreground: #06202a; --sys-primary-hover: #67e8f9; --sys-primary-soft: #0d3340;
-  --sys-focus: #67e8f9; --sys-warning: #fbbf24; --sys-warning-soft: #3a2e0c; --sys-destructive: #f87171; --sys-destructive-soft: #3b1515;
-  --sys-success: #4ade80; --sys-success-soft: #0f3320; --sys-sidebar: #0e1626; --sys-sidebar-foreground: #dbe4f3;
-  --sys-sidebar-muted: #8fa1bf; --sys-sidebar-border: #1d2943; --sys-sidebar-hover: #172036; --sys-sidebar-heading: #f2f6fc; --sys-sidebar-accent: #22d3ee;
-  --sys-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 24px -12px rgb(0 0 0 / 0.5); --sys-shadow-overlay: 0 24px 60px -16px rgb(0 0 0 / 0.65);
+  /* The fallback before the theme's own sheet (an error page, a page outside the layout) = the default «نظيف»: light pages, white cards. */
+  --sys-background: #F5F7FA; --sys-card: #FFFFFF; --sys-surface: #EDF0F5; --sys-surface-strong: #E1E6EE; --sys-border: #E1E5EC;
+  --sys-border-strong: #A9B1BF; --sys-border-input: #6B7585; --sys-heading: #111827; --sys-foreground: #1F2937; --sys-muted-foreground: #4B5565;
+  --sys-muted: #5B6575; --sys-primary: #1A6382; --sys-primary-foreground: #FFFFFF; --sys-primary-hover: #14526C; --sys-primary-soft: #E6F0F4;
+  --sys-focus: #1A6382; --sys-warning: #9A5B12; --sys-warning-soft: #FBF3E4; --sys-destructive: #B42318; --sys-destructive-soft: #FDEEEC;
+  --sys-success: #1E7A3A; --sys-success-soft: #E8F5EC; --sys-sidebar: #1B2433; --sys-sidebar-foreground: #C9D0DB;
+  --sys-sidebar-muted: #98A2B3; --sys-sidebar-border: #2E3A4E; --sys-sidebar-hover: #263246; --sys-sidebar-heading: #FFFFFF; --sys-sidebar-accent: #6FBAD3;
+  --sys-shadow-raised: 0 1px 2px rgb(17 24 39 / 0.05), 0 1px 3px rgb(17 24 39 / 0.07); --sys-shadow-overlay: 0 2px 6px rgb(17 24 39 / 0.07), 0 12px 32px rgb(17 24 39 / 0.14);
   --bar-h: 64px;
 }
 
@@ -80,8 +81,33 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .navitem[aria-current='page'] { background: var(--sys-primary); color: var(--sys-primary-foreground); font-weight: 600; }
 .side .who { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--sys-sidebar-border); display: grid; gap: 2px; font-size: 14px; }
 .side .who small { color: var(--sys-sidebar-muted); }
+/* «المزيد» on the phone: the side menu's groups, on the sheet's own surface. */
+.moregroup .navgroup { margin: 6px 4px 0; font-size: 13px; font-weight: 600; color: var(--sys-muted); letter-spacing: 0; }
+.moregroup:first-of-type .navgroup { margin-top: 0; }
+.moregroup .rowitem[aria-current='page'] { color: var(--sys-primary); font-weight: 600; }
+
+/* «رجوع إلى …» above an inner page, aligned with the page. */
+.backline { max-width: 1040px; margin: -8px auto 8px; }
+.backline .btn { padding-inline: 6px; }
 
 /* ── pieces ── */
+/* An alert card (AlertCard): a coloured start edge and title — red = off, amber = waiting. */
+/* `.card.` in front: these come before `.card` below and must beat its border and its h2 colour. */
+.card.card-alert { border-inline-start: 4px solid var(--sys-destructive); }
+.card.card-alert h2 { color: var(--sys-destructive); }
+.card.card-alert-warn { border-inline-start-color: var(--sys-warning); }
+.card.card-alert-warn h2 { color: var(--sys-warning); }
+/* the home's one alerts card: a part per alert, a rule between them */
+.card.card-alert .alert-part { display: grid; gap: 8px; justify-items: start; }
+.card.card-alert .alert-part + .alert-part { border-top: 1px solid var(--sys-border); padding-top: 12px; margin-top: 12px; }
+.card.card-alert .alert-part h3 { margin: 0; font-size: 16px; }
+.card.card-alert .alert-part p { margin: 0; }
+.card.card-alert .needs-rate { background: none; color: inherit; padding: 0; }
+/* A home card that lists a few lines, each a link (the link's state, what waits for a decision). */
+.home-lines { display: grid; gap: 0; }
+.home-lines a { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--sys-border); }
+.home-lines a:last-child { border-bottom: 0; }
+.home-lines .grow { flex: 1; min-width: 0; }
 .card {
   background: var(--sys-card); border: 1px solid var(--sys-border); border-radius: 18px; padding: 18px; box-shadow: var(--sys-shadow-raised);
   display: grid; gap: 12px; min-width: 0;
@@ -395,3 +421,90 @@ section.card[aria-label='المجموع'] .bigfig { font-size: 34px; }
 }
 /* a square button that only holds an icon (the up/down of an ordered list): 44 px, no side padding, so a row of them and a name and a chip fit 360 px */
 .btn-icon { min-width: 44px; min-height: 44px; padding: 0; flex: none; }
+
+/*
+ * ── the spacing scale (28/12, «منظّم أكتر»): three steps instead of seven hand-typed gaps (4·6·8·10·12·14·16) ──
+ * Last in the sheet on purpose: they replaced inline styles, so they must win over a component's own gap the same way.
+ * A new screen uses these; `tests/guards/inline-styles.test.ts` stops inline styles from growing back.
+ */
+.stack { display: grid; gap: 14px; }
+.stack-sm { display: grid; gap: 8px; }
+.stack-xs { display: grid; gap: 6px; }
+.pt { padding-top: 10px; }
+.mt { margin-top: 10px; }
+.split { border-top: 1px solid var(--sys-border); padding-top: 14px; }
+.hrow { display: flex; gap: 10px; align-items: center; min-height: 44px; }
+.tick { width: 22px; height: 22px; accent-color: var(--sys-primary); flex: none; }
+.fs { border: 0; padding: 0; margin: 0; min-width: 0; }
+.rowitem.rowitem-flat { border-bottom: 0; padding: 0; }
+.rowitem.rowitem-44 { min-height: 44px; }
+/* `.order-row .grow` (gap 2) is more specific than `.stack-xs`: a difference line on the count review keeps its 6. */
+.order-row .grow.stack-xs { gap: 6px; }
+
+/*
+ * ── the rest of the hand-typed styles, named (28/12, step 3b): 83 → 8. What stays inline is a value only known at run
+ * time — a bar's width, a dragged line's place, a theme's own colours in its swatch, a tile's hue.
+ */
+/* layout */
+.min0 { min-width: 0; }
+.flex1 { flex: 1; min-width: 0; }
+.block { display: block; }
+.iblock { display: inline-block; }
+.self-end { align-self: end; }
+.items-start { align-items: flex-start; }
+.jstart { justify-content: flex-start; }
+.spread { display: flex; justify-content: space-between; gap: 8px; }
+.inline-sm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* the same, never wrapping: a counted line and its «شيل» stay on one row, the name wraps inside */
+.row-sm { display: flex; align-items: center; gap: 8px; }
+.gap-sm { gap: 8px; }
+.center { justify-items: center; text-align: center; }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.w100 { width: 100%; }
+.w-qty { width: 110px; flex: none; }
+.m0 { margin: 0; }
+.mt-xs { margin-top: 6px; }
+.pb { padding-bottom: 10px; }
+.pad-sm { padding: 12px; }
+.indent { padding-inline-start: 18px; }
+.h48 { min-height: 48px; }
+.h56 { min-height: 56px; }
+.h88 { min-height: 88px; }
+.no-rule { border-bottom: 0; }
+.rowitem.rowitem-wrap { flex-wrap: wrap; align-items: flex-start; padding: 12px 4px; }
+.tick-top { margin-top: 6px; }
+/* the bottom action of a long form stays above the phone's bottom bar */
+.sticky-action { position: sticky; bottom: calc(var(--bar-h) + 12px); }
+/* text: the class twice on purpose: it must beat `.card h2` (a tag under a class), as the inline style it replaced did */
+.ta-start { text-align: start; }
+.ta-end { text-align: end; }
+.t16.t16 { font-size: 16px; }
+.t17.t17 { font-size: 17px; }
+.t18.t18 { font-size: 18px; }
+.t20.t20 { font-size: 20px; }
+.heading.heading { color: var(--sys-heading); }
+.lead.lead { margin: 0; font-size: 18px; line-height: 1.6; }
+.subhead.subhead { font-size: 15px; margin-bottom: 6px; }
+.upper { text-transform: uppercase; }
+.pre { white-space: pre-wrap; }
+.wrap { white-space: normal; }
+/* a one-time code or key the person copies: selected whole on a tap, broken anywhere */
+.code-show { font-size: 18px; letter-spacing: 2px; user-select: all; }
+.key-show { word-break: break-all; user-select: all; }
+/* pieces */
+.btn-bare { text-align: start; background: none; border: 0; min-height: 48px; cursor: pointer; }
+.bar-track { display: block; height: 10px; border-radius: 6px; background: var(--sys-border); overflow: hidden; }
+.bar-fill { display: block; height: 100%; border-radius: 6px; background: var(--sys-primary); }
+.bar-fill.bar-fill-bad { background: var(--sys-destructive); }
+.swatch { display: flex; height: 44px; border-radius: 12px; overflow: hidden; border: 1px solid var(--sys-border); }
+/* a picture/file button: the real file input lies over it, invisible, so a tap anywhere opens the picker */
+.file-pick { position: relative; overflow: hidden; cursor: pointer; }
+.file-pick-input { position: absolute; inset: 0; opacity: 0; font-size: 16px; width: 100%; height: 100%; cursor: pointer; }
+/* chosen and off, said by the element's own state instead of a colour typed per screen */
+.card[role='radio'][aria-checked='true'] { outline: 2px solid var(--sys-primary); }
+.order-row[role='radio'][aria-checked='true'] { border-color: var(--sys-primary); }
+.dim-off:has(input:disabled) { opacity: .5; }
+[data-dim='true'] { opacity: .55; }
+[data-struck='true'] { text-decoration: line-through; }
+/* a figure below zero is red (twice, to beat `.hero-fig`'s own colour) */
+.neg.neg { color: var(--sys-destructive); }

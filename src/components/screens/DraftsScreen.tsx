@@ -31,8 +31,8 @@ export function DraftsScreen({ rows, wallets, types, tree, today, baseCurrency, 
         {rows.map((d) => {
           const wallet = wallets.find((w) => w.id === d.walletId);
           return (
-            <div key={d.id} className="rowitem" role="listitem" style={{ display: 'grid', gap: 6 }}>
-              <div className="rowitem" style={{ borderBottom: 0, padding: 0 }}>
+            <div key={d.id} className="rowitem stack-xs" role="listitem">
+              <div className="rowitem rowitem-flat">
                 <b className="grow">{d.purpose}</b>
                 <b><bdi dir="ltr">{d.amount ? formatDecimalString(d.amount, 2) : '—'}</bdi> <bdi dir="ltr" className="nw">{d.currency}</bdi></b>
               </div>

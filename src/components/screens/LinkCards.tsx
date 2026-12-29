@@ -40,7 +40,7 @@ interface Props {
 
 export function LinkCards(p: Props) {
   return (
-    <div className="cards" style={{ display: 'grid', gap: 12 }}>
+    <div className="cards stack">
       {p.cards.map((c) => (
         <Card key={c.code} c={c} {...p} />
       ))}
@@ -61,9 +61,9 @@ function Card({ c, ...p }: { c: CardView } & Props) {
   const [busy, start] = useTransition();
   const run = (fn: Act) => start(async () => setMsg(await fn()));
   return (
-    <article className="card" aria-label={c.name} style={c.ready ? undefined : { opacity: 0.55 }}>
-      <div className="rowitem" style={{ borderBottom: 0, padding: 0 }}>
-        <h2 className="grow" style={{ fontSize: 18 }}>{c.name}</h2>
+    <article className="card" aria-label={c.name} data-dim={c.ready ? undefined : 'true'}>
+      <div className="rowitem rowitem-flat">
+        <h2 className="grow t18">{c.name}</h2>
         {c.standIn && c.ready && <span className="chip chip-warn">عيّنة تجريبية</span>}
         {healthChip(c)}
       </div>
@@ -117,8 +117,8 @@ function CardForm({ c, save, test, importIt, pushMirror, done }: { c: CardView; 
   const [busy, start] = useTransition();
   const run = (fn: () => Promise<LinkState>) => start(async () => setNote(await fn()));
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
-      <form action={action} style={{ display: 'grid', gap: 14 }}>
+    <div className="stack">
+      <form action={action} className="stack">
         <div className="field">
           <label htmlFor={`u-${c.code}`}>عنوان النظام</label>
           <input id={`u-${c.code}`} name="url" className="input" type="password" dir="ltr" autoComplete="off" placeholder="https://" />
@@ -134,14 +134,14 @@ function CardForm({ c, save, test, importIt, pushMirror, done }: { c: CardView; 
           <input id={`s-${c.code}`} name="signing" className="input" type="password" dir="ltr" autoComplete="off" />
           <p className="note">{hintLine(c.signing)}</p>
         </div>
-        <label className="rowitem" style={{ borderBottom: 0, padding: 0, minHeight: 44 }}>
-          <input type="checkbox" name="enabled" defaultChecked={c.enabled} style={{ width: 22, height: 22 }} />
+        <label className="rowitem rowitem-flat rowitem-44">
+          <input type="checkbox" name="enabled" defaultChecked={c.enabled} className="tick" />
           <span className="grow">شغّل الربط</span>
         </label>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'احفظ'}</button>
       </form>
-      <div style={{ borderTop: '1px solid var(--sys-border)', paddingTop: 12, display: 'grid', gap: 10 }}>
+      <div className="stack-sm split">
         <div className="btn-row">
           <button type="button" className="btn" disabled={busy} onClick={() => run(() => test(c.code))}>جرّب الاتصال</button>
           {c.code === 'OMS' && <button type="button" className="btn" disabled={busy} onClick={() => run(importIt)}>{c.imported ? 'استورد من جديد' : 'استيراد أولي'}</button>}

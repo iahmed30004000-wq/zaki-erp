@@ -1,4 +1,4 @@
-import { PhoneBars, SideMenu } from '@/components/shell/ShellNav';
+import { BackLink, PhoneBars, SideMenu } from '@/components/shell/ShellNav';
 import { requireUser } from '@/core/auth/guard';
 import { db } from '@/core/db';
 import { applyLayout, bottomBar } from '@/core/layout/arrangement';
@@ -15,9 +15,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="shell">
       <SideMenu items={items.map(strip)} groups={NAV_GROUPS} who={who} />
-      <div style={{ minWidth: 0 }}>
-        <PhoneBars bottom={bottom.map(strip)} all={items.map(strip)} who={who} />
-        <main className="content">{children}</main>
+      <div className="min0">
+        <PhoneBars bottom={bottom.map(strip)} all={items.map(strip)} groups={NAV_GROUPS} pinned={layout.pinned} who={who} />
+        <main className="content">
+          {/* Before arranging: a line the person hid is still the parent of its inner pages. */}
+          <BackLink all={visibleNav(user.permissions).map(strip)} />
+          {children}
+        </main>
       </div>
     </div>
   );

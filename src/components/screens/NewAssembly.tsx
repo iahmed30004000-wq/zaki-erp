@@ -15,7 +15,7 @@ const ltr = (s: string) => <bdi dir="ltr">{s}</bdi>;
 /** The product choice: the same three views and cards as the stock screen, one choice; the centre card's action is «اختار هالمنتج». */
 export function ProductPicker({ products, initialView, onPick }: { products: ProductChoice[]; initialView: View; onPick: (id: string) => void }) {
   const card = (p: ProductChoice) => (
-    <button type="button" className="card item-card" style={{ display: 'grid', gap: 8, textAlign: 'start', width: '100%' }} onClick={() => onPick(p.id)}>
+    <button type="button" className="card item-card stack-sm ta-start w100" onClick={() => onPick(p.id)}>
       <ProductTile name={p.name} size="lg" />
       <h2>{p.name}</h2>
       <p className="note">{ltr(p.sku)}</p>
@@ -23,7 +23,7 @@ export function ProductPicker({ products, initialView, onPick }: { products: Pro
     </button>
   );
   const row = (p: ProductChoice) => (
-    <button type="button" className="grow btn btn-ghost" style={{ justifyContent: 'flex-start' }} onClick={() => onPick(p.id)}><ProductTile name={p.name} size="sm" /><b>{p.name}</b> <small className="note">{ltr(p.sku)}</small></button>
+    <button type="button" className="grow btn btn-ghost jstart" onClick={() => onPick(p.id)}><ProductTile name={p.name} size="sm" /><b>{p.name}</b> <small className="note">{ltr(p.sku)}</small></button>
   );
   if (products.length === 0) return <div className="empty"><h2>ما في منتجات</h2><p>اربط مدير الطلبات أو أضف منتج من «الأصناف».</p></div>;
   return <Viewable screen="stock/assembly-new" initial={initialView} items={products} id={(p) => p.id} card={card} row={row} title={(p) => p.name} label="المنتجات" />;
@@ -50,13 +50,13 @@ export function ComponentLines({ lines, qty, ticked, problems, canLink, productN
         return (
           <div key={l.itemId} className="mv-row" role="listitem" aria-label={l.name}>
             <div className="mv-main">
-              <label className="check grow" style={{ opacity: out ? 0.5 : 1 }}>
+              <label className="check grow dim-off">
                 <input type="checkbox" checked={!!ticked[l.itemId]} disabled={out} onChange={(e) => onTick(l.itemId, e.target.checked)} aria-label={`علّم ${l.name}`} />
                 <ProductTile name={l.name} size="sm" />
                 <span><b>{l.name}</b></span>
               </label>
               {out ? <span className="chip chip-bad">خالص</span> : (
-                <input id={`${idPrefix}-q-${l.itemId}`} className="input" style={{ width: 110 }} inputMode="decimal" dir="ltr" autoComplete="off" aria-label={`كمية ${l.name}`} value={qty[l.itemId] ?? ''} onChange={(e) => onQty(l.itemId, e.target.value)} />
+                <input id={`${idPrefix}-q-${l.itemId}`} className="input w-qty" inputMode="decimal" dir="ltr" autoComplete="off" aria-label={`كمية ${l.name}`} value={qty[l.itemId] ?? ''} onChange={(e) => onQty(l.itemId, e.target.value)} />
               )}
             </div>
             <div className="lot-lines note">
@@ -68,7 +68,7 @@ export function ComponentLines({ lines, qty, ticked, problems, canLink, productN
             {bad && <p className="err" role="alert">{bad}</p>}
             <details>
               <summary>الدفعات</summary>
-              <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
+              <div className="stack-xs pt">
                 {l.lots.map((x) => <p key={x.number} className="note lot-lines"><span className="nw">{ltr(x.number)}</span><span className="nw">{ltr(x.day)}</span><span>{ltr(fig(x.qty))}</span>{x.pending ? <span>بدون سعر</span> : x.unitCost ? <span>{ltr(fig(x.unitCost, 4))}</span> : null}</p>)}
                 {!l.referenced && canLink && onLink && <div className="btn-row"><button type="button" className="btn btn-ghost" onClick={() => onLink(l.itemId)}>اربطه بـ{productName}</button></div>}
               </div>
@@ -147,12 +147,12 @@ export function NewAssembly({ products, warehouses, initialView, canLink, compon
   const problems = pull.preview?.problems ?? {};
   const blocked = Object.keys(problems).length > 0;
   return (
-    <form action={act} style={{ display: 'grid', gap: 14 }}>
-      <div className="card" style={{ display: 'grid', gap: 8 }}>
+    <form action={act} className="stack">
+      <div className="card stack-sm">
         <div className="mv-main"><span className="grow"><small className="note">المنتج</small><br /><b>{product.name}</b></span><button type="button" className="btn btn-ghost" onClick={() => { setProductId(null); setAnswer(null); }}>غيّر</button></div>
         <details>
           <summary>المخزن</summary>
-          <div className="field" style={{ marginTop: 8 }}>
+          <div className="field mt">
             <label htmlFor="na-wh">اسحب من</label>
             <select id="na-wh" className="select" value={warehouseId} onChange={(e) => { setWarehouseId(e.target.value); load(product.id, e.target.value, all, pieces, true); }}>
               {warehouses.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
@@ -183,7 +183,7 @@ export function NewAssembly({ products, warehouses, initialView, canLink, compon
       <input type="hidden" name="planned" value={answer?.recipe ? pieces : ''} />
       <input type="hidden" name="lines" value={pull.json} />
       {state.error && <p className="err" role="alert">{state.error}</p>}
-      <div className="card" style={{ position: 'sticky', bottom: 76, display: 'grid', gap: 8 }}>
+      <div className="card sticky-action stack-sm">
         {pull.preview?.value != null && <p role="status">قيمة اللي بتسحبه: {ltr(fig(pull.preview.value, 3))}{pull.preview.unpriced ? ' (في دفعة بدون سعر)' : ''}</p>}
         <button className="btn btn-primary" type="submit" disabled={pending || pull.count === 0 || blocked}>{pending ? 'لحظة…' : 'اسحب'}</button>
       </div>

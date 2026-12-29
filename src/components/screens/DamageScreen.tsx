@@ -33,7 +33,7 @@ export function DamageScreen({ rows, old, canApprove, expenseTypes, partners, wa
     <>
       <div className="order-list" role="list" aria-label="الإتلاف">
         {rows.map((r) => (
-          <button key={r.id} type="button" role="listitem" className="order-row" style={{ textAlign: 'start' }} aria-label={`إتلاف ${r.number}`} onClick={() => setOpen(r)}>
+          <button key={r.id} type="button" role="listitem" className="order-row ta-start" aria-label={`إتلاف ${r.number}`} onClick={() => setOpen(r)}>
             <ProductTile name={r.itemName} size="md" />
             <span className="grow">
               <b>{r.itemName}</b>
@@ -70,7 +70,7 @@ function DamageSheet({ row, canApprove, expenseTypes, partners, wallets, approve
   }, {});
   return (
     <Sheet title={`إتلاف ${row.number}`} onClose={onClose}>
-      <div style={{ display: 'grid', gap: 14 }}>
+      <div className="stack">
         <dl className="kv">
           <div><dt>الصنف</dt><dd>{row.itemName}{row.orderNumber ? <> — بأمر تجميع <bdi dir="ltr">{row.orderNumber}</bdi></> : row.componentName ? <> — المكوّن: {row.componentName}</> : null}</dd></div>
           <div><dt>الكمية</dt><dd>{ltr(fig(row.qty))}</dd></div>
@@ -88,7 +88,7 @@ function DamageSheet({ row, canApprove, expenseTypes, partners, wallets, approve
         </dl>
 
         {mayDecide && (
-          <form action={okAct} style={{ display: 'grid', gap: 12 }}>
+          <form action={okAct} className="stack">
             <div className="field">
               <label htmlFor="dm-out">شو صار فيها؟</label>
               <select id="dm-out" name="outcome" className="select" value={outcome} onChange={(e) => setOutcome(e.target.value)} required>
@@ -152,7 +152,7 @@ function DamageSheet({ row, canApprove, expenseTypes, partners, wallets, approve
         )}
         {pending && row.mine && !mayDecide && <p className="note">طلبك بانتظار شخص ثاني. ما بتقدر توافق على طلبك، بس بتقدر تسحبه.</p>}
         {pending && (mayDecide || row.mine) && (
-          <form action={noAct} style={{ display: 'grid', gap: 10 }}>
+          <form action={noAct} className="stack-sm">
             {mayDecide && <div className="field"><label htmlFor="dm-rn">سبب الرفض (اختياري)</label><input id="dm-rn" name="note" className="input" autoComplete="off" /></div>}
             {no.error && <p className="err" role="alert">{no.error}</p>}
             <button className="btn btn-ghost" type="submit" disabled={noBusy}>{noBusy ? 'لحظة…' : mayDecide ? 'ارفض وفكّ الحجز' : 'اسحب طلبي'}</button>

@@ -27,16 +27,16 @@ export function WorkspaceSettings({ values, warehouses, boards, items, alerts, w
   const [state, act, pending] = useActionState<WsState, FormData>(save, {});
   return (
     <>
-      <form action={act} className="card" style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="card stack">
         {SWITCHES.map((s) => (
-          <label key={s.field} className="rowitem" style={{ borderBottom: 0, padding: 0, minHeight: 44, alignItems: 'flex-start' }}>
-            <input type="checkbox" name={s.field} defaultChecked={Boolean(values[s.name])} style={{ width: 22, height: 22, marginTop: 4 }} />
+          <label key={s.field} className="rowitem rowitem-flat rowitem-44 items-start">
+            <input type="checkbox" name={s.field} defaultChecked={Boolean(values[s.name])} className="tick tick-top" />
             <span className="grow"><b>{s.label}</b><br /><small className="note">{s.hint}</small></span>
           </label>
         ))}
         <details>
           <summary>اللوحات والإعدادات</summary>
-          <div style={{ display: 'grid', gap: 14, marginTop: 12 }}>
+          <div className="stack mt">
             <p className="note">اكتب رقم اللوحة (من مدير المهمات) اللي بتنفتح فيها مهام كل مخزن. «الباقي» لأي مهمة مش تابعة لمخزن.</p>
             {[...warehouses, { id: 'default', name: 'الباقي' }].map((w) => (
               <div className="field" key={w.id}>
@@ -50,7 +50,7 @@ export function WorkspaceSettings({ values, warehouses, boards, items, alerts, w
             </div>
             <div className="field">
               <label htmlFor="ws-box">كل صندوق لأي محفظة؟</label>
-              <textarea id="ws-box" name="boxWallets" className="input" rows={4} defaultValue={values.boxWallets} placeholder="اسم الصندوق = اسم المحفظة" style={{ fontSize: 16 }} />
+              <textarea id="ws-box" name="boxWallets" className="input t16" rows={4} defaultValue={values.boxWallets} placeholder="اسم الصندوق = اسم المحفظة" />
               <p className="note">سطر لكل صندوق. المحافظ: {wallets.join('، ') || 'ما في'}. إذا الصندوق ما إله محفظة بنفس العملة، المسودة بتستنى وبتقلك «اختر المحفظة».</p>
             </div>
             <div className="field">
@@ -77,8 +77,8 @@ function Alerts({ items, alerts, saveAlert }: { items: { id: string; name: strin
   const [state, act, pending] = useActionState<WsState, FormData>(saveAlert, {});
   const [open, setOpen] = useState(false);
   return (
-    <section className="card" style={{ display: 'grid', gap: 10 }}>
-      <h2 style={{ fontSize: 18 }}>حدود التنبيه</h2>
+    <section className="card stack-sm">
+      <h2 className="t18">حدود التنبيه</h2>
       <p className="note">لما يصير المتاح بصنف على الحد أو تحته، بيصير «قرّبت تخلص». بدون حد، الصنف بيتنبه بس لما يوصل صفر.</p>
       {alerts.length === 0 ? <p className="note">ما حطيت حد لأي صنف.</p> : (
         <div role="list">
@@ -94,7 +94,7 @@ function Alerts({ items, alerts, saveAlert }: { items: { id: string; name: strin
       )}
       <button type="button" className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'سكّر' : 'حط حد لصنف'}</button>
       {open && (
-        <form action={act} style={{ display: 'grid', gap: 10 }}>
+        <form action={act} className="stack-sm">
           <div className="field">
             <label htmlFor="al-item">الصنف</label>
             <select id="al-item" name="itemId" className="select">

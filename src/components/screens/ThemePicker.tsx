@@ -12,7 +12,7 @@ export function ThemePicker({ current, onPick, clearLabel, onClear }: {
 }) {
   const [pending, start] = useTransition();
   return (
-    <div style={{ display: 'grid', gap: 12 }}>
+    <div className="stack">
       <div className="grid" role="radiogroup" aria-label="الثيم">
         {THEME_CHOICES.map((t) => {
           const v = t.key === AUTO_THEME ? null : themeByKey(t.key).vars;
@@ -25,9 +25,8 @@ export function ThemePicker({ current, onPick, clearLabel, onClear }: {
               className="card"
               disabled={pending}
               onClick={() => start(async () => { await onPick(t.key); })}
-              style={{ outline: current === t.key ? '2px solid var(--sys-primary)' : undefined }}
             >
-              <span aria-hidden="true" style={{ display: 'flex', height: 44, borderRadius: 12, overflow: 'hidden', border: '1px solid var(--sys-border)' }}>
+              <span aria-hidden="true" className="swatch">
                 {v ? (
                   <>
                     <i style={{ flex: 2, background: v.background }} />

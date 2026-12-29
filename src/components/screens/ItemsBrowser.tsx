@@ -65,7 +65,7 @@ export function ItemsBrowser({ rows, query, initialView, units, categories, canE
   );
   // The stock figures wait for the stock itself (phase 3): until then they say so instead of showing a made-up zero.
   const card = (r: ItemRow) => (
-    <Link className="card item-card" href={`/stock/items/${r.id}`} style={{ display: 'grid', gap: 8 }}>
+    <Link className="card item-card stack-sm" href={`/stock/items/${r.id}`}>
       <h2>{r.name}</h2>
       <p className="note"><bdi dir="ltr">{r.sku}</bdi> · {r.unitName}{r.categoryName ? ` · ${r.categoryName}` : ''}</p>
       {marks(r)}
@@ -89,7 +89,7 @@ export function ItemsBrowser({ rows, query, initialView, units, categories, canE
         <button type="button" aria-pressed={query.tab === 'MATERIAL'} onClick={() => go({ tab: 'MATERIAL', sourcing: '', needsLink: false })}>مواد وإكسسوارات</button>
       </div>
       <form className="btn-row" onSubmit={(e) => { e.preventDefault(); go({ q: q.trim() }); }} role="search">
-        <input className="input grow" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="دوّر بالاسم أو الرمز" aria-label="دوّر بالاسم أو الرمز" style={{ flex: 1, minWidth: 0 }} />
+        <input className="input grow flex1" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="دوّر بالاسم أو الرمز" aria-label="دوّر بالاسم أو الرمز" />
         <button type="submit" className="btn">دوّر</button>
       </form>
       <FilterBar level={[]} chips={chips} onToggle={toggle} />
@@ -116,7 +116,7 @@ function NewItem({ tab, units, categories, create }: { tab: Kind; units: Opt[]; 
       <button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>صنف جديد</button>
       {open && (
         <Sheet title="صنف جديد" onClose={() => setOpen(false)}>
-          <form action={act} style={{ display: 'grid', gap: 14 }}>
+          <form action={act} className="stack">
             <div className="field"><label htmlFor="ni-name">الاسم</label><input id="ni-name" name="name" className="input" required autoComplete="off" /></div>
             <div className="field">
               <label htmlFor="ni-kind">النوع</label>

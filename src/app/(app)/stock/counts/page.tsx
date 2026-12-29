@@ -41,7 +41,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
       </div>
       <details className="card" open={!!warehouse}>
         <summary>فلاتر ({warehouse ? 1 : 0})</summary>
-        <form method="get" style={{ display: 'grid', gap: 12, paddingTop: 10 }}>
+        <form method="get" className="stack pt">
           <input type="hidden" name="status" value={status} />
           <div className="field"><label htmlFor="ct-wh">المخزن</label><select id="ct-wh" name="warehouse" className="select" defaultValue={warehouse}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
           <div className="btn-row"><button className="btn" type="submit">طبّق</button></div>

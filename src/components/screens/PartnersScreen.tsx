@@ -44,17 +44,17 @@ export function PartnersScreen({ statement, moves, wallets, stores, today, canMa
         <>
           {!statement.profitKnown && <p className="note">نصيب كل شريك بيظهر لما يتحسب الربح الحقيقي. السحوبات بتنحسب من هلق.</p>}
           {hasBroken && <section className="card" aria-label="المكسور عليهم"><span className="chip chip-bad">مكسور عليهم</span><p className="bigfig"><bdi dir="ltr">{fig(brokenAll!, places)}</bdi> <small><bdi dir="ltr">{statement.baseCurrency}</bdi></small></p></section>}
-          <div role="list" aria-label="الشركاء" style={{ display: 'grid', gap: 12 }}>
+          <div role="list" aria-label="الشركاء" className="stack">
             {statement.lines.map((l) => (
-              <article key={l.id} className="card" role="listitem" aria-label={l.name} style={{ display: 'grid', gap: 10 }}>
+              <article key={l.id} className="card stack-sm" role="listitem" aria-label={l.name}>
                 <div className="mv-main">
                   <b className="grow">{l.name}</b>
                   <span className="chip"><bdi dir="ltr">{l.sharePercent}</bdi>٪</span>
                   {!l.isActive && <span className="chip chip-warn">موقوف</span>}
                 </div>
-                <dl style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: 0 }}>
-                  <div><dt className="note">نصيبه</dt><dd className="bigfig" style={{ margin: 0 }}>{l.entitlement === null ? '—' : <bdi dir="ltr">{fig(l.entitlement, places)}</bdi>}</dd></div>
-                  <div><dt className="note">سحوباته</dt><dd className="bigfig" style={{ margin: 0 }}><bdi dir="ltr">{fig(l.draws, places)}</bdi></dd></div>
+                <dl className="cols2">
+                  <div><dt className="note">نصيبه</dt><dd className="bigfig m0">{l.entitlement === null ? '—' : <bdi dir="ltr">{fig(l.entitlement, places)}</bdi>}</dd></div>
+                  <div><dt className="note">سحوباته</dt><dd className="bigfig m0"><bdi dir="ltr">{fig(l.draws, places)}</bdi></dd></div>
                 </dl>
                 {l.balance === null ? <p className="note">الرصيد: —</p> : l.broken && !/^0(\.0+)?$/.test(l.broken)
                   ? <p><span className="chip chip-bad">مكسور عليه <bdi dir="ltr">{fig(l.broken, places)}</bdi></span></p>
@@ -67,7 +67,7 @@ export function PartnersScreen({ statement, moves, wallets, stores, today, canMa
       {moves.length > 0 && (
         <details className="card">
           <summary>السحوبات والإيداعات ({moves.length})</summary>
-          <div role="list" aria-label="حركات الشركاء" style={{ display: 'grid', gap: 4, paddingTop: 8 }}>
+          <div role="list" aria-label="حركات الشركاء" className="stack-xs pt">
             {moves.map((m) => (
               <div key={m.id} className="mv-row" role="listitem" data-reversed={m.reversed || undefined}>
                 <div className="mv-main">
@@ -104,7 +104,7 @@ function ReverseSheet({ id, reverse, onClose }: { id: string; reverse: (id: stri
   }, {});
   return (
     <Sheet title="عكس الحركة" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">الحركة بتضل بالقائمة بعلامة «معكوس»، والمبلغ بيرجع للمحفظة، وبتطلع من كشف الشريك.</p>
         <div className="field"><label htmlFor="pr-reason">ليش؟</label><input id="pr-reason" name="reason" className="input" required autoComplete="off" /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}

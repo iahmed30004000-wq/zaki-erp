@@ -85,14 +85,14 @@ export function CountPad({ sheet, items, save, add, remove, submit }: {
 
   if (total === 0 || at === total || at === -1) {
     return (
-      <div style={{ display: 'grid', gap: 16 }}>
+      <div className="stack">
         {total === 0 && <div className="empty"><h2>الورقة فاضية</h2><p>ضيف الأصناف اللي بتعدّها.</p></div>}
         {total > 0 && (
-          <section className="card" aria-label="اللي كتبته" style={{ display: 'grid', gap: 4 }}>
-            <h2 style={{ fontSize: 17 }}>راجع اللي كتبته</h2>
+          <section className="card stack-xs" aria-label="اللي كتبته">
+            <h2 className="t17">راجع اللي كتبته</h2>
             {sheet.lines.map((l, i) => (
-              <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <button type="button" className="rowitem grow" style={{ textAlign: 'start', background: 'none', border: 0, minHeight: 48 }} onClick={() => setAt(i)}>
+              <div key={l.id} className="row-sm">
+                <button type="button" className="rowitem grow btn-bare" onClick={() => setAt(i)}>
                   <span className="grow"><b>{l.name}</b>{l.variantLabel ? <small className="note"> · {l.variantLabel}</small> : null}</span>
                   <b><bdi dir="ltr" className="nw">{(values[l.id] ?? '') === '' ? '—' : values[l.id]}</bdi></b>
                 </button>
@@ -110,16 +110,16 @@ export function CountPad({ sheet, items, save, add, remove, submit }: {
 
   const cur = values[line!.id] ?? '';
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
+    <div className="stack">
       <div className="steps" aria-label={`البند ${at + 1} من ${total}`}>
         <small className="note">{at + 1} من {total}</small>
       </div>
-      <section className="card hero" aria-label="البند" style={{ display: 'grid', gap: 10, justifyItems: 'center', textAlign: 'center' }}>
+      <section className="card hero stack-sm center" aria-label="البند">
         <ProductTile name={line!.name} size="lg" />
-        <h2 style={{ fontSize: 20 }}>{line!.name}</h2>
+        <h2 className="t20">{line!.name}</h2>
         {line!.variantLabel && <span className="chip chip-big">{line!.variantLabel}</span>}
         <small className="note">كم {line!.unitName || 'قطعة'} عندك؟</small>
-        <output className="hero-fig" dir="ltr" aria-live="polite" aria-label="العدد" style={{ minHeight: 56 }}>{cur === '' ? '—' : cur}</output>
+        <output className="hero-fig h56" dir="ltr" aria-live="polite" aria-label="العدد">{cur === '' ? '—' : cur}</output>
       </section>
       <div className="pad" role="group" aria-label="لوحة الأرقام">
         {KEYS.map((k) => <button key={k} type="button" className="pad-key" aria-label={k === '⌫' ? 'امسح' : k === '.' ? 'فاصلة' : k} onClick={() => press(k)}>{k}</button>)}
@@ -137,7 +137,7 @@ function AddItem({ items, onPick, busy }: { items: { id: string; label: string }
   return (
     <details>
       <summary>صنف لقيته وما كان بالورقة</summary>
-      <div className="field" style={{ paddingTop: 10 }}>
+      <div className="field pt">
         <label htmlFor="cp-add">اختار الصنف</label>
         <select id="cp-add" className="select" defaultValue="" disabled={busy} onChange={(e) => e.target.value && onPick(e.target.value)}>
           <option value="">اختار</option>

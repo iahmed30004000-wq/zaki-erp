@@ -25,11 +25,11 @@ export function NewWalletSheet({ countries, stores, currencies, action, onClose,
   }, {});
   return (
     <Sheet title="محفظة جديدة" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <div className="field"><label htmlFor="nw-name">اسم المحفظة</label><input id="nw-name" name="name" className="input" required autoComplete="off" /></div>
         <div className="field">
           <label htmlFor="nw-cur">العملة</label>
-          <input id="nw-cur" name="currencyCode" className="input" required dir="ltr" autoComplete="off" list="nw-cur-list" maxLength={5} style={{ textTransform: 'uppercase' }} />
+          <input id="nw-cur" name="currencyCode" className="input upper" required dir="ltr" autoComplete="off" list="nw-cur-list" maxLength={5} />
           <datalist id="nw-cur-list">{currencies.map((c) => <option key={c} value={c} />)}</datalist>
         </div>
         <div className="field">
@@ -45,11 +45,11 @@ export function NewWalletSheet({ countries, stores, currencies, action, onClose,
             {countries.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </div>
-        <fieldset className="field" style={{ border: 0, padding: 0 }}>
+        <fieldset className="field fs">
           <legend className="lbl">المتاجر اللي بتستعملها</legend>
           {stores.length === 0 && <p className="note">ما في متاجر لسا. اربط مدير الطلبات من «الربط».</p>}
           {stores.map((s) => (
-            <label key={s.id} className="rowitem" style={{ minHeight: 48 }}><input type="checkbox" name="storeIds" value={s.id} /> <span className="grow">{s.label}</span></label>
+            <label key={s.id} className="rowitem h48"><input type="checkbox" name="storeIds" value={s.id} /> <span className="grow">{s.label}</span></label>
           ))}
         </fieldset>
         {state.error && <p className="err" role="alert">{state.error}</p>}
@@ -77,7 +77,7 @@ export function NewMovementSheet({ wallets, countries, today, walletId, action, 
   }, {});
   return (
     <Sheet title="حركة جديدة" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <input type="hidden" name="type" value="OTHER_IN" />
         <div className="field">
           <label htmlFor="nm-wallet">المحفظة</label>
@@ -102,7 +102,7 @@ export function NewMovementSheet({ wallets, countries, today, walletId, action, 
         )}
         <details>
           <summary>عمولة، بلد، ملاحظة</summary>
-          <div style={{ display: 'grid', gap: 14, marginTop: 12 }}>
+          <div className="stack mt">
             <div className="field"><label htmlFor="nm-comm">عمولة (اختياري)</label><input id="nm-comm" name="commission" className="input" inputMode="decimal" dir="ltr" autoComplete="off" /></div>
             <div className="field">
               <label htmlFor="nm-country">البلد (إذا غير بلد المتجر أو المحفظة)</label>

@@ -73,7 +73,7 @@ function SettleSheet({ row, today, wallets, baseCurrency, settle, onClose }: {
   const w = wallets.find((x) => x.id === walletId);
   return (
     <Sheet title="استلمت التعويض" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">{row.debtorRef} — المطلوب {ltr(fig(row.amount))} {ltr(baseCurrency)}. اكتب اللي وصل فعلاً، والفرق بينكتب خسارة أو دخل تاني.</p>
         <div className="field"><label htmlFor="rs-w">وين نزل المبلغ؟</label><select id="rs-w" name="walletId" className="select" value={walletId} onChange={(e) => setWalletId(e.target.value)} required>{wallets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>
         <div className="field"><label htmlFor="rs-a">كم وصل؟ {w ? <>({ltr(w.currencyCode)})</> : null}</label><input id="rs-a" name="amount" className="input" inputMode="decimal" dir="ltr" autoComplete="off" required /></div>
@@ -113,7 +113,7 @@ function PayBackSheet({ row, today, wallets, payBack, targets, offset, onClose }
   const canStatement = !!offset && targets.length > 0;
   return (
     <Sheet title="سدّ المستحق السالب" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">{row.debtorRef} — علينا {ltr(fig(owed))} {ltr(row.currencyCode)} بعد تصحيح كشف.</p>
         {offset && (
           <div className="chips" role="group" aria-label="كيف بينسدّ؟">

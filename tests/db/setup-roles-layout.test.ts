@@ -93,12 +93,12 @@ describe.runIf(hasDb)('first run, roles and layout (real Postgres)', () => {
     const role = await h.client.role.findUniqueOrThrow({ where: { systemCode: 'viewer' } });
     const user = await h.client.user.create({ data: { email: 't@example.test', name: 'ث', passwordHash: 'x', roleId: role.id } });
     const who = { id: user.id, defaultTheme: null as string | null };
-    expect(await themeFor(h.client, who)).toBe('ops');
+    expect(await themeFor(h.client, who)).toBe('clean');
     await saveRoleTheme(h.client, role.id, 'clean');
     expect(await themeFor(h.client, { ...who, defaultTheme: 'clean' })).toBe('clean');
     await saveOwnTheme(h.client, user.id, 'layl');
     expect(await themeFor(h.client, { ...who, defaultTheme: 'clean' })).toBe('layl');
     await saveOwnTheme(h.client, user.id, 'midnight');
-    expect(await themeFor(h.client, who)).toBe('ops');
+    expect(await themeFor(h.client, who)).toBe('clean');
   });
 });

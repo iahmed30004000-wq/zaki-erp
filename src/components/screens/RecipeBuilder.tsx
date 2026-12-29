@@ -175,11 +175,11 @@ export function RecipeBuilder({ components, initial, version, save, addUse, remo
   const hiddenCount = ordered.filter((c) => !c.referenced).length;
 
   return (
-    <form action={action} className="rb" style={{ display: 'grid', gap: 14 }}>
+    <form action={action} className="rb stack">
       <div className="rb-zone rb-product" data-zone="product" data-over={drag?.over === 'product' || undefined} ref={productRef}>
         <h3 className="rb-title">المنتج</h3>
         {lines.length === 0 && <p className="note">اسحب المكوّنات من تحت لهون، أو انقر مطوّلاً وسحب. الوصفة اختيارية.</p>}
-        <div role="list" aria-label="سطور الوصفة" style={{ display: 'grid', gap: 8 }}>
+        <div role="list" aria-label="سطور الوصفة" className="stack-sm">
           {lines.map((l) => {
             const c = byId.get(l.materialItemId);
             const isLifted = lifted?.id === l.materialItemId;
@@ -235,7 +235,7 @@ export function RecipeBuilder({ components, initial, version, save, addUse, remo
       <div className="rb-zone rb-list" data-zone="list" data-over={drag?.over === 'list' || undefined}>
         <h3 className="rb-title">المكوّنات</h3>
         {shown.length === 0 && <p className="note">ما في مكوّنات مربوطة بهالمنتج. افتح «كل المكوّنات».</p>}
-        <div role="list" aria-label="المكوّنات" style={{ display: 'grid', gap: 8 }}>
+        <div role="list" aria-label="المكوّنات" className="stack-sm">
           {shown.map((c) => (
             <div
               key={c.id}

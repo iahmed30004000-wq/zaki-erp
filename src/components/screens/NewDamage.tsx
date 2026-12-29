@@ -64,9 +64,9 @@ export function NewDamage({ warehouses, reasons, choices, action }: {
   const ready = !!kind && !!wh && !!pick && !!reason && (!needsQty || !!qty.trim()) && (kind !== 'BATCH_COMPONENT' || !!component) && (!batch || batch.variants.length === 0 || !needsQty || !!variant);
 
   return (
-    <form action={act} style={{ display: 'grid', gap: 16 }}>
-      <section className="card" aria-label="شو صار بالبضاعة؟" style={{ display: 'grid', gap: 12 }}>
-        <h2 style={{ fontSize: 17 }}>شو صار بالبضاعة؟</h2>
+    <form action={act} className="stack">
+      <section className="card stack" aria-label="شو صار بالبضاعة؟">
+        <h2 className="t17">شو صار بالبضاعة؟</h2>
         <div className="pick4" role="group" aria-label="نوع الإتلاف">
           {KINDS.map((k) => (
             <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => chooseKind(k.id)}>
@@ -79,7 +79,7 @@ export function NewDamage({ warehouses, reasons, choices, action }: {
       </section>
 
       {kind && (
-        <section className="card" aria-label="أي قطع" style={{ display: 'grid', gap: 12 }}>
+        <section className="card stack" aria-label="أي قطع">
           {warehouses.length > 1 && (
             <div className="field">
               <label htmlFor="nd-wh">من أي مخزن؟</label>
@@ -97,7 +97,7 @@ export function NewDamage({ warehouses, reasons, choices, action }: {
               {data.stock.map((s) => {
                 const k = `${s.itemId}:${s.variantId ?? ''}`;
                 return (
-                  <button key={k} type="button" role="radio" aria-checked={pick === k} className="order-row" style={{ textAlign: 'start', borderColor: pick === k ? 'var(--sys-primary)' : undefined }} onClick={() => { setPick(k); setQty(''); }}>
+                  <button key={k} type="button" role="radio" aria-checked={pick === k} className="order-row ta-start" onClick={() => { setPick(k); setQty(''); }}>
                     <ProductTile name={s.itemName} size="md" />
                     <span className="grow"><b>{s.itemName}</b>{s.variantLabel && <small className="note">{s.variantLabel}</small>}</span>
                     <span className="side-fig"><b>{ltr(fig(s.free))}</b><small className="note">متاح</small></span>
@@ -109,7 +109,7 @@ export function NewDamage({ warehouses, reasons, choices, action }: {
           {kind !== 'MATERIAL' && data && batches.length > 0 && (
             <div className="order-list" role="radiogroup" aria-label="الدفعة">
               {batches.map((b) => (
-                <button key={b.batchId} type="button" role="radio" aria-checked={pick === b.batchId} className="order-row" style={{ textAlign: 'start', borderColor: pick === b.batchId ? 'var(--sys-primary)' : undefined }} onClick={() => { setPick(b.batchId); setVariant(''); setComponent(''); setQty(kind === 'BATCH_WHOLE' ? fig(b.free) : ''); }}>
+                <button key={b.batchId} type="button" role="radio" aria-checked={pick === b.batchId} className="order-row ta-start" onClick={() => { setPick(b.batchId); setVariant(''); setComponent(''); setQty(kind === 'BATCH_WHOLE' ? fig(b.free) : ''); }}>
                   <ProductTile name={b.itemName} size="md" />
                   <span className="grow"><b>{b.itemName}</b><small className="note">{ltr(b.number)} · {ltr(b.receivedOn)}</small></span>
                   <span className="side-fig"><b>{ltr(fig(b.free))}</b><small className="note">متاح</small></span>
@@ -149,7 +149,7 @@ export function NewDamage({ warehouses, reasons, choices, action }: {
       )}
 
       {kind && pick && (
-        <section className="card" aria-label="ليش" style={{ display: 'grid', gap: 12 }}>
+        <section className="card stack" aria-label="ليش">
           <div className="field">
             <label htmlFor="nd-reason">ليش؟</label>
             <select id="nd-reason" name="reasonId" className="select" value={reason} onChange={(e) => setReason(e.target.value)} required>

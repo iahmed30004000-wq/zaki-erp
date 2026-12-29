@@ -35,7 +35,7 @@ export default async function PurchaseDraftsPage({ searchParams }: { searchParam
               <span className="side-fig">
                 <b><bdi dir="ltr">{d.qty.toString().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')}</bdi></b>
                 {d.status === 'DRAFT' ? (
-                  <span style={{ display: 'flex', gap: 8 }}>
+                  <span className="inline-sm">
                     <Link className="btn" href={`/stock/receive?draft=${d.id}`}>افتح الاستلام</Link>
                     <form action={cancelDraftAction.bind(null, d.id)}><button className="btn btn-ghost" type="submit">ألغِ</button></form>
                   </span>

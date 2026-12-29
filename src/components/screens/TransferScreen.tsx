@@ -41,7 +41,7 @@ export function TransferScreen({ view, wallets, can, send, receive, addCost, can
   const pieces = view.lines.reduce((a, l) => a + (Number.parseFloat(done ? l.qtyReceived ?? '0' : l.qtySent ?? '0') || 0), 0);
   const showPieces = done || view.lines.every((l) => l.qtySent !== null);
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
+    <div className="stack">
       <section className="hero" aria-label="ملخّص النقل">
         <div className="route" data-state={view.status}>
           <span className="stop"><small className="note">من</small><b>{view.fromName}</b></span>
@@ -89,7 +89,7 @@ export function TransferScreen({ view, wallets, can, send, receive, addCost, can
       {can.seeCost && (
         <details className="card">
           <summary>التكاليف{view.costs ? ` (${view.costs.length + view.draftCosts})` : ''}</summary>
-          <div style={{ display: 'grid', gap: 8, paddingTop: 8 }}>
+          <div className="stack-sm pt">
             {view.costs?.length === 0 && view.draftCosts === 0 && <p className="note">ما انضافت كلفة.</p>}
             {view.draftCosts > 0 && <p className="note">في {view.draftCosts} كلفة مكتوبة بتنحسب لما ينبعث النقل.</p>}
             {view.costs?.map((c) => <p key={c.id} className="note">{c.typeName}: {ltr(fig(c.amountBase))}{c.commissionBase !== '0.000000' ? <> + عمولة {ltr(fig(c.commissionBase))}</> : null}</p>)}
@@ -120,7 +120,7 @@ function SendForm({ action }: { action: Act }) {
     return r;
   }, {});
   return (
-    <form action={act} style={{ display: 'grid', gap: 8 }}>
+    <form action={act} className="stack-sm">
       {state.error && <p className="err" role="alert">{state.error}</p>}
       <button type="submit" className="btn btn-primary" disabled={pending}>{pending ? 'لحظة…' : 'أرسل'}</button>
     </form>
@@ -135,7 +135,7 @@ function ReceiveSheet({ view, wallets, canPay, action, onClose }: { view: Transf
   const all = view.lines.every((l) => (counts[l.id] ?? '').trim() !== '');
   return (
     <Sheet title="استلمت" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">عدّ اللي وصل بإيدك واكتب العدد لكل صنف. الصفر رقم كمان.</p>
         {view.lines.map((l) => (
           <div key={l.id} className="qty-row">
@@ -146,7 +146,7 @@ function ReceiveSheet({ view, wallets, canPay, action, onClose }: { view: Transf
         {canPay && (
           <details>
             <summary>كلفة بالاستلام</summary>
-            <div style={{ paddingTop: 10 }}><CostLines lines={costs} wallets={wallets} onChange={setCosts} idPrefix="rc-c" /></div>
+            <div className="pt"><CostLines lines={costs} wallets={wallets} onChange={setCosts} idPrefix="rc-c" /></div>
           </details>
         )}
         <input type="hidden" name="counts" value={JSON.stringify(view.lines.map((l) => ({ lineId: l.id, qty: counts[l.id] ?? '' })))} />
@@ -165,11 +165,11 @@ function CostSheet({ wallets, action, onClose }: { wallets: WalletChoice[]; acti
   const w = wallets.find((x) => x.id === walletId);
   return (
     <Sheet title="أضف كلفة" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <ListPicker list="cost-types" label="نوع الكلفة" value={type} onChange={setType} name="costTypeId" required />
         <div className="field"><label htmlFor="tc-amount">المبلغ {w ? <>({ltr(w.currencyCode)})</> : null}</label><input id="tc-amount" name="amount" className="input" inputMode="decimal" dir="ltr" required autoComplete="off" /></div>
         <div className="field"><label htmlFor="tc-wallet">انحسب من محفظة</label><select id="tc-wallet" name="walletId" className="select" value={walletId} onChange={(e) => setWalletId(e.target.value)} required>{wallets.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></div>
-        <details><summary>عمولة</summary><div className="field" style={{ marginTop: 8 }}><label htmlFor="tc-comm">العمولة</label><input id="tc-comm" name="commission" className="input" inputMode="decimal" dir="ltr" autoComplete="off" /></div></details>
+        <details><summary>عمولة</summary><div className="field mt"><label htmlFor="tc-comm">العمولة</label><input id="tc-comm" name="commission" className="input" inputMode="decimal" dir="ltr" autoComplete="off" /></div></details>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'لحظة…' : 'أضف الكلفة'}</button>
       </form>
@@ -186,7 +186,7 @@ function CancelSheet({ view, action, onClose, onDone }: { view: TransferView; ac
   const draft = view.status === 'DRAFT';
   return (
     <Sheet title={draft ? 'احذف المسودة' : 'ألغِ النقل'} onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">{draft ? 'المسودة ما أخدت شي ولا دفعت شي. بتنلغي وبس.' : 'القطع بترجع لنفس الدفعات اللي طلعت منها بنفس أسعارها، والكلف اللي انحسبت بترجع لمحافظها.'}</p>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <button className="btn btn-danger" type="submit" disabled={pending}>{pending ? 'لحظة…' : draft ? 'احذفها' : 'ألغِ النقل ورجّع القطع'}</button>

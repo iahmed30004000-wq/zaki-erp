@@ -68,7 +68,7 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, waiting, wallets
               {r.ratePending && !r.voided && <span className="chip chip-warn">بينتظر سعر الصرف</span>}
               <details>
                 <summary>تفاصيل</summary>
-                <div style={{ display: 'grid', gap: 6, paddingTop: 8 }}>
+                <div className="stack-xs pt">
                   <p className="note">المستوى: {r.levelLabel} · الطريقة: {r.methodLabel}</p>
                   {r.commission !== '0.000' && <p className="note">عمولة: <bdi dir="ltr">{fig(r.commission)} {r.currencyCode}</bdi></p>}
                   {r.note && <p className="note">{r.note}</p>}
@@ -86,11 +86,11 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, waiting, wallets
       {more && <p className="note">في مصاريف أقدم: ضيّق الفلاتر على الفترة اللي بدك ياها.</p>}
       <details className="card">
         <summary>كلفة كل مكان — {monthLabel}</summary>
-        {waiting > 0 && <p className="note" style={{ paddingTop: 8 }}>⚠️ فيه {waiting} مصروف بينتظر سعر الصرف وما إلو حصة هون لسا. 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>}
+        {waiting > 0 && <p className="note pt">⚠️ فيه {waiting} مصروف بينتظر سعر الصرف وما إلو حصة هون لسا. 🔧 اكتب سعر الصرف من «أسعار الصرف».</p>}
         {costs.length === 0 ? (
-          <p className="note" style={{ paddingTop: 8 }}>ما في مصاريف هالشهر بعد.</p>
+          <p className="note pt">ما في مصاريف هالشهر بعد.</p>
         ) : (
-          <div style={{ display: 'grid', gap: 10, paddingTop: 8 }}>
+          <div className="stack-sm pt">
             {(['COUNTRY', 'WAREHOUSE', 'STORE', 'ITEM'] as const).map((l) => {
               const list = costs.filter((c) => c.level === l);
               if (!list.length) return null;
@@ -115,7 +115,7 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, waiting, wallets
       )}
       {sheet === 'filters' && (
         <Sheet title="فلاتر المصاريف" onClose={() => setSheet(null)}>
-          <form method="get" style={{ display: 'grid', gap: 14 }}>
+          <form method="get" className="stack">
             <div className="field">
               <label htmlFor="ef-type">النوع</label>
               <select id="ef-type" name="type" className="select" defaultValue={filters.typeId}>
@@ -145,7 +145,7 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, waiting, wallets
       )}
       {why && (
         <Sheet title="كيف انقسم؟" onClose={() => setWhy(null)}>
-          <div style={{ display: 'grid', gap: 12 }}>
+          <div className="stack">
             <p><b>{why.row.typeName}</b> · <bdi dir="ltr">{fig(why.row.amount)} {why.row.currencyCode}</bdi><br /><small className="note">انكتب على: {why.row.levelLabel === 'عام' ? 'كل البلدان' : why.row.where}</small></p>
             {why.error ? <p className="err" role="alert">{why.error}</p> : why.rows ? (
               <>
@@ -170,7 +170,7 @@ function VoidSheet({ id, voidIt, onClose }: { id: string; voidIt: (id: string, p
   }, {});
   return (
     <Sheet title="ألغِ المصروف" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">المصروف بيضل بالقائمة بعلامة «ملغي»، والمبلغ بيرجع للمحفظة، وبيطلع من كل الحسابات.</p>
         <div className="field"><label htmlFor="vx-reason">السبب</label><input id="vx-reason" name="reason" className="input" required autoComplete="off" /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}

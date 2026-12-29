@@ -42,7 +42,7 @@ export function WalletPanel({ wallet, stores, countries, today, canManage, canMo
       {sheet === 'opening' && <OpeningSheet today={today} action={opening} onClose={close} currencyCode={wallet.currencyCode} />}
       {sheet === 'filters' && (
         <Sheet title="فلاتر الحركات" onClose={close}>
-          <form method="get" style={{ display: 'grid', gap: 14 }}>
+          <form method="get" className="stack">
             <div className="field"><label htmlFor="mf-from">من يوم</label><input id="mf-from" name="from" type="date" className="input" defaultValue={filters.from} /></div>
             <div className="field"><label htmlFor="mf-to">لحد يوم</label><input id="mf-to" name="to" type="date" className="input" defaultValue={filters.to} /></div>
             <div className="field">
@@ -96,7 +96,7 @@ function EditSheet({ wallet, stores, countries, update, setActive, onClose }: {
   const [stopErr, setStopErr] = useState('');
   return (
     <Sheet title="عدّل المحفظة" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <div className="field"><label htmlFor="ew-name">الاسم</label><input id="ew-name" name="name" className="input" required defaultValue={wallet.name} autoComplete="off" /></div>
         <p className="note">العملة (<bdi dir="ltr">{wallet.currencyCode}</bdi>) ما بتتغيّر: الرصيد محسوب فيها.</p>
         <div className="field">
@@ -111,10 +111,10 @@ function EditSheet({ wallet, stores, countries, update, setActive, onClose }: {
             {countries.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </div>
-        <fieldset className="field" style={{ border: 0, padding: 0 }}>
+        <fieldset className="field fs">
           <legend className="lbl">المتاجر اللي بتستعملها</legend>
           {stores.map((s) => (
-            <label key={s.id} className="rowitem" style={{ minHeight: 48 }}><input type="checkbox" name="storeIds" value={s.id} defaultChecked={wallet.storeIds.includes(s.id)} /> <span className="grow">{s.label}</span></label>
+            <label key={s.id} className="rowitem h48"><input type="checkbox" name="storeIds" value={s.id} defaultChecked={wallet.storeIds.includes(s.id)} /> <span className="grow">{s.label}</span></label>
           ))}
         </fieldset>
         {state.error && <p className="err" role="alert">{state.error}</p>}
@@ -139,7 +139,7 @@ function OpeningSheet({ today, currencyCode, action, onClose }: { today: string;
   }, {});
   return (
     <Sheet title="رصيد افتتاحي" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">بيتسجّل مرة وحدة بس، من عدّ حقيقي للمبلغ، وقبل أي حركة على المحفظة.</p>
         <div className="field"><label htmlFor="oc-amount">المبلغ المعدود (<bdi dir="ltr">{currencyCode}</bdi>)</label><input id="oc-amount" name="amount" className="input" inputMode="decimal" dir="ltr" required autoComplete="off" /></div>
         <div className="field"><label htmlFor="oc-by">مين عدّه؟</label><input id="oc-by" name="by" className="input" required autoComplete="off" /></div>

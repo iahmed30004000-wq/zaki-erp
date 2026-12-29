@@ -20,7 +20,7 @@ export default async function ClosingPage({ searchParams }: { searchParams: Prom
       </div>
       <form method="get" className="btn-row" role="search" aria-label="اليوم">
         <div className="field"><label htmlFor="cl-day">اليوم</label><input id="cl-day" name="day" type="date" className="input" defaultValue={asked} max={today} /></div>
-        <button type="submit" className="btn" style={{ alignSelf: 'end' }}>روح</button>
+        <button type="submit" className="btn self-end">روح</button>
       </form>
       <ClosingScreen
         rows={rows.map((r) => ({ walletId: r.walletId, walletName: r.walletName, currencyCode: r.currencyCode, book: r.book, closing: r.closing ? { id: r.closing.id, counted: r.closing.counted, difference: r.closing.difference, explanation: r.closing.explanation, recordedById: r.closing.recordedById, approvedById: r.closing.approvedById } : null }))}

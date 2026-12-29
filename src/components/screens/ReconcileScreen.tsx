@@ -45,7 +45,7 @@ export function ReconcileScreen({ view, check, close, alertOn, alertMinQty, save
       {(view.waiting > 0 || view.pendingLots > 0 || view.waits.length > 0) && (
         <details className="card">
           <summary>شو لسا مستني</summary>
-          <div style={{ display: 'grid', gap: 10, paddingTop: 10 }}>
+          <div className="stack-sm pt">
             {view.waiting > 0 && <p className="note"><b>{ltr(String(view.waiting))}</b> رسالة مستنية تنبعت للعدّاد — لحد ما توصل، صفوفها ما بتنحسب فرق.</p>}
             {view.pendingLots > 0 && <p className="note"><b>{ltr(String(view.pendingLots))}</b> قطعة انشحنت قبل ما تنسجّل دفعتها — «بانتظار دفعة». أول استلام للصنف بيعبّيها.</p>}
             {view.waits.map((w) => (
@@ -65,12 +65,12 @@ export function ReconcileScreen({ view, check, close, alertOn, alertMinQty, save
 function DiffRow({ row, close }: { row: View['rows'][number]; close: (id: string, prev: ReconState, fd: FormData) => Promise<ReconState> }) {
   const [state, act, busy] = useActionState<ReconState, FormData>((p, fd) => close(row.id, p, fd), {});
   return (
-    <details role="listitem" className="order-row" style={{ display: 'block' }}>
-      <summary style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 44 }}>
+    <details role="listitem" className="order-row block">
+      <summary className="hrow">
         <span className="grow"><b>{row.item}</b><small className="note">{row.warehouse} · {row.field}</small></span>
         <span className="side-fig"><b>{ltr(fig(row.erp))} ↔ {ltr(fig(row.oms))}</b><small className="note">عندنا ↔ عند المتجر</small></span>
       </summary>
-      <form action={act} style={{ display: 'grid', gap: 10, paddingTop: 10 }}>
+      <form action={act} className="stack-sm pt">
         <div className="field"><label htmlFor={`rc-${row.id}`}>ليش الفرق مقبول؟</label><input id={`rc-${row.id}`} name="note" className="input" autoComplete="off" /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         <div className="btn-row"><button className="btn" type="submit" disabled={busy}>سكّر الفرق</button></div>
@@ -85,9 +85,9 @@ function AlertSettings({ on, minQty, save }: { on: boolean; minQty: number; save
   return (
     <details className="card">
       <summary>تنبيه الفروقات على الرئيسية</summary>
-      <form action={act} style={{ display: 'grid', gap: 12, paddingTop: 10 }}>
+      <form action={act} className="stack pt">
         <p className="note">لما يطلع بفحص الليل فرق بالحجم اللي بتحدّده أو أكبر، بتطلع بطاقة حمرا على الرئيسية بتقول شو الفرق ووين وشو الخطوة.</p>
-        <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" name="on" defaultChecked={on} /><span>نبّهني</span></label>
+        <label className="hrow"><input type="checkbox" name="on" defaultChecked={on} /><span>نبّهني</span></label>
         <div className="field"><label htmlFor="ra-min">من أي فرق ينبّه؟ (عدد قطع، صفر = أي فرق)</label><input id="ra-min" name="minQty" className="input" inputMode="decimal" dir="ltr" defaultValue={String(minQty)} autoComplete="off" required /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}
         {state.ok && <p className="note" role="status">{state.said}</p>}

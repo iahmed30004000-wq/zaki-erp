@@ -67,8 +67,8 @@ export function NewTransfer({ warehouses, wallets, canPay, seeCost, things, prev
   const setRow = (itemId: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.itemId === itemId ? { ...r, ...patch } : r)));
 
   return (
-    <form action={act} style={{ display: 'grid', gap: 16 }}>
-      <section className="card" aria-label="من وإلى" style={{ display: 'grid', gap: 12 }}>
+    <form action={act} className="stack">
+      <section className="card stack" aria-label="من وإلى">
         <div className="field">
           <label htmlFor="nt-from">من مخزن</label>
           <select id="nt-from" name="from" className="select" value={from} onChange={(e) => chooseFrom(e.target.value)} required>
@@ -86,12 +86,12 @@ export function NewTransfer({ warehouses, wallets, canPay, seeCost, things, prev
       </section>
 
       {from && (
-        <section className="card" aria-label="الأصناف" style={{ display: 'grid', gap: 12 }}>
+        <section className="card stack" aria-label="الأصناف">
           <h2>شو بدك تنقل</h2>
           {rows.map((r) => {
             const t = avail.find((x) => x.itemId === r.itemId)!;
             return (
-              <div key={r.itemId} className="xfer-line" style={{ display: 'grid', gap: 10 }}>
+              <div key={r.itemId} className="xfer-line stack-sm">
                 <div className="mat">
                   <ProductTile name={t.name} size="sm" />
                   <span className="grow"><b>{t.name}</b><small className="note">المتاح {ltr(fig(t.available))} {t.unitName}</small></span>
@@ -127,16 +127,16 @@ export function NewTransfer({ warehouses, wallets, canPay, seeCost, things, prev
       {canPay && from && (
         <details className="card">
           <summary>التكاليف (شحن، جمرك…)</summary>
-          <div style={{ paddingTop: 10 }}>
-            <p className="note" style={{ paddingBottom: 10 }}>بتنحسب من المحفظة وبتنضاف على كلفة القطع اللي بتوصل بس.</p>
+          <div className="pt">
+            <p className="note pb">بتنحسب من المحفظة وبتنضاف على كلفة القطع اللي بتوصل بس.</p>
             <CostLines lines={costs} wallets={wallets} onChange={setCosts} idPrefix="nt-c" />
-            <div className="btn-row" style={{ paddingTop: 10 }}><button type="button" className="btn" onClick={() => setCosts((c) => [...c, emptyLine(wallets[0]?.id ?? '')])}>كلفة تانية</button></div>
+            <div className="btn-row pt"><button type="button" className="btn" onClick={() => setCosts((c) => [...c, emptyLine(wallets[0]?.id ?? '')])}>كلفة تانية</button></div>
           </div>
         </details>
       )}
 
       {pv && pv.lines.length > 0 && (
-        <section className="card ba" aria-label="قبل وبعد" style={{ display: 'grid', gap: 10 }}>
+        <section className="card ba stack-sm" aria-label="قبل وبعد">
           <h2>قبل / بعد</h2>
           {pv.lines.map((l) => (
             <div key={`${l.itemId}|${l.itemVariantId ?? ''}`} className="ba-row">

@@ -29,7 +29,7 @@ export function CountReview({ review, canApprove, approve, voidIt }: {
   const costsJson = JSON.stringify(Object.entries(costs).filter(([, c]) => c.unitCost.trim() !== '').map(([lineId, c]) => ({ lineId, unitCost: c.unitCost, costNote: c.costNote })));
 
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
+    <div className="stack">
       <dl className="kv card">
         <div><dt>المخزن</dt><dd>{review.warehouseName}</dd></div>
         <div><dt>النوع</dt><dd>{review.modeLabel}</dd></div>
@@ -49,8 +49,8 @@ export function CountReview({ review, canApprove, approve, voidIt }: {
           {shown.map((l) => {
             const c = costs[l.id]!;
             return (
-              <div key={l.id} role="listitem" className="order-row" style={{ alignItems: 'start' }}>
-                <span className="grow" style={{ display: 'grid', gap: 6 }}>
+              <div key={l.id} role="listitem" className="order-row items-start">
+                <span className="grow stack-xs">
                   <b>{l.name}{l.variantLabel ? <small className="note"> · {l.variantLabel}</small> : null}</b>
                   {opening ? (
                     <>
@@ -80,12 +80,12 @@ export function CountReview({ review, canApprove, approve, voidIt }: {
 
       {!opening && waiting && review.lines.length > diffs.length && (
         <details><summary>البنود اللي طابقت ({review.lines.length - diffs.length})</summary>
-          <div style={{ paddingTop: 8 }}>{review.lines.filter((l) => l.diff === '0.000').map((l) => <p key={l.id} className="note">{l.name}{l.variantLabel ? ` · ${l.variantLabel}` : ''} — {ltr(fig(l.counted))}</p>)}</div>
+          <div className="pt">{review.lines.filter((l) => l.diff === '0.000').map((l) => <p key={l.id} className="note">{l.name}{l.variantLabel ? ` · ${l.variantLabel}` : ''} — {ltr(fig(l.counted))}</p>)}</div>
         </details>
       )}
 
       {waiting && canApprove && !review.blocked && (
-        <form action={act} style={{ display: 'grid', gap: 12 }}>
+        <form action={act} className="stack">
           <input type="hidden" name="costs" value={opening ? costsJson : '[]'} />
           <p className="note">{opening ? 'بعد الموافقة بتنفتح دفعات افتتاحية بهالأعداد والأسعار.' : 'النقص بينكتب إتلاف بسعر أقدم دفعة، والزيادة بتدخل دفعة جديدة بآخر سعر معروف.'}</p>
           {state.error && <p className="err" role="alert">{state.error}</p>}
@@ -109,7 +109,7 @@ function VoidSheet({ id, voidIt, onClose }: { id: string; voidIt: (id: string, p
   }, {});
   return (
     <Sheet title="ألغِ الورقة" onClose={onClose}>
-      <form action={act} style={{ display: 'grid', gap: 14 }}>
+      <form action={act} className="stack">
         <p className="note">الورقة بتنلغي وما بيتغيّر شي بالمخزون. اكتب ليش.</p>
         <div className="field"><label htmlFor="cv-reason">السبب</label><input id="cv-reason" name="reason" className="input" autoComplete="off" required /></div>
         {state.error && <p className="err" role="alert">{state.error}</p>}
