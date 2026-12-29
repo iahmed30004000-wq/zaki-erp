@@ -111,8 +111,10 @@ function AddForm({ add, done }: { add: Act; done: () => void }) {
   );
 }
 
+const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
 /** The provider's link: written once, never shown again — only its last four characters. */
-export function ProviderButton({ hint, save, refresh, lastError, autoRating, saveAuto, carry, saveCarry }: { hint: string | null; save: Act; refresh: Act; lastError: string; autoRating: boolean; saveAuto: Act; carry: { on: boolean; days: number }; saveCarry: Act }) {
+export function ProviderButton({ hint, save, refresh, lastError, autoRating, saveAuto, carry, saveCarry }: { hint: string | null; save: Act; refresh: Act; lastError: string; autoRating: boolean; saveAuto: Act; carry: { on: boolean; days: number; weekend: string; holidays: string }; saveCarry: Act }) {
   const [open, setOpen] = useState(false);
   const [sState, sAction, sPending] = useActionState<RateState, FormData>(save, {});
   const [rState, rAction, rPending] = useActionState<RateState, FormData>(refresh, {});
@@ -152,10 +154,19 @@ export function ProviderButton({ hint, save, refresh, lastError, autoRating, sav
           <form action={cAction} className="stack-sm split">
             <label className="hrow">
               <input type="checkbox" name="on" defaultChecked={carry.on} />
-              <span>يوم بلا سعر (عطلة) بياخد آخر سعر معروف</span>
+              <span>يوم العطلة بلا سعر بياخد آخر سعر معروف</span>
             </label>
+            <fieldset className="field fs">
+              <legend className="lbl">أيام العطلة بالأسبوع</legend>
+              <div className="chips">
+                {WEEKDAYS.map((name, i) => (
+                  <label key={name} className="hrow"><input type="checkbox" name="weekend" value={String(i)} defaultChecked={carry.weekend.split(',').includes(String(i))} /><span>{name}</span></label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="field"><label htmlFor="c-hol">عطل رسمية (تاريخ ورا تاريخ)</label><input id="c-hol" name="holidays" className="input" dir="ltr" autoComplete="off" placeholder="2027-01-01, 2027-04-10" defaultValue={carry.holidays.split(',').join(', ')} /></div>
             <div className="field"><label htmlFor="c-days">لكم يوم لورا؟</label><input id="c-days" name="days" className="input" inputMode="numeric" dir="ltr" defaultValue={String(carry.days)} required /></div>
-            <p className="note">السعر بيبين «سعر قديم» بالشاشة. أول ما ينكتب أو ينجاب سعر اليوم، هو اللي بيمشي من بعدها، والحركات اللي انكتبت بتضل بسعرها. الحركة المنتظرة ما بتتسعّر بسعر قديم.</p>
+            <p className="note">بيوم الشغل ما بيصير هالشي: العملة بتستنى سعر اليوم (اللي بتكتبو بإيدك أو اللي بينجاب). بيوم العطلة السعر بيبين «سعر قديم». أول ما ينكتب أو ينجاب سعر اليوم، هو اللي بيمشي من بعدها، والحركات اللي انكتبت بتضل بسعرها. الحركة المنتظرة ما بتتسعّر بسعر قديم.</p>
             {cState.error && <p className="err" role="alert">{cState.error}</p>}
             {cState.ok && <p className="note" role="status">انحفظ</p>}
             <button className="btn" type="submit" disabled={cPending}>احفظ</button>

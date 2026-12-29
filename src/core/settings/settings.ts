@@ -30,6 +30,10 @@ export const SETTING_DEFAULTS = {
   'rates.carryLastKnown': true,
   /** How many days back «سعر قديم» may reach; an older gap is refused or waits for a typed rate. */
   'rates.carryMaxDays': 3,
+  /** The days of the week off (0 = Sunday … 6 = Saturday, comma separated): only on these, and on `rates.holidays`, a day with no rate takes the last known one. A labelled sample the owner changes. */
+  'rates.weekendDays': '5,6',
+  /** Public holidays (YYYY-MM-DD, comma separated) that count like the weekend for «سعر قديم». Empty until the owner types them. */
+  'rates.holidays': '',
   /** Bookkeeping of the daily fetch: when it was last tried, and the last failure (empty = none). Written by the job only. */
   'rates.attemptedAt': '',
   'rates.lastError': '',
