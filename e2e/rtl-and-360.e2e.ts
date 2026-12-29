@@ -1396,11 +1396,13 @@ test('S19: with no provider the ready questions still answer and each number exp
 
 test('link readiness: a card per country with ticked lines, fits 360, and switches nothing', async ({ page }) => {
   await login(page, OWNER);
+  // wait for the sign-in to land: going on at once beat the session cookie and opened the login page (zero cards)
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
   await page.goto('/links/status');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   // a card per active country, six lines each
   const cards = page.locator('main section.card');
-  expect(await cards.count()).toBeGreaterThan(0);
+  await expect(cards.first()).toBeVisible();
   await expect(cards.first().locator('li')).toHaveCount(6);
   // read-only: no switch of any kind on this screen
   await expect(page.locator('input[type="checkbox"], [role="switch"]')).toHaveCount(0);
