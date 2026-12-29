@@ -34,53 +34,86 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ico { width: 22px; height: 22px; fill: currentColor; flex: none; }
 
 /* ── shell ── */
+/*
+ * 29/12 «شكل جديد»: desktop = a narrow rail of sections (dark) + the open section's screens on a light panel; phone = a top bar
+ * with the mark and the person's initial, and a floating rounded bar at the bottom. Colours still come from the theme.
+ */
 .shell { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); }
 .side { display: none; }
+.brand-mark {
+  width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; flex: none;
+  background: var(--sys-primary); color: var(--sys-primary-foreground); font-weight: 800; font-size: 18px; box-shadow: var(--sys-shadow-raised);
+}
 .topbar {
-  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  height: 56px; padding: 0 16px; background: color-mix(in oklab, var(--sys-background) 86%, transparent); backdrop-filter: blur(10px);
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
+  height: 60px; padding: 0 16px; background: color-mix(in oklab, var(--sys-card) 90%, transparent); backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--sys-border);
 }
+.topbar .brand-mark { width: 34px; height: 34px; border-radius: 11px; font-size: 16px; }
 .topbar b { font-size: 17px; color: var(--sys-heading); }
-.content { padding: 20px 16px calc(var(--bar-h) + 28px + env(safe-area-inset-bottom)); min-width: 0; }
+.topbar .grow { flex: 1; min-width: 0; }
+.content { padding: 20px 16px calc(var(--bar-h) + 40px + env(safe-area-inset-bottom)); min-width: 0; }
 .page { max-width: 1040px; margin: 0 auto; display: grid; gap: 20px; }
-.page-head { display: grid; gap: 4px; }
-.page-head h1 { font-size: 26px; line-height: 1.3; font-weight: 700; color: var(--sys-heading); }
+.page-head { display: grid; gap: 6px; padding-bottom: 4px; }
+.page-head h1 { font-size: 28px; line-height: 1.3; font-weight: 800; color: var(--sys-heading); letter-spacing: -.01em; }
 .page-head p { color: var(--sys-muted-foreground); }
 
 .bottombar {
-  position: fixed; inset-inline: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr);
-  height: calc(var(--bar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
-  background: var(--sys-sidebar); border-top: 1px solid var(--sys-sidebar-border);
+  position: fixed; inset-inline: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30; display: grid;
+  /* minmax(0, …): a long label is cut with «…» instead of widening the floating bar past the phone (it pushed the page sideways) */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: var(--bar-h); padding: 0 4px; border-radius: 22px;
+  background: var(--sys-sidebar); border: 1px solid var(--sys-sidebar-border); box-shadow: var(--sys-shadow-overlay);
 }
 .bottombar a, .bottombar button {
-  display: grid; place-items: center; align-content: center; gap: 2px; min-height: 44px; padding: 6px 2px; border: 0; background: none;
-  color: var(--sys-sidebar-muted); font-size: 12px; cursor: pointer; transition: color .15s;
+  display: grid; place-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 44px; padding: 4px 2px; border: 0; background: none;
+  color: var(--sys-sidebar-muted); font-size: 11px; cursor: pointer; transition: color .15s;
 }
-.bottombar [aria-current='page'] { color: var(--sys-sidebar-accent); }
+.bottombar .ico { width: 36px; height: 28px; padding: 3px 7px; border-radius: 10px; transition: background .15s; }
+.bottombar [aria-current='page'] { color: var(--sys-sidebar-heading); font-weight: 600; }
+.bottombar [aria-current='page'] .ico { background: var(--sys-primary); color: var(--sys-primary-foreground); }
 .bottombar span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (min-width: 900px) {
-  .shell { grid-template-columns: 264px minmax(0, 1fr); }
-  .side {
-    display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100dvh; overflow-y: auto; padding: 20px 14px;
-    background: var(--sys-sidebar); color: var(--sys-sidebar-foreground); border-inline-end: 1px solid var(--sys-sidebar-border);
-  }
+  .shell { grid-template-columns: auto minmax(0, 1fr); }
+  .side { display: flex; position: sticky; top: 0; height: 100dvh; }
   .topbar { display: none; }
   .bottombar { display: none; }
-  .content { padding: 32px 36px 48px; }
+  .content { padding: 28px 36px 48px; }
 }
+.siderail {
+  width: 88px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 8px; overflow-y: auto;
+  background: var(--sys-sidebar); color: var(--sys-sidebar-foreground); border-inline-end: 1px solid var(--sys-sidebar-border);
+}
+.siderail .brand-mark { margin-bottom: 12px; }
+.railbtn {
+  display: grid; justify-items: center; align-content: center; gap: 4px; width: 72px; min-height: 60px; padding: 8px 4px; border-radius: 16px;
+  border: 0; background: none; color: var(--sys-sidebar-muted); font-size: 11.5px; line-height: 1.3; text-align: center; cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.railbtn:hover { background: var(--sys-sidebar-hover); color: var(--sys-sidebar-heading); }
+.railbtn[data-on='true'] { background: var(--sys-sidebar-hover); color: var(--sys-sidebar-heading); font-weight: 600; }
+.railbtn[data-here='true'] .ico { color: var(--sys-sidebar-accent); }
+.rail-end { margin-top: auto; padding-top: 12px; }
+.panel {
+  width: 248px; display: flex; flex-direction: column; gap: 2px; padding: 20px 12px; overflow-y: auto;
+  background: var(--sys-card); border-inline-end: 1px solid var(--sys-border);
+}
+.panel-head { padding: 6px 12px 14px; font-size: 19px; font-weight: 800; color: var(--sys-heading); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px; color: var(--sys-sidebar-heading); font-weight: 700; font-size: 18px; }
 .brand i { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: var(--sys-primary); color: var(--sys-primary-foreground); font-style: normal; font-weight: 800; }
 .navgroup { margin: 14px 10px 4px; font-size: 12px; color: var(--sys-sidebar-muted); letter-spacing: .02em; }
 .navitem {
-  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px;
-  color: var(--sys-sidebar-foreground); transition: background .15s, color .15s;
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 12px;
+  color: var(--sys-foreground); transition: background .15s, color .15s;
 }
-.navitem:hover { background: var(--sys-sidebar-hover); color: var(--sys-sidebar-heading); }
-.navitem[aria-current='page'] { background: var(--sys-primary); color: var(--sys-primary-foreground); font-weight: 600; }
-.side .who { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--sys-sidebar-border); display: grid; gap: 2px; font-size: 14px; }
-.side .who small { color: var(--sys-sidebar-muted); }
+.navitem .ico { width: 20px; height: 20px; color: var(--sys-muted-foreground); }
+.navitem:hover { background: var(--sys-surface); color: var(--sys-heading); }
+.navitem[aria-current='page'] { background: var(--sys-primary-soft); color: var(--sys-heading); font-weight: 700; }
+.navitem[aria-current='page'] .ico { color: var(--sys-primary); }
+.navitem[aria-current='page']::before {
+  content: ''; position: absolute; inset-inline-start: -12px; inset-block: 10px; width: 4px; border-start-end-radius: 4px; border-end-end-radius: 4px; background: var(--sys-primary);
+}
 /* «المزيد» on the phone: the side menu's groups, on the sheet's own surface. */
 .moregroup .navgroup { margin: 6px 4px 0; font-size: 13px; font-weight: 600; color: var(--sys-muted); letter-spacing: 0; }
 .moregroup:first-of-type .navgroup { margin-top: 0; }
@@ -103,18 +136,61 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .card.card-alert .alert-part h3 { margin: 0; font-size: 16px; }
 .card.card-alert .alert-part p { margin: 0; }
 .card.card-alert .needs-rate { background: none; color: inherit; padding: 0; }
+
+/* ── «لوحة تحكم» (owner, 28/12) ── the desktop bar above every screen: where you are · «روح لشاشة…» · who */
+.deskbar { display: none; }
+@media (min-width: 900px) {
+  .deskbar {
+    display: flex; align-items: center; gap: 20px; position: sticky; top: 0; z-index: 20; min-height: 64px; padding: 10px 36px;
+    background: var(--sys-card); border-bottom: 1px solid var(--sys-border);
+  }
+}
+.deskbar .where { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+.deskbar .where b { font-size: 17px; color: var(--sys-heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deskbar .where .ico { width: 16px; height: 16px; color: var(--sys-muted-foreground); }
+.deskbar .jump { position: relative; width: min(340px, 34vw); }
+.deskbar .jump > .ico { position: absolute; inset-block: 0; inset-inline-start: 12px; margin: auto; width: 18px; height: 18px; color: var(--sys-muted-foreground); pointer-events: none; }
+.deskbar .jump .input { padding-inline-start: 40px; min-height: 44px; background: var(--sys-surface); }
+.deskbar .jump-pop {
+  position: absolute; inset-inline: 0; top: calc(100% + 6px); padding: 6px; border-radius: 14px;
+  background: var(--sys-card); border: 1px solid var(--sys-border); box-shadow: var(--sys-shadow-overlay);
+}
+.deskbar .jump-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.deskbar .jump-list a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 10px; color: var(--sys-foreground); }
+.deskbar .jump-list a:hover, .deskbar .jump-list a:focus-visible { background: var(--sys-surface); }
+.deskbar .jump-list .grow { flex: 1; min-width: 0; }
+.deskbar .jump-pop p { padding: 10px; margin: 0; }
+.deskbar .me { display: flex; align-items: center; gap: 10px; }
+.deskbar .avatar {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 700;
+  background: var(--sys-primary-soft); color: var(--sys-heading);
+}
+.deskbar .who-line { display: grid; line-height: 1.3; font-size: 14px; }
+/* the home: the figures in one row on top, two columns under them (one column on the phone) */
+.page.page-wide { max-width: 1200px; }
+.dash-figures { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.dash-cols { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 1100px) { .dash-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.dash-cols > :only-child { grid-column: 1 / -1; }
+@media (prefers-reduced-motion: no-preference) {
+  .dash-figures > .card, .dash-cols > .card { animation: rise .35s var(--zk-ease-standard) both; }
+}
+.card.figure { display: grid; gap: 8px; align-content: start; color: inherit; }
+.card.figure .hero-fig { font-size: 32px; }
+.card.figure .chip-big { justify-self: start; }
 /* A home card that lists a few lines, each a link (the link's state, what waits for a decision). */
 .home-lines { display: grid; gap: 0; }
 .home-lines a { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--sys-border); }
 .home-lines a:last-child { border-bottom: 0; }
 .home-lines .grow { flex: 1; min-width: 0; }
 .card {
-  background: var(--sys-card); border: 1px solid var(--sys-border); border-radius: 18px; padding: 18px; box-shadow: var(--sys-shadow-raised);
+  background: var(--sys-card); border: 1px solid var(--sys-border); border-radius: 20px; padding: 20px; box-shadow: var(--sys-shadow-raised);
   display: grid; gap: 12px; min-width: 0;
 }
 a.card, button.card { transition: transform .18s var(--zk-ease-standard), box-shadow .18s; cursor: pointer; text-align: start; }
+a.card:hover, button.card:hover { box-shadow: var(--sys-shadow-overlay); }
 a.card:active, button.card:active { transform: scale(.985); }
-.card h2 { font-size: 17px; color: var(--sys-heading); font-weight: 600; }
+.card h2 { font-size: 17px; color: var(--sys-heading); font-weight: 700; }
 .muted { color: var(--sys-muted-foreground); }
 .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
 .stat b { display: block; font-size: 30px; line-height: 1.2; color: var(--sys-heading); font-weight: 700; }
@@ -171,6 +247,7 @@ a.card:active, button.card:active { transform: scale(.985); }
 .rowitem:last-child { border-bottom: 0; }
 .rowitem .grow { flex: 1; min-width: 0; }
 .avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--sys-primary-soft); color: var(--sys-primary); font-weight: 700; flex: none; }
+.avatar.avatar-sm { width: 34px; height: 34px; font-size: 15px; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* sheet (phone: from the bottom; desktop: centred) */
@@ -219,9 +296,11 @@ a.card:active, button.card:active { transform: scale(.985); }
 
 /* arrange list */
 .arr { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.arr li { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 8px 4px 12px; background: var(--sys-surface); border: 1px solid var(--sys-border); border-radius: 14px; }
+/* gap 2 and a label that may wrap: five 44-px buttons and a label fit 328 px (with gap 8 a long label pushed the row past the phone) */
+.arr li { display: flex; align-items: center; gap: 2px; min-height: 52px; padding: 4px 4px 4px 10px; background: var(--sys-surface); border: 1px solid var(--sys-border); border-radius: 14px; }
 .arr li[data-hidden='true'] { opacity: .55; }
-.arr .grow { flex: 1; }
+.arr .grow { flex: 1; min-width: 0; padding-inline-end: 6px; overflow-wrap: anywhere; }
+.arr li > button { flex: none; }
 .arr button { min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--sys-muted-foreground); cursor: pointer; display: grid; place-items: center; }
 .arr button:hover { background: var(--sys-surface-strong); color: var(--sys-heading); }
 .arr button[aria-pressed='true'] { color: var(--sys-primary); }
@@ -474,7 +553,7 @@ section.card[aria-label='المجموع'] .bigfig { font-size: 34px; }
 .rowitem.rowitem-wrap { flex-wrap: wrap; align-items: flex-start; padding: 12px 4px; }
 .tick-top { margin-top: 6px; }
 /* the bottom action of a long form stays above the phone's bottom bar */
-.sticky-action { position: sticky; bottom: calc(var(--bar-h) + 12px); }
+.sticky-action { position: sticky; bottom: calc(var(--bar-h) + 22px + env(safe-area-inset-bottom)); }
 /* text: the class twice on purpose: it must beat `.card h2` (a tag under a class), as the inline style it replaced did */
 .ta-start { text-align: start; }
 .ta-end { text-align: end; }

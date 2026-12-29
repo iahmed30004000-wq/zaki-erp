@@ -14,13 +14,14 @@ const shots = process.env.SCREENSHOTS === '1';
 
 async function checkLook(page: Page, name: string, step = 's00') {
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  // against clientWidth, not innerWidth: a phone zooms out to fit a page that is too wide, and innerWidth grows with it (that hid a too-wide bottom bar)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, `${name}: sideways scroll`).toBeLessThanOrEqual(0);
   const filled = await page.locator('.btn-primary:visible').count();
   expect(filled, `${name}: filled buttons`).toBeLessThanOrEqual(1);
   const small = await page.evaluate(() => {
     const out: string[] = [];
-    document.querySelectorAll<HTMLElement>('button, a.btn, a.chipbtn, a.navitem, .bottombar a, input:not([type=hidden]):not([type=checkbox]), select').forEach((el) => {
+    document.querySelectorAll<HTMLElement>('button, a.btn, a.chipbtn, a.navitem, .railbtn, .bottombar a, input:not([type=hidden]):not([type=checkbox]), select').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
       if (r.height < 43.5) out.push(`${el.tagName} ${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20)} h=${r.height}`);
@@ -1269,9 +1270,11 @@ test('S18: keys of the systems are made once and revoked; the task link opens on
   await link.getByLabel('شغّل الربط').check();
   await link.getByRole('button', { name: 'احفظ' }).click();
   await expect(link).toBeHidden();
-  await expect.poll(async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: unknown[] }).tasks.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  // wait for the count task itself: another task can land first, and «any task yet» then read too early (it failed once that way)
+  await expect
+    .poll(async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: { title: string }[] }).tasks.some((t) => t.title.startsWith('جرد دوري')), { timeout: 30_000 })
+    .toBe(true);
   const first = (await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: { title: string }[] };
-  expect(first.tasks.map((t) => t.title).some((t) => t.startsWith('جرد دوري'))).toBe(true);
   await card.getByRole('button', { name: 'الإعدادات' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'جرّب الاتصال' }).click();
   await expect(page.getByRole('dialog').getByText(/اتصل تمام/)).toBeVisible();
@@ -1392,6 +1395,41 @@ test('S19: with no provider the ready questions still answer and each number exp
   await done.getByRole('button', { name: 'تراجع' }).click();
   await expect(done.getByText('تراجعنا عنه')).toBeVisible();
   if (shots) await page.screenshot({ path: 'docs/screens/s19-inbox-undone.png' });
+});
+
+test('the dashboard look: on a desktop the bar says where you are and «روح لشاشة…» opens a screen; the home is a row of figures', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+  const page = await ctx.newPage();
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  const bar = page.locator('header.deskbar');
+  await expect(bar).toBeVisible();
+  await expect(bar.getByText(OWNER.name)).toBeVisible();
+  if (shots) await page.screenshot({ path: 'docs/screens/dashboard-home-desktop.png', fullPage: true });
+  await bar.getByLabel('روح لشاشة').fill('الاصناف');
+  await expect(bar.getByRole('link', { name: /الأصناف/ })).toBeVisible();
+  await bar.getByLabel('روح لشاشة').press('Enter');
+  await page.waitForURL('**/stock/items');
+  await expect(bar.locator('.where b')).toHaveText('الأصناف');
+  await checkLook(page, 'dashboard-items-desktop');
+  // the rail (29/12): the screen's section is open beside it; pressing another section shows its screens, a one-screen section is a link
+  const rail = page.getByRole('navigation', { name: 'الأقسام' });
+  await expect(page.getByRole('navigation', { name: 'المخزون' }).getByRole('link', { name: 'الأصناف' })).toHaveAttribute('aria-current', 'page');
+  await rail.getByRole('button', { name: 'المال' }).click();
+  await expect(page.getByRole('navigation', { name: 'المال' }).getByRole('link', { name: 'المحافظ' })).toBeVisible();
+  await rail.getByRole('link', { name: 'الرئيسية' }).click();
+  await page.waitForURL((u) => u.pathname === '/');
+  await expect(page.locator('#side-panel')).toHaveCount(0);
+  await ctx.close();
+  // on the phone (the default 360) the desk bar is not there; the phone bars are
+  const pctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+  const phone = await pctx.newPage();
+  await login(phone, OWNER);
+  await expect(phone.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await expect(phone.locator('header.deskbar')).toBeHidden();
+  await expect(phone.getByRole('navigation', { name: 'الشاشات الأساسية' })).toBeVisible();
+  await checkLook(phone, 'dashboard-home-phone');
+  await pctx.close();
 });
 
 test('link readiness: a card per country with ticked lines, fits 360, and switches nothing', async ({ page }) => {

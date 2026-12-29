@@ -18,8 +18,10 @@ import { todayOf } from '@/core/rates/rates';
 
 const fig = (v: string) => formatDecimalString(v, 3).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 const CHIP: Record<LinkSummary['tone'], string> = { ok: 'chip chip-ok', warn: 'chip chip-warn', bad: 'chip chip-bad', off: 'chip' };
+/** The cards that are one figure or one word: they sit in the row on top. */
+const FIGURE_CARDS = new Set(['capital', 'profit', 'links']);
 
-// Clarity check. Seen first: كلمة ترحيب، ورقمين كبار (رأس المال والربح الحقيقي هالشهر)، وحالة الربط مع نظام الطلبات بكلمة وحدة، وشو ناطر قرارك سطر لكل نوع — كلو حسب صلاحيات الشخص · Behind a tap: كل بطاقة بتفتح شاشتها. وإذا الدفاتر ما سكّرت، أو المخزون فيه فرق، أو في مبالغ بلا سعر صرف، بتطلع بطاقة تنبيه وحدة فوق فيها كل شي مع طريقة تصليحه، وبطاقة «ابدأ» بتتنحّى لتضل خمس بطاقات.
+// Clarity check. Seen first: كلمة ترحيب، وإذا في شي بطاقة تنبيه وحدة، وسطر أرقام (رأس المال، الربح الحقيقي هالشهر، وحالة الربط مع نظام الطلبات بكلمة وحدة)، وتحته عمودين: شو ناطر قرارك سطر لكل نوع، و«ابدأ» — كلو حسب صلاحيات الشخص · Behind a tap: كل بطاقة بتفتح شاشتها. وإذا الدفاتر ما سكّرت، أو المخزون فيه فرق، أو في مبالغ بلا سعر صرف، بتطلع بطاقة تنبيه وحدة فوق فيها كل شي مع طريقة تصليحه، وبطاقة «ابدأ» بتتنحّى لتضل خمس بطاقات.
 export default async function HomePage() {
   const user = await requirePermission('dashboard.view');
   const layout = await effectiveLayout(db, user, 'DASHBOARD');
@@ -58,14 +60,17 @@ export default async function HomePage() {
   const card = homeAlerts(alerts);
   const bodyOf = new Map(alerts.map((a) => [a.id, a.body]));
   const shown = homeCards(cards, card !== null);
+  const figures = shown.filter((c) => FIGURE_CARDS.has(c.id));
+  const panels = shown.filter((c) => !FIGURE_CARDS.has(c.id));
   // The one filled button of this screen, used by whichever state is drawn.
   const mainAction = <Link className="btn btn-primary" href="/me/layout">{cards.length === 0 ? 'افتح ترتيبي' : 'رتّب واجهتي'}</Link>;
   return (
-    <div className="page">
+    <div className="page page-wide">
       <div className="page-head">
         <h1>أهلين {user.name}</h1>
         <p>أهم شي اليوم بنظرة وحدة: المال، الربط مع نظام الطلبات، وشو ناطر قرارك.</p>
       </div>
+      {/* the alert first (on the phone too, above the fold), then the figures in one row, then the rest in two columns */}
       {card && (
         <AlertCard label="تنبيهات اليوم" title={card.title} tone={card.tone} href={card.href} action={card.action}>
           {card.parts.length === 0
@@ -79,61 +84,57 @@ export default async function HomePage() {
               ))}
         </AlertCard>
       )}
-      {cards.length === 0 ? (
+      {cards.length === 0 && (
         <div className="empty">
           <b>ما في بطاقات ظاهرة</b>
           <p>رتّب الرئيسية من «ترتيبي» وارجع بطاقة.</p>
           {mainAction}
         </div>
-      ) : (
-        shown.map((c) =>
-          c.id === 'start' ? (
-            <section key={c.id} className="card" aria-label={c.label}>
-              <h2>{c.label}</h2>
-              <p className="muted">النظام جاهز: ادخل، اعمل أدوار لفريقك، ورتّب الواجهة لكل دور.</p>
-              <div className="btn-row">
-                {mainAction}
-              </div>
-            </section>
-          ) : c.id === 'capital' && cap ? (
-            <Link key={c.id} href="/money/capital" className="card hero" aria-label={c.label}>
-              <span className="note">رأس المال</span>
-              <b className="hero-fig"><bdi dir="ltr" className="nw">{fig(cap.total)}</bdi> <small><bdi dir="ltr" className="nw">{cap.base}</bdi></small></b>
-            </Link>
-          ) : c.id === 'profit' && profit ? (
-            <Link key={c.id} href="/money/profit" className="card hero" aria-label={c.label}>
-              <span className="note">الربح الحقيقي هالشهر</span>
-              <b className="hero-fig"><bdi dir="ltr" className="nw">{fig(profit.real)}</bdi></b>
-            </Link>
-          ) : c.id === 'links' && link ? (
-            <Link key={c.id} href="/links" className="card">
-              <div className="hero-top">
-                <div className="grow">
-                  <h2>{c.label}</h2>
-                  <small className="note">{link.line}</small>
-                </div>
-                <span className={CHIP[link.tone]}>{link.word}</span>
-              </div>
-            </Link>
-          ) : c.id === 'waiting' && waiting ? (
-            <section key={c.id} className="card" aria-label={c.label}>
-              <h2>{c.label}</h2>
-              {waiting.length === 0 ? (
-                <p className="muted">كل شي محسوم، ما في شي ناطرك.</p>
-              ) : (
-                <div className="home-lines">
-                  {waiting.map((w) => (
-                    <Link key={w.id} href={w.href}>
-                      <span className="grow">{w.label}</span>
-                      <span className="chip chip-warn"><bdi dir="ltr" className="nw">{w.count}</bdi></span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </section>
-          ) : null,
-        )
       )}
+      {figures.length > 0 && <div className="dash-figures">{figures.map(draw)}</div>}
+      {panels.length > 0 && <div className="dash-cols">{panels.map(draw)}</div>}
     </div>
   );
+
+  function draw(c: (typeof shown)[number]) {
+    return c.id === 'start' ? (
+      <section key={c.id} className="card" aria-label={c.label}>
+        <h2>{c.label}</h2>
+        <p className="muted">النظام جاهز: ادخل، اعمل أدوار لفريقك، ورتّب الواجهة لكل دور.</p>
+        <div className="btn-row">{mainAction}</div>
+      </section>
+    ) : c.id === 'capital' && cap ? (
+      <Link key={c.id} href="/money/capital" className="card figure" aria-label={c.label}>
+        <span className="note">رأس المال</span>
+        <b className="hero-fig"><bdi dir="ltr" className="nw">{fig(cap.total)}</bdi> <small><bdi dir="ltr" className="nw">{cap.base}</bdi></small></b>
+      </Link>
+    ) : c.id === 'profit' && profit ? (
+      <Link key={c.id} href="/money/profit" className="card figure" aria-label={c.label}>
+        <span className="note">الربح الحقيقي هالشهر</span>
+        <b className="hero-fig"><bdi dir="ltr" className="nw">{fig(profit.real)}</bdi></b>
+      </Link>
+    ) : c.id === 'links' && link ? (
+      <Link key={c.id} href="/links" className="card figure">
+        <span className="note">{c.label}</span>
+        <span className={`${CHIP[link.tone]} chip-big`}>{link.word}</span>
+        <small className="note">{link.line}</small>
+      </Link>
+    ) : c.id === 'waiting' && waiting ? (
+      <section key={c.id} className="card" aria-label={c.label}>
+        <h2>{c.label}</h2>
+        {waiting.length === 0 ? (
+          <p className="muted">كل شي محسوم، ما في شي ناطرك.</p>
+        ) : (
+          <div className="home-lines">
+            {waiting.map((w) => (
+              <Link key={w.id} href={w.href}>
+                <span className="grow">{w.label}</span>
+                <span className="chip chip-warn"><bdi dir="ltr" className="nw">{w.count}</bdi></span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+    ) : null;
+  }
 }
