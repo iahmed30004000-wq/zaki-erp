@@ -21,16 +21,16 @@ export interface NavItem {
  * الإدارة العامة · الربط · الإدارة — and «أنا» last, a person's own two screens. Each screen sits in the group §5 lists it under.
  * The group a line belongs to is code; its order and whether it shows are the owner's data («ترتيب الواجهة»).
  */
-export const NAV_GROUPS: { key: string; label: string }[] = [
-  { key: 'home', label: 'الرئيسية' },
-  { key: 'stock', label: 'المخزون' },
-  { key: 'money', label: 'المال' },
-  { key: 'analytics', label: 'التحليلات' },
-  { key: 'ai', label: 'الذكاء' },
-  { key: 'general', label: 'الإدارة العامة' },
-  { key: 'links', label: 'الربط' },
-  { key: 'admin', label: 'الإدارة' },
-  { key: 'me', label: 'أنا' },
+export const NAV_GROUPS: { key: string; label: string; /** its picture on the desktop rail (29/12 «شكل جديد») */ icon: string }[] = [
+  { key: 'home', label: 'الرئيسية', icon: 'rocket' },
+  { key: 'stock', label: 'المخزون', icon: 'database' },
+  { key: 'money', label: 'المال', icon: 'inbox' },
+  { key: 'analytics', label: 'التحليلات', icon: 'bar-chart' },
+  { key: 'ai', label: 'الذكاء', icon: 'mic' },
+  { key: 'general', label: 'الإدارة العامة', icon: 'cloud' },
+  { key: 'links', label: 'الربط', icon: 'refresh' },
+  { key: 'admin', label: 'الإدارة', icon: 'settings' },
+  { key: 'me', label: 'أنا', icon: 'user' },
 ];
 
 export const NAV_ITEMS: NavItem[] = [

@@ -39,34 +39,69 @@ export function BackLink({ all }: { all: NavEntry[] }) {
   );
 }
 
-/** Desktop: the side menu, grouped. One line is «here»: the longest address that matches the page. */
-export function SideMenu({ items, groups, who }: { items: NavEntry[]; groups: { key: string; label: string }[]; who: { name: string; role: string } }) {
+/**
+ * Desktop: a narrow rail of sections, and beside it the open section's screens (29/12 «شكل جديد»: the long list became two steps).
+ * The open section is the one of the screen you are on, until you press another; moving to any screen opens that screen's section
+ * again. A section of one screen (الرئيسية, التحليلات) is a plain link on the rail, with no panel. One line is «here»: the longest
+ * address that matches the page.
+ */
+export function SideMenu({ items, groups }: { items: NavEntry[]; groups: { key: string; label: string; icon?: string }[] }) {
   const path = usePathname();
   const here = currentHref(path, items.map((i) => i.href));
+  const hereGroup = items.find((i) => i.href === here)?.group;
+  const shown = groups.filter((g) => items.some((i) => i.group === g.key));
+  // a pressed section belongs to the screen it was pressed on
+  const [picked, setPicked] = useState({ key: '', at: path });
+  // a page in no section (an inner page whose line is hidden): nothing is open until a section is pressed
+  const open = (picked.at === path && picked.key) || hereGroup;
+  const mine = items.filter((i) => i.group === open);
+  const openLabel = groups.find((g) => g.key === open)?.label ?? '';
   return (
     <aside className="side" aria-label="القائمة">
-      <div className="brand"><i>إ</i> الإدارة العامة</div>
-      <nav>
-        {groups.map((g) => {
-          const mine = items.filter((i) => i.group === g.key);
-          if (!mine.length) return null;
-          return (
-            <div key={g.key}>
-              <div className="navgroup">{g.label}</div>
-              {mine.map((i) => (
-                <Link key={i.id} href={i.href} className="navitem" aria-current={i.href === here ? 'page' : undefined}>
-                  <Icon name={i.icon} /> {i.label}
-                </Link>
-              ))}
-            </div>
+      <nav className="siderail" aria-label="الأقسام">
+        <span className="brand-mark" aria-hidden="true">إ</span>
+        {shown.map((g) => {
+          const lines = items.filter((i) => i.group === g.key);
+          const icon = <Icon name={g.icon ?? lines[0].icon} />;
+          const mark = { 'data-on': g.key === open ? 'true' : undefined, 'data-here': g.key === hereGroup ? 'true' : undefined };
+          return lines.length === 1 ? (
+            <Link key={g.key} href={lines[0].href} className="railbtn" {...mark} aria-current={lines[0].href === here ? 'page' : undefined}>
+              {icon}
+              <span>{g.label}</span>
+            </Link>
+          ) : (
+            <button
+              key={g.key}
+              type="button"
+              className="railbtn"
+              {...mark}
+              aria-expanded={g.key === open}
+              aria-controls={g.key === open ? 'side-panel' : undefined}
+              onClick={(e) => {
+                setPicked({ key: g.key, at: path });
+                // pressed from the keyboard: the panel comes after the whole rail, so take the person to its first screen
+                if (e.detail === 0) requestAnimationFrame(() => document.querySelector<HTMLElement>('#side-panel .navitem')?.focus());
+              }}
+            >
+              {icon}
+              <span>{g.label}</span>
+            </button>
           );
         })}
+        <form action={logout} className="rail-end">
+          <button className="railbtn" type="submit"><Icon name="lock" /><span>اخرج</span></button>
+        </form>
       </nav>
-      <div className="who">
-        <b>{who.name}</b>
-        <small>{who.role}</small>
-        <LogoutForm />
-      </div>
+      {mine.length > 1 && (
+        <nav className="panel" id="side-panel" aria-label={openLabel}>
+          <div className="panel-head">{openLabel}</div>
+          {mine.map((i) => (
+            <Link key={i.id} href={i.href} className="navitem" aria-current={i.href === here ? 'page' : undefined}>
+              <Icon name={i.icon} /> <span className="grow">{i.label}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
     </aside>
   );
 }
@@ -188,8 +223,12 @@ export function PhoneBars({
   return (
     <>
       <header className="topbar">
-        <b>{here?.label ?? 'الإدارة العامة'}</b>
-        <span className="note">{who.name}</span>
+        <span className="brand-mark" aria-hidden="true">إ</span>
+        <b className="grow ellipsis">{here?.label ?? 'الإدارة العامة'}</b>
+        <span className="avatar avatar-sm" title={who.name}>
+          <span aria-hidden="true">{who.name.trim().charAt(0)}</span>
+          <span className="sr-only">{who.name}</span>
+        </span>
       </header>
       <nav className="bottombar" aria-label="الشاشات الأساسية">
         {bar.map((i) => (

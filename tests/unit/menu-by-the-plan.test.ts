@@ -56,6 +56,9 @@ describe('the menu follows the plan', () => {
   it('every icon is one the kit draws', () => {
     const svg = readFileSync(join(process.cwd(), 'packages/zaki-ui/icons.svg'), 'utf8');
     for (const n of NAV_ITEMS) expect(svg.includes(`id="zk-${n.icon}"`), `${n.id}: ${n.icon}`).toBe(true);
+    // the rail's section pictures (29/12): each exists, and no two sections share one
+    for (const g of NAV_GROUPS) expect(svg.includes(`id="zk-${g.icon}"`), `${g.key}: ${g.icon}`).toBe(true);
+    expect(new Set(NAV_GROUPS.map((g) => g.icon)).size).toBe(NAV_GROUPS.length);
   });
 
   it('no two lines of one group share an icon', () => {

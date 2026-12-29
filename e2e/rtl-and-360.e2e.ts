@@ -20,7 +20,7 @@ async function checkLook(page: Page, name: string, step = 's00') {
   expect(filled, `${name}: filled buttons`).toBeLessThanOrEqual(1);
   const small = await page.evaluate(() => {
     const out: string[] = [];
-    document.querySelectorAll<HTMLElement>('button, a.btn, a.chipbtn, a.navitem, .bottombar a, input:not([type=hidden]):not([type=checkbox]), select').forEach((el) => {
+    document.querySelectorAll<HTMLElement>('button, a.btn, a.chipbtn, a.navitem, .railbtn, .bottombar a, input:not([type=hidden]):not([type=checkbox]), select').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
       if (r.height < 43.5) out.push(`${el.tagName} ${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20)} h=${r.height}`);
@@ -1409,6 +1409,14 @@ test('the dashboard look: on a desktop the bar says where you are and «روح �
   await page.waitForURL('**/stock/items');
   await expect(bar.locator('.where b')).toHaveText('الأصناف');
   await checkLook(page, 'dashboard-items-desktop');
+  // the rail (29/12): the screen's section is open beside it; pressing another section shows its screens, a one-screen section is a link
+  const rail = page.getByRole('navigation', { name: 'الأقسام' });
+  await expect(page.getByRole('navigation', { name: 'المخزون' }).getByRole('link', { name: 'الأصناف' })).toHaveAttribute('aria-current', 'page');
+  await rail.getByRole('button', { name: 'المال' }).click();
+  await expect(page.getByRole('navigation', { name: 'المال' }).getByRole('link', { name: 'المحافظ' })).toBeVisible();
+  await rail.getByRole('link', { name: 'الرئيسية' }).click();
+  await page.waitForURL((u) => u.pathname === '/');
+  await expect(page.locator('#side-panel')).toHaveCount(0);
   await ctx.close();
   // on the phone (the default 360) the desk bar is not there; the phone bars are
   const pctx = await browser.newContext({ viewport: { width: 360, height: 780 } });

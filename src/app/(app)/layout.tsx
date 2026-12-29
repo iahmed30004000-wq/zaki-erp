@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const strip = ({ id, href, label, short, icon, group }: (typeof items)[number]) => ({ id, href, label, short, icon, group });
   return (
     <div className="shell">
-      <SideMenu items={items.map(strip)} groups={NAV_GROUPS} who={who} />
+      <SideMenu items={items.map(strip)} groups={NAV_GROUPS} />
       <div className="min0">
         <PhoneBars bottom={bottom.map(strip)} all={items.map(strip)} groups={NAV_GROUPS} pinned={layout.pinned} who={who} />
         {/* every line the person may open, even one hidden from their menu, can be jumped to */}
