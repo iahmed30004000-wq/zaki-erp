@@ -14,7 +14,8 @@ const shots = process.env.SCREENSHOTS === '1';
 
 async function checkLook(page: Page, name: string, step = 's00') {
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  // against clientWidth, not innerWidth: a phone zooms out to fit a page that is too wide, and innerWidth grows with it (that hid a too-wide bottom bar)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, `${name}: sideways scroll`).toBeLessThanOrEqual(0);
   const filled = await page.locator('.btn-primary:visible').count();
   expect(filled, `${name}: filled buttons`).toBeLessThanOrEqual(1);

@@ -59,12 +59,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .page-head p { color: var(--sys-muted-foreground); }
 
 .bottombar {
-  position: fixed; inset-inline: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr);
+  position: fixed; inset-inline: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30; display: grid;
+  /* minmax(0, …): a long label is cut with «…» instead of widening the floating bar past the phone (it pushed the page sideways) */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   height: var(--bar-h); padding: 0 4px; border-radius: 22px;
   background: var(--sys-sidebar); border: 1px solid var(--sys-sidebar-border); box-shadow: var(--sys-shadow-overlay);
 }
 .bottombar a, .bottombar button {
-  display: grid; place-items: center; align-content: center; gap: 2px; min-height: 44px; padding: 4px 2px; border: 0; background: none;
+  display: grid; place-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 44px; padding: 4px 2px; border: 0; background: none;
   color: var(--sys-sidebar-muted); font-size: 11px; cursor: pointer; transition: color .15s;
 }
 .bottombar .ico { width: 36px; height: 28px; padding: 3px 7px; border-radius: 10px; transition: background .15s; }
@@ -294,9 +296,11 @@ a.card:active, button.card:active { transform: scale(.985); }
 
 /* arrange list */
 .arr { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.arr li { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 4px 8px 4px 12px; background: var(--sys-surface); border: 1px solid var(--sys-border); border-radius: 14px; }
+/* gap 2 and a label that may wrap: five 44-px buttons and a label fit 328 px (with gap 8 a long label pushed the row past the phone) */
+.arr li { display: flex; align-items: center; gap: 2px; min-height: 52px; padding: 4px 4px 4px 10px; background: var(--sys-surface); border: 1px solid var(--sys-border); border-radius: 14px; }
 .arr li[data-hidden='true'] { opacity: .55; }
-.arr .grow { flex: 1; }
+.arr .grow { flex: 1; min-width: 0; padding-inline-end: 6px; overflow-wrap: anywhere; }
+.arr li > button { flex: none; }
 .arr button { min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--sys-muted-foreground); cursor: pointer; display: grid; place-items: center; }
 .arr button:hover { background: var(--sys-surface-strong); color: var(--sys-heading); }
 .arr button[aria-pressed='true'] { color: var(--sys-primary); }
