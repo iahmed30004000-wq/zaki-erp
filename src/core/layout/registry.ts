@@ -78,6 +78,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'layout', href: '/admin/layout', label: 'ترتيب الواجهة', short: 'الترتيب', icon: 'settings', permission: 'layout.manage', group: 'admin' },
   { id: 'links', href: '/links', label: 'الأنظمة', icon: 'refresh', permission: 'links.manage', group: 'links' },
   { id: 'link-tokens', href: '/links/tokens', label: 'رموز الأنظمة', short: 'الرموز', icon: 'lock', permission: 'links.manage', group: 'links' },
+  { id: 'link-status', href: '/links/status', label: 'جاهزية الربط', short: 'الجاهزية', icon: 'check', permission: 'links.manage', group: 'links' },
   { id: 'link-workspace', href: '/links/workspace', label: 'مدير المهمات', short: 'المهمات', icon: 'external-link', permission: 'links.manage', group: 'links' },
   { id: 'accounting', href: '/admin/accounting', label: 'قواعد الحساب', short: 'القواعد', icon: 'edit', permission: 'accounting.manage', group: 'admin' },
   { id: 'themes', href: '/admin/themes', label: 'الثيمات', icon: 'image', permission: null, group: 'admin' },

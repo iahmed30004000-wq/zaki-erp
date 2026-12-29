@@ -1270,9 +1270,11 @@ test('S18: keys of the systems are made once and revoked; the task link opens on
   await link.getByLabel('شغّل الربط').check();
   await link.getByRole('button', { name: 'احفظ' }).click();
   await expect(link).toBeHidden();
-  await expect.poll(async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: unknown[] }).tasks.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  // wait for the count task itself: another task can land first, and «any task yet» then read too early (it failed once that way)
+  await expect
+    .poll(async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: { title: string }[] }).tasks.some((t) => t.title.startsWith('جرد دوري')), { timeout: 30_000 })
+    .toBe(true);
   const first = (await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: { title: string }[] };
-  expect(first.tasks.map((t) => t.title).some((t) => t.startsWith('جرد دوري'))).toBe(true);
   await card.getByRole('button', { name: 'الإعدادات' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'جرّب الاتصال' }).click();
   await expect(page.getByRole('dialog').getByText(/اتصل تمام/)).toBeVisible();
@@ -1430,6 +1432,24 @@ test('the dashboard look: on a desktop the bar says where you are and «روح �
   await pctx.close();
 });
 
+test('link readiness: a card per country with ticked lines, fits 360, and switches nothing', async ({ page }) => {
+  await login(page, OWNER);
+  // wait for the sign-in to land: going on at once beat the session cookie and opened the login page (zero cards)
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/links/status');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // a card per active country, six lines each
+  const cards = page.locator('main section.card');
+  await expect(cards.first()).toBeVisible();
+  await expect(cards.first().locator('li')).toHaveCount(6);
+  // read-only: no switch of any kind on this screen
+  await expect(page.locator('input[type="checkbox"], [role="switch"]')).toHaveCount(0);
+  await checkLook(page, 'link-readiness', 'step4');
+  if (shots) await page.screenshot({ path: 'docs/screens/step4-link-readiness.png', fullPage: true });
+});
+
+// Keep this one LAST: after five wrong passwords the next sign-in from the same browser waits out the lock, so any test after
+// it that signs in lands on the login page (that is how «link readiness» once saw no cards).
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();
