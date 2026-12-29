@@ -60,6 +60,8 @@ export const SETTING_DEFAULTS = {
   'reconcile.alertOn': false,
   /** The size of a difference (in units, either direction) from which the alert speaks; 0 = every difference. */
   'reconcile.alertMinQty': 1,
+  /** «جاهزية الربط»: how many days in a row «مطابقة المخزون» must be clean for a country before it may be switched on (05 §7: seven). */
+  'links.goLiveCleanDays': 7,
   /** Items (02 §2). A new item's code starts with this (a labelled sample the owner changes), and its unit is the one with this name until he picks another. */
   'items.skuPrefix': 'ITM-',
   'items.defaultUnitName': 'عدد',

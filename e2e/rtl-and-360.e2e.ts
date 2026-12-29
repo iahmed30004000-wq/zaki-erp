@@ -1394,6 +1394,24 @@ test('S19: with no provider the ready questions still answer and each number exp
   if (shots) await page.screenshot({ path: 'docs/screens/s19-inbox-undone.png' });
 });
 
+test('link readiness: a card per country with ticked lines, fits 360, and switches nothing', async ({ page }) => {
+  await login(page, OWNER);
+  // wait for the sign-in to land: going on at once beat the session cookie and opened the login page (zero cards)
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/links/status');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // a card per active country, six lines each
+  const cards = page.locator('main section.card');
+  await expect(cards.first()).toBeVisible();
+  await expect(cards.first().locator('li')).toHaveCount(6);
+  // read-only: no switch of any kind on this screen
+  await expect(page.locator('input[type="checkbox"], [role="switch"]')).toHaveCount(0);
+  await checkLook(page, 'link-readiness', 'step4');
+  if (shots) await page.screenshot({ path: 'docs/screens/step4-link-readiness.png', fullPage: true });
+});
+
+// Keep this one LAST: after five wrong passwords the next sign-in from the same browser waits out the lock, so any test after
+// it that signs in lands on the login page (that is how «link readiness» once saw no cards).
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
   for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();

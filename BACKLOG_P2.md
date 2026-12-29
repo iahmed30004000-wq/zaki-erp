@@ -223,3 +223,9 @@ Each line: what · where it was seen · why it was not done now.
 ## 26/12 (the owner's nine decisions)
 - **«اخصمه من كشف جاي» (decision 9):** an offset on the wrong statement has no undo yet (it would be a reversing entry plus reopening the negative receivable). An offset is refused on a day with no rate (even a carried one is a rate, so this only bites beyond `rates.carryMaxDays`). The page reads the room of each candidate statement with one query each (up to 20).
 - **`accounting.manage` (decision 4):** a database made before this key has an owner role without it; the owner ticks it once in «الأدوار والصلاحيات» (or «إرجاع للافتراضي» on that role).
+
+## 28/12 (step 4a, link readiness)
+- **Roles and users line:** S35 also asks that roles and users exist before go-live; the readiness screen has no line for it yet (what counts as "enough" is the owner's call).
+- **Stores with no country:** a store of the order system whose country is empty or unknown shows on no country card; a line counting them would help.
+- **Fix links behind other keys:** a `links.manage` user without `items.manage` or the wallets key gets refused on the fixing screen; hide the button when the person lacks its key.
+- **Many countries:** a card per country; at five active countries the screen passes the cards-per-screen limit (fold the ready ones then).
