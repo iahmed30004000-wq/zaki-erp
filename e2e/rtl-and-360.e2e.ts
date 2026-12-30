@@ -1274,6 +1274,12 @@ test('S18: keys of the systems are made once and revoked; the task link opens on
   await expect
     .poll(async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: { title: string }[] }).tasks.some((t) => t.title.startsWith('جرد دوري')), { timeout: 30_000 })
     .toBe(true);
+  // and for the first pass to finish: its tasks land one by one, and a count taken mid-pass made «nothing opens twice» look like it did
+  const taskCount = async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: unknown[] }).tasks.length;
+  let settled = await taskCount();
+  await expect
+    .poll(async () => { await page.waitForTimeout(1200); const n = await taskCount(); const same = n === settled; settled = n; return same; }, { timeout: 30_000, intervals: [0] })
+    .toBe(true);
   const first = (await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: { title: string }[] };
   await card.getByRole('button', { name: 'الإعدادات' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'جرّب الاتصال' }).click();

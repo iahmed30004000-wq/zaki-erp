@@ -8,6 +8,7 @@ import { BUILT_LINKS, OMS, WORKSPACE } from '@/core/links/contract';
 import { acceptGap, skipStuck } from '@/core/links/inbox';
 import { enqueueFullMirror, importRegistry } from '@/core/links/mirror';
 import { checkUrl, connOf, LinkError, omsGet } from '@/core/links/oms-client';
+import { enqueueAllLinks } from '@/core/links/push/all-links';
 import { pullEvents, pullRegistry, testConnection } from '@/core/links/pull';
 import { saveLink } from '@/core/links/state';
 import { getSetting, setSetting } from '@/core/settings/settings';
@@ -39,7 +40,10 @@ export async function saveLinkAction(code: string, _prev: LinkState, fd: FormDat
   await db.$transaction(async (tx) => {
     await saveLink(tx, code, { url, key: text(fd, 'key'), signing: text(fd, 'signing'), enabled }, me.id);
     // Switching it on tells the other side everything the ERP is master of, once (an upsert by id, so repeating it is harmless).
-    if (enabled && !link.enabled && code === OMS) await enqueueFullMirror(tx);
+    if (enabled && !link.enabled && code === OMS) {
+      await enqueueFullMirror(tx);
+      await enqueueAllLinks(tx); // after the mirror: the warehouses are there before their links
+    }
   });
   if (enabled) after(() => runLinkPass(db, { withRegistry: true }).catch(() => undefined));
   revalidatePath('/links');
@@ -77,10 +81,12 @@ export async function importRegistryAction(): Promise<LinkState> {
 
 export async function pushMirrorAction(): Promise<LinkState> {
   await requirePermission('links.manage');
-  const n = await db.$transaction((tx) => enqueueFullMirror(tx));
+  // the mirror first, then every link (which item each product is, which warehouses serve each store): «جهّز العدّاد» there needs them
+  const { n, links } = await db.$transaction(async (tx) => ({ n: await enqueueFullMirror(tx), links: await enqueueAllLinks(tx) }));
   after(() => runLinkPass(db).catch(() => undefined));
   revalidatePath('/links');
-  return { ok: true, note: n ? 'انبعتت البلدان والمخازن' : 'ما في شي ينبعت' };
+  const any = n > 0 || links.products || links.stores > 0;
+  return { ok: true, note: any ? 'انبعتت البلدان والمخازن وروابط المنتجات والمتاجر' : 'ما في شي ينبعت' };
 }
 
 export async function acceptGapAction(): Promise<LinkState> {

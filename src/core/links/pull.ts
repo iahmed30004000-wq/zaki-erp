@@ -64,6 +64,31 @@ export async function pullEvents(db: PrismaClient, opts: { fetcher?: Fetcher; no
 
 interface RegistryStore { id: string; name: string; country_id?: string | null; currency: string; is_test?: boolean; status: string }
 
+/** At most this many product pages are read in one pass (1 000 each): a runaway cursor stops instead of looping. */
+const REGISTRY_MAX_PAGES = 200;
+
+/**
+ * The whole registry in one snapshot. The order system pages its products by id (`next_products_after`, 500 by default, 1 000 at
+ * most); every page carries every other list. Reading only the first page left every product after the 500th without an item.
+ */
+async function readWholeRegistry(conn: Conn, fetcher: Fetcher): Promise<{ ans: Awaited<ReturnType<typeof omsGet>>; data: Record<string, unknown> }> {
+  let ans = await omsGet(conn, 'api/v1/erp/registry', { products_limit: 1000 }, fetcher);
+  const data = readEnvelope(ans.json);
+  const products: unknown[] = Array.isArray(data.products) ? [...data.products] : [];
+  let after = typeof data.next_products_after === 'string' ? data.next_products_after : null;
+  for (let page = 1; after && page < REGISTRY_MAX_PAGES; page++) {
+    ans = await omsGet(conn, 'api/v1/erp/registry', { products_limit: 1000, products_after: after }, fetcher);
+    const next = readEnvelope(ans.json);
+    if (!Array.isArray(next.products)) throw new LinkError('BAD_ANSWER', 'صفحة منتجات ناقصة في الجواب');
+    products.push(...next.products);
+    const n = typeof next.next_products_after === 'string' ? next.next_products_after : null;
+    if (n === after) throw new LinkError('BAD_ANSWER', 'صفحة المنتجات ما تحرّكت');
+    after = n;
+  }
+  if (after) throw new LinkError('BAD_ANSWER', 'المنتجات أكتر من اللي منقدر نقرا بمرة');
+  return { ans, data: { ...data, products, next_products_after: null } };
+}
+
 /** The registry: stores are mirrored read-only; the rest is kept whole as the snapshot later steps read. */
 export async function pullRegistry(db: PrismaClient, opts: { fetcher?: Fetcher; now?: Date } = {}): Promise<PullResult | { status: 'OK'; stores: number }> {
   registerLinkHandlers();
@@ -71,8 +96,7 @@ export async function pullRegistry(db: PrismaClient, opts: { fetcher?: Fetcher; 
   if (!conn) return { status: 'OFF' };
   const now = opts.now ?? new Date();
   try {
-    const ans = await omsGet(conn, 'api/v1/erp/registry', {}, opts.fetcher ?? fetch);
-    const data = readEnvelope(ans.json);
+    const { ans, data } = await readWholeRegistry(conn, opts.fetcher ?? fetch);
     const stores = (Array.isArray(data.stores) ? data.stores : []) as RegistryStore[];
     await db.$transaction(async (tx) => {
       for (const s of stores) {

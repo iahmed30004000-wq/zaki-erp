@@ -48,7 +48,9 @@ describe('the stand-in order system', () => {
       expect(seen.has(t), t).toBe(true);
     }
     valid('counters.response', (await call(fake, 'GET', '/api/v1/erp/counters')).json);
-    valid('ad-spend.response', (await call(fake, 'GET', '/api/v1/ad-spend')).json);
+    valid('ad-spend.response', (await call(fake, 'GET', '/api/v1/ad-spend?date_from=2026-01-01&date_to=2026-01-07')).json);
+    // like the real door: without date_from / date_to it is a 400 (the ERP once sent from/to and never got a day of spend)
+    expect((await call(fake, 'GET', '/api/v1/ad-spend?from=2026-01-01&to=2026-01-07')).status).toBe(400);
   });
 
   it('paging: after and limit are honoured and next_after moves on', async () => {

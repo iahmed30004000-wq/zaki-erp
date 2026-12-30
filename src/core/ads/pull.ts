@@ -49,14 +49,15 @@ export async function pullAdSpend(db: PrismaClient, opts: { fetcher?: Fetcher; n
   if (!conn) return { status: 'OFF' };
   const now = opts.now ?? new Date();
   const today = await todayOf(db, now);
-  const span = opts.days ?? (await getSetting(db, 'ads.pullDays'));
+  // the order system's door takes at most 31 days between date_from and date_to (32 days counted inclusively)
+  const span = Math.min(32, Math.max(1, opts.days ?? (await getSetting(db, 'ads.pullDays'))));
   const from = dateToDay(new Date(dayToDate(today).getTime() - (span - 1) * 86_400_000));
   const limit = await getSetting(db, 'ads.pageSize');
   const sums = new Map<string, { day: string; ref: string; currency: string; amount: Dec }>();
   try {
     let cursor: string | undefined;
     for (let page = 0; page < 50; page++) {
-      const ans = await omsGet(conn, 'api/v1/ad-spend', { level: 'campaign', from, to: today, limit, cursor }, opts.fetcher ?? fetch);
+      const ans = await omsGet(conn, 'api/v1/ad-spend', { level: 'campaign', date_from: from, date_to: today, limit, cursor }, opts.fetcher ?? fetch);
       const body = ans.json as { items?: { date: string; ad_id?: string; campaign_id?: string | null; spend: string; currency: string }[]; next_cursor?: string | null } | null;
       if (!body || !Array.isArray(body.items)) throw new LinkError('BAD_ANSWER', 'الجواب مش على شكل العقد');
       for (const r of body.items) {
