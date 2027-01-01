@@ -21,18 +21,18 @@ export interface NavItem {
  * الإدارة العامة · الربط · الإدارة — then «أنا», a person's own two screens, and «تعرّف أكتر» last. Each screen sits in the group §5 lists it under.
  * The group a line belongs to is code; its order and whether it shows are the owner's data («ترتيب الواجهة»).
  */
-export const NAV_GROUPS: { key: string; label: string; /** its picture on the desktop rail (29/12 «شكل جديد») */ icon: string }[] = [
+export const NAV_GROUPS: { key: string; label: string; /** its picture on the desktop rail (29/12 «شكل جديد») */ icon: string; /** in the second part of the desktop menu, under «الإعدادات» (1/1) */ setup?: boolean }[] = [
   { key: 'home', label: 'الرئيسية', icon: 'rocket' },
   { key: 'stock', label: 'المخزون', icon: 'database' },
   { key: 'money', label: 'المال', icon: 'inbox' },
   { key: 'analytics', label: 'التحليلات', icon: 'bar-chart' },
   { key: 'ai', label: 'الذكاء', icon: 'mic' },
-  { key: 'general', label: 'الإدارة العامة', icon: 'cloud' },
-  { key: 'links', label: 'الربط', icon: 'refresh' },
-  { key: 'admin', label: 'الإدارة', icon: 'settings' },
-  { key: 'me', label: 'أنا', icon: 'user' },
+  { key: 'general', label: 'الإدارة العامة', icon: 'cloud', setup: true },
+  { key: 'links', label: 'الربط', icon: 'refresh', setup: true },
+  { key: 'admin', label: 'الإدارة', icon: 'settings', setup: true },
+  { key: 'me', label: 'أنا', icon: 'user', setup: true },
   // 1/1 (owner): one place to press that explains the whole system. A section of one screen, so it is a plain link on the rail.
-  { key: 'learn', label: 'تعرّف أكتر', icon: 'information' },
+  { key: 'learn', label: 'تعرّف أكتر', icon: 'information', setup: true },
 ];
 
 export const NAV_ITEMS: NavItem[] = [
@@ -96,13 +96,19 @@ export interface SurfaceDef {
   entries: { id: string; label: string }[];
 }
 
+/** 1/1 (owner): the home is a dashboard — four figures, a drawing beside a breakdown, and a table of the latest moves. */
 export const DASHBOARD_CARDS = [
   { id: 'start', label: 'ابدأ من هون' },
   { id: 'capital', label: 'رأس المال' },
-  { id: 'profit', label: 'الربح الحقيقي هالشهر' },
-  // 28/12: the link with the orders system, and what waits for this person's decision (five = the plan's limit).
+  { id: 'sales', label: 'المبيعات' },
+  { id: 'expenses', label: 'المصاريف' },
+  { id: 'profit', label: 'الربح الحقيقي' },
+  { id: 'chart', label: 'رسم المبيعات' },
+  { id: 'types', label: 'المصاريف حسب النوع' },
+  // 28/12: the link with the orders system, and what waits for this person's decision.
   { id: 'links', label: 'الربط مع نظام الطلبات' },
   { id: 'waiting', label: 'ناطر قرارك' },
+  { id: 'moves', label: 'آخر حركات المخزون' },
 ];
 export const USERS_COLUMNS = [
   { id: 'name', label: 'الاسم' },
