@@ -64,6 +64,16 @@ export function createFakeOms(opts: FakeOptions) {
     const camp2 = { id: 'camp-2', code: 'CMP-2', external_id: 'ext-2', store_id: 'store-a1', product_id: null, platform: 'META', ad_account_id: 'acct-1' };
     return { ...r, generated_at: now().toISOString(), data: { ...r.data, campaigns: [...data.campaigns, camp2] } };
   };
+  // like the real door: products paged by id (`products_limit`, 500 by default, 1 000 at most; `products_after` = the id the last page ended with)
+  const registryPage = (url: URL) => {
+    const r = registry();
+    const all = [...(((r.data as Record<string, unknown>).products ?? []) as { id: string }[])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const limit = Math.min(1000, Math.max(1, Number.parseInt(url.searchParams.get('products_limit') ?? '500', 10) || 500));
+    const after = url.searchParams.get('products_after');
+    const rest = after ? all.filter((p) => p.id > after) : all;
+    const page = rest.slice(0, limit);
+    return { ...r, data: { ...r.data, products: page, next_products_after: rest.length > limit ? page[page.length - 1]!.id : null } };
+  };
 
   function reset() {
     events = [];
@@ -230,7 +240,7 @@ export function createFakeOms(opts: FakeOptions) {
     if (outage) return json(503, { code: 'outage' });
 
     const door = path.replace(/^\/api\/v1\//, '');
-    if (req.method === 'GET' && door === 'erp/registry') return json(200, registry());
+    if (req.method === 'GET' && door === 'erp/registry') return json(200, registryPage(url));
     if (req.method === 'GET' && door === 'erp/events') {
       const after = Number.parseInt(url.searchParams.get('after') ?? '0', 10) || 0;
       const limit = Math.min(500, Math.max(1, Number.parseInt(url.searchParams.get('limit') ?? '200', 10) || 200));
@@ -246,6 +256,10 @@ export function createFakeOms(opts: FakeOptions) {
       return json(200, { items: page.map(([, r]) => r), next_after_key: all.length > limit ? page[page.length - 1]![0] : null });
     }
     if (req.method === 'GET' && door === 'ad-spend') {
+      // the real door needs date_from and date_to (YYYY-MM-DD, at most 31 days apart) and answers 400 without them: so does the stand-in
+      const df = url.searchParams.get('date_from'); const dt = url.searchParams.get('date_to');
+      if (!df || !dt || !/^\d{4}-\d{2}-\d{2}$/.test(df) || !/^\d{4}-\d{2}-\d{2}$/.test(dt) || dt < df) return json(400, { code: 'VALIDATION_FAILED', field: !df ? 'date_from' : 'date_to' });
+      if ((Date.parse(dt) - Date.parse(df)) / 86_400_000 > 31) return json(400, { code: 'VALIDATION_FAILED', field: 'date_to' });
       // yesterday's spend of two campaigns (the first over two ads, as the platform reports it), in the days the caller asked for
       const y = new Date(now().getTime() - 86_400_000).toISOString().slice(0, 10);
       const row = (ad: string, campaign: string, spend: string) => ({ date: y, ad_id: ad, adset_id: `adset-${campaign}`, campaign_id: campaign, spend, currency: 'XAA', impressions: 1000, link_clicks: 20 });
@@ -283,6 +297,32 @@ export function createFakeOms(opts: FakeOptions) {
         return done(200, { applied: out });
       }
       const puts: Record<string, string> = { 'erp/mirror': 'mirror', 'erp/warehouse-links': 'warehouse-links', 'erp/product-links': 'product-links', 'erp/reference-costs': 'reference-costs', 'erp/restock': 'restock' };
+      // like the real door (its lib/erp/links.ts), the whole call is refused for one bad link: an unknown product or store,
+      // a variant that is not the product's own, a variant or warehouse named twice, more than 500 links / 3 000 variants
+      if (req.method === 'PUT' && door === 'erp/product-links') {
+        const known = new Map(((registry().data as Record<string, unknown>).products as { id: string; variants?: { id: string }[] }[]).map((pr) => [pr.id, new Set((pr.variants ?? []).map((v) => v.id))]));
+        const links = (body.links ?? []) as { product_id: string; variants?: { variant_id: string }[] }[];
+        if (!Array.isArray(links) || links.length > 500) return done(422, { code: 'VALIDATION_FAILED', field: 'links' });
+        const named = new Set<string>();
+        let count = 0;
+        for (const l of links) {
+          const own = known.get(l.product_id);
+          if (!own) return done(422, { code: 'VALIDATION_FAILED', message: 'A product is not known' });
+          for (const v of l.variants ?? []) {
+            count++;
+            if (!own.has(v.variant_id)) return done(422, { code: 'VALIDATION_FAILED', message: "A variant is not one of its product's variants" });
+            if (named.has(v.variant_id)) return done(422, { code: 'VALIDATION_FAILED', message: 'A variant is named twice' });
+            named.add(v.variant_id);
+          }
+        }
+        if (count > 3000) return done(422, { code: 'VALIDATION_FAILED', field: 'variants' });
+      }
+      if (req.method === 'PUT' && door === 'erp/warehouse-links') {
+        const stores = new Set(((registry().data as Record<string, unknown>).stores as { id: string }[]).map((x) => x.id));
+        if (!stores.has(String(body.store_id))) return done(404, { code: 'NOT_FOUND', message: 'No such store' });
+        const ws = ((body.links ?? []) as { warehouse_id: string }[]).map((l) => l.warehouse_id);
+        if (new Set(ws).size !== ws.length) return done(422, { code: 'VALIDATION_FAILED', message: 'A warehouse is named twice' });
+      }
       if (req.method === 'PUT' && puts[door]) {
         received[puts[door]!]!.push(body);
         return done(200, { ok: true });

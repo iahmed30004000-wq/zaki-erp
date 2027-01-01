@@ -21,6 +21,17 @@ import { enqueue } from '../outbox';
 
 type Client = PrismaClient | Prisma.TransactionClient;
 
+/**
+ * Whether the link to the order system is on at all. The LINKS (which item a product is, which warehouses serve a store) are a
+ * mapping the order system keeps as a mirror: they change no stock, order or amount, and «جهّز العدّاد» there needs them before a
+ * country can watch. So they go whenever the link is on, not only while the stock pushers are (they once waited for those, and
+ * against the real order system that meant never).
+ */
+export async function linkOn(client: Client): Promise<boolean> {
+  const link = await client.systemLink.findUnique({ where: { code: OMS }, select: { enabled: true } });
+  return !!link?.enabled;
+}
+
 /** Whether the pushers of stock are on for the link (`auto` = on for the stand-in only). */
 export async function counterOn(client: Client): Promise<boolean> {
   const link = await client.systemLink.findUnique({ where: { code: OMS }, select: { enabled: true, standIn: true } });

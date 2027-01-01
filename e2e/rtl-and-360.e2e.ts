@@ -1274,6 +1274,12 @@ test('S18: keys of the systems are made once and revoked; the task link opens on
   await expect
     .poll(async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: { title: string }[] }).tasks.some((t) => t.title.startsWith('جرد دوري')), { timeout: 30_000 })
     .toBe(true);
+  // and for the first pass to finish: its tasks land one by one, and a count taken mid-pass made «nothing opens twice» look like it did
+  const taskCount = async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: unknown[] }).tasks.length;
+  let settled = await taskCount();
+  await expect
+    .poll(async () => { await page.waitForTimeout(1200); const n = await taskCount(); const same = n === settled; settled = n; return same; }, { timeout: 30_000, intervals: [0] })
+    .toBe(true);
   const first = (await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: { title: string }[] };
   await card.getByRole('button', { name: 'الإعدادات' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'جرّب الاتصال' }).click();
@@ -1451,7 +1457,11 @@ test('link readiness: a card per country with ticked lines, fits 360, and switch
 // Keep this one LAST: after five wrong passwords the next sign-in from the same browser waits out the lock, so any test after
 // it that signs in lands on the login page (that is how «link readiness» once saw no cards).
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
-  for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
+  for (let i = 0; i < 5; i++) {
+    await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
+    // Each answer lands before the next try: opening the page again mid-answer drops that try, and four tries lock nothing.
+    await expect(page.locator('form [role="alert"]')).toBeVisible();
+  }
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'ادخل' })).toBeDisabled();
   await checkLook(page, 'login-locked');

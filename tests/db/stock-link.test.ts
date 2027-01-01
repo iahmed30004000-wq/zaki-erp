@@ -11,6 +11,7 @@ import { registerLinkHandlers } from '@/core/links/handlers';
 import { deliverOutbox } from '@/core/links/outbox';
 import { pullEvents } from '@/core/links/pull';
 import { retryCounterWaits } from '@/core/links/push/calls';
+import { enqueueAllLinks } from '@/core/links/push/all-links';
 import { pushProductLinks } from '@/core/links/push/product-links';
 import { counterOn } from '@/core/links/push/stock-ops';
 import { saveLink } from '@/core/links/state';
@@ -84,6 +85,9 @@ describe.runIf(hasDb)('the stock link, from the ERP’s side (real Postgres, sta
     await c().item.create({ data: { id: 'item-2', sku: 'LK-2', name: 'منتج بلا ربط', kind: 'PRODUCT', sourcing: 'READY', unitId } });
     await saveLink(c(), OMS, { url: URL_, key: KEY, signing: 'test-fake-oms-signing-WXYZ9876', enabled: true }, null);
     await c().systemLink.update({ where: { code: OMS }, data: { standIn: true } });
+    // the registry the links are checked against (which products the order system lists, and their own variants)
+    const reg = (await (await fake.fetch(`${URL_}/api/v1/erp/registry`, { headers: { authorization: `Bearer ${KEY}` } })).json()) as { data: object };
+    await c().registrySnapshot.create({ data: { source: OMS, data: reg.data } });
   }, 60_000);
   afterAll(async () => h?.drop());
 
@@ -131,6 +135,53 @@ describe.runIf(hasDb)('the stock link, from the ERP’s side (real Postgres, sta
     const got = await state();
     expect(got.received['warehouse-links']!.at(-1)).toEqual({ store_id: 'store-a1', links: [{ warehouse_id: a1, priority: 1, is_active: true }, { warehouse_id: a2, priority: 2, is_active: true }] });
     expect(got.received['product-links']!.at(-1)).toEqual({ links: [{ product_id: 'prod-1', erp_item_id: 'item-1', variants: [{ variant_id: 'var-1a', erp_variant_id: 'var-1a' }] }] });
+  });
+
+  it('the links go to a REAL order system with the stock pushers off, in a shape its door accepts; a switched-off link sends none', async () => {
+    // a real order system: stock stays untouched under `auto`, but the links (a mapping its counter prep needs) go
+    await c().systemLink.update({ where: { code: OMS }, data: { standIn: false } });
+    await c().storeMirror.update({ where: { id: 'store-a1' }, data: { isSample: false } });
+    await setSetting(c(), 'links.oms.pushCounters', 'auto', null);
+    expect(await counterOn(c())).toBe(false);
+    // a twin: prod-3 (same store, no variants of its own) is tied to the SAME item as prod-1. It must not carry prod-1's variant,
+    // which the door refuses ("not one of its product's variants" / "named twice") and which stopped the whole queue
+    await c().productLink.create({ data: { itemId: 'item-1', omsProductId: 'prod-3', omsStoreId: 'store-a1', linkedBy: 'MANUAL' } });
+    // a product the order system no longer lists is left out instead of failing the call
+    await c().productLink.create({ data: { itemId: 'item-2', omsProductId: 'prod-gone', omsStoreId: 'store-a1', linkedBy: 'MANUAL' } });
+    expect(await enqueueAllLinks(c())).toMatchObject({ products: true });
+    await deliver();
+    const linkRows = await c().outbox.findMany({ where: { path: { in: ['api/v1/erp/product-links', 'api/v1/erp/warehouse-links'] } }, select: { path: true, status: true, lastError: true } });
+    expect(linkRows.filter((m) => m.status !== 'DELIVERED')).toEqual([]);
+    const last = (await state()).received['product-links']!.at(-1) as { links: { product_id: string; variants: { variant_id: string }[] }[] };
+    expect(last.links.map((l) => l.product_id).sort()).toEqual(['prod-1', 'prod-3']);
+    expect(last.links.find((l) => l.product_id === 'prod-3')!.variants).toEqual([]);
+    expect(last.links.find((l) => l.product_id === 'prod-1')!.variants.map((v) => v.variant_id)).toEqual(['var-1a']);
+    expect(await c().outbox.count({ where: { path: 'api/v1/erp/product-links', status: { not: 'DELIVERED' } } })).toBe(0);
+    // switched off: nothing is queued
+    await c().systemLink.update({ where: { code: OMS }, data: { enabled: false } });
+    const links = () => c().outbox.count({ where: { path: { in: ['api/v1/erp/product-links', 'api/v1/erp/warehouse-links'] } } });
+    const off = await links();
+    expect(await pushProductLinks(c(), ['prod-1'])).toBe(false);
+    expect(await enqueueAllLinks(c())).toEqual({ products: false, stores: 0 });
+    expect(await links()).toBe(off);
+    await c().productLink.deleteMany({ where: { omsProductId: { in: ['prod-3', 'prod-gone'] } } });
+    await c().storeMirror.update({ where: { id: 'store-a1' }, data: { isSample: true } });
+    await c().systemLink.update({ where: { code: OMS }, data: { enabled: true, standIn: true } });
+  });
+
+  it('links are cut into calls the door accepts: at most 500 links and 3 000 variants each', async () => {
+    const { bodiesOfProductLinks, PRODUCT_LINKS_PER_CALL } = await import('@/core/links/push/product-links');
+    const snap = await c().registrySnapshot.findUniqueOrThrow({ where: { source: OMS } });
+    const data = snap.data as { products: { id: string; store_id: string; variants: { id: string }[] }[] };
+    const many = Array.from({ length: 1203 }, (_, i) => ({ id: `bulk-${String(i).padStart(4, '0')}`, store_id: 'store-a1', variants: [] }));
+    await c().registrySnapshot.update({ where: { source: OMS }, data: { data: { ...data, products: [...data.products, ...many] } } });
+    await c().productLink.createMany({ data: many.map((p) => ({ itemId: 'item-2', omsProductId: p.id, omsStoreId: 'store-a1', linkedBy: 'MANUAL' })) });
+    const bodies = await bodiesOfProductLinks(c());
+    expect(bodies.length).toBe(3);
+    expect(bodies.every((b) => b.links.length <= PRODUCT_LINKS_PER_CALL)).toBe(true);
+    expect(bodies.reduce((n, b) => n + b.links.length, 0)).toBe(1204); // prod-1 and the 1 203
+    await c().productLink.deleteMany({ where: { omsProductId: { startsWith: 'bulk-' } } });
+    await c().registrySnapshot.update({ where: { source: OMS }, data: { data } });
   });
 
   it('a 409 leaves the document «بانتظار العدّاد» and posts nothing; once the counter has the units it goes through with the same key', async () => {
