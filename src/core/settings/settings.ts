@@ -30,6 +30,8 @@ export const SETTING_DEFAULTS = {
   'rates.carryLastKnown': true,
   /** How many days back «سعر قديم» may reach; an older gap is refused or waits for a typed rate. */
   'rates.carryMaxDays': 3,
+  /** Currencies whose typed rate stays in use until another one is typed, however many days pass (the owner, 1/1/2027: «سويها انت»). Ticked on the rate's own form. */
+  'rates.holdTyped': 'SYP,USDT',
   /** Bookkeeping of the daily fetch: when it was last tried, and the last failure (empty = none). Written by the job only. */
   'rates.attemptedAt': '',
   'rates.lastError': '',

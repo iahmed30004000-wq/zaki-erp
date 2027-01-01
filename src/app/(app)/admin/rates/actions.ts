@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
-import { RateInputError, baseCurrency, isCode, normCode, parseList, setManualRate } from '@/core/rates/rates';
+import { RateInputError, baseCurrency, heldCodes, isCode, normCode, parseList, setManualRate } from '@/core/rates/rates';
 import { checkRateJump } from '@/core/rates/jump';
 import { PROVIDER_LINK_KEY, refreshRates } from '@/core/rates/refresh-job';
 import { rateWaitingSafely, ratingSentence } from '@/core/stock/rating-pass';
@@ -33,6 +33,10 @@ export async function setRate(_prev: RateState, formData: FormData): Promise<Rat
   }
   try {
     await setManualRate(db, { ...parsed.data, userId: me.id });
+    const code = normCode(parsed.data.code);
+    const list = await heldCodes(db);
+    const hold = formData.get('hold') === 'on';
+    if (hold !== list.includes(code)) await setSetting(db, 'rates.holdTyped', (hold ? [...list, code] : list.filter((c) => c !== code)).join(','), me.id);
   } catch (e) {
     if (e instanceof RateInputError) return { error: e.message };
     throw e;
