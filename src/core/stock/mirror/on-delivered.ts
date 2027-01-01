@@ -9,18 +9,18 @@ import { baseCurrency } from '../../rates/rates';
 import { valueLine } from '../../assembly/common';
 import type { HandlerInput } from '../../links/inbox';
 import { afterChange } from './after';
-import { contextOf, ensureOrder, mirrorCounter, moveLots, openQty, postLots, shipUnits } from './common';
+import { contextOf, ensureOrder, mirrorCounter, moveLots, openQty, postLots, shipLate } from './common';
 
 export async function onDelivered(tx: Prisma.TransactionClient, ev: HandlerInput): Promise<void> {
-  const c = await contextOf(tx, ev.data, ev.key);
-  await ensureOrder(tx, c);
+  const c = await contextOf(tx, ev);
+  const known = await ensureOrder(tx, c);
   const q = D(String(c.e.qty));
   const mirror = await tx.counterMirror.findUnique({ where: { warehouseId_itemId_itemVariantId: { warehouseId: c.e.warehouse_id, itemId: c.item.id, itemVariantId: c.variantId ?? '' } } });
   // the counter takes delivered units from shipped, then reserved: its mirror follows
   if ((mirror?.shipped ?? 0) >= c.e.qty) await mirrorCounter(tx, c, { shipped: -c.e.qty });
   else await mirrorCounter(tx, c, { reserved: -c.e.qty });
   const open = await openQty(tx, c.e.order_item_id);
-  if (open.lessThan(q)) await shipUnits(tx, c, q.minus(open), 'ship-late');
+  if (open.lessThan(q)) await shipLate(tx, c, q.minus(open), known);
   const { moved } = await moveLots(tx, { orderItemId: c.e.order_item_id, from: 'SHIPPED', to: 'DELIVERED', qty: q });
   const cur = await baseCurrency(tx);
   const lines: LineInput[] = [];

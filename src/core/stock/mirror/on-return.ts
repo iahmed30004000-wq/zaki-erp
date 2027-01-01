@@ -3,6 +3,7 @@
  *  - sound into the SAME warehouse: the lots go back to their own batches at their own value (a batch closed at zero opens again);
  *  - sound into ANOTHER warehouse: a new batch there, kind RETURN, with the same unit cost and the same `fifoAt` (moving goods never makes them new);
  *  - damaged or missing: a damage order is opened by itself, PENDING, targeting those lots; the second person chooses «خسارة» or «معوَّض على شركة الشحن».
+ * Before an item is counted in a warehouse for the first time nothing is entered: goods back on its shelf will be counted with the rest (`before-opening.ts`).
  */
 import type { Prisma, ShipLot } from '@prisma/client';
 import { z } from 'zod';
@@ -15,12 +16,13 @@ import { StockError } from '../errors';
 import { writeMove } from '../moves';
 import type { HandlerInput } from '../../links/inbox';
 import { afterChange } from './after';
-import { type Ctx, contextOf, ensureOrder, mirrorCounter, moveLots, openQty, postLots, putBack, shipUnits, stockPair } from './common';
+import { inTheCount, itemStarted } from './before-opening';
+import { type Ctx, contextOf, ensureOrder, mirrorCounter, moveLots, openQty, postLots, putBack, shipLate, stockPair } from './common';
 
 const extra = z.object({ to_warehouse_id: z.string().min(1), sound_qty: z.number().int().nonnegative(), damaged_qty: z.number().int().nonnegative(), missing_qty: z.number().int().nonnegative() });
 
 /** The returned units of a lot become a new batch of the receiving warehouse. */
-async function newReturnBatch(tx: Prisma.TransactionClient, lot: ShipLot, c: Ctx, toWarehouseId: string): Promise<LineInput[]> {
+export async function newReturnBatch(tx: Prisma.TransactionClient, lot: ShipLot, c: Ctx, toWarehouseId: string): Promise<LineInput[]> {
   const source = lot.batchId ? await tx.batch.findUnique({ where: { id: lot.batchId }, select: { fifoAt: true } }) : null;
   const at = new Date();
   const unpriced = !lot.batchId || (D(lot.valueBase).isZero() && lot.unitCostBase === null);
@@ -38,28 +40,33 @@ async function newReturnBatch(tx: Prisma.TransactionClient, lot: ShipLot, c: Ctx
 }
 
 export async function onReturn(tx: Prisma.TransactionClient, ev: HandlerInput): Promise<void> {
-  const c = await contextOf(tx, ev.data, ev.key);
+  const c = await contextOf(tx, ev);
   const x = extra.parse(ev.data);
   if (x.sound_qty + x.damaged_qty + x.missing_qty !== c.e.qty) throw new StockError('BAD_INPUT', 'مجموع المرتجع مو مساوي للكمية');
   await tx.warehouse.findUniqueOrThrow({ where: { id: x.to_warehouse_id }, select: { id: true } });
-  await ensureOrder(tx, c);
+  const known = await ensureOrder(tx, c);
   await mirrorCounter(tx, c, { shipped: -c.e.qty });
 
   // units the ERP never saw leave the shelf now, so there is something to give back
   const open = await openQty(tx, c.e.order_item_id);
   const all = D(String(c.e.qty));
-  if (open.lessThan(all)) await shipUnits(tx, c, all.minus(open), 'ship-late');
+  if (open.lessThan(all)) await shipLate(tx, c, all.minus(open), known);
 
   const lines: LineInput[] = [];
   if (x.sound_qty > 0) {
     const { moved } = await moveLots(tx, { orderItemId: c.e.order_item_id, from: 'SHIPPED', to: 'RETURNED', qty: D(String(x.sound_qty)) });
+    // goods the books never held, on a shelf that is not counted yet (or was counted with them on it): the count has them
+    const counted = !(await itemStarted(tx, x.to_warehouse_id, c.item.id)) || (await inTheCount(tx, x.to_warehouse_id, c.item.id, c.receivedAt));
     for (const lot of moved) {
+      if (!lot.batchId && counted) continue;
       if (lot.batchId && lot.warehouseId === x.to_warehouse_id) lines.push(...(await putBack(tx, lot, c, 'RETURN')));
       else lines.push(...(await newReturnBatch(tx, lot, c, x.to_warehouse_id)));
     }
   }
   const lost = x.damaged_qty + x.missing_qty;
-  if (lost > 0) {
+  if (lost > 0 && !(await itemStarted(tx, c.e.warehouse_id, c.item.id))) {
+    await moveLots(tx, { orderItemId: c.e.order_item_id, from: 'SHIPPED', to: 'LOST', qty: D(String(lost)) }); // nothing in the books to write off
+  } else if (lost > 0) {
     const reasonName = await getSetting(tx, 'damage.returnReason');
     const reason = (await tx.damageReason.findFirst({ where: { name: reasonName, isActive: true } })) ?? (await tx.damageReason.findFirst({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } }));
     if (!reason) throw new StockError('NOT_FOUND', 'ما في سبب إتلاف شغّال لمرتجع تالف — ضيف واحد من «أسباب الإتلاف»');
