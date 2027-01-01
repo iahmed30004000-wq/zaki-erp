@@ -36,7 +36,7 @@ export function FilterBar({ level, levelValue, chips, onLevel, onToggle }: {
           <button key={c.id} type="button" className="chipbtn" aria-pressed={c.active} onClick={() => onToggle(c.id)}>{c.label}</button>
         ))}
         {rest.length > 0 && (
-          <button type="button" className="chipbtn" onClick={() => setOpen(true)}>فلاتر ({activeRest})</button>
+          <button type="button" className="chipbtn" onClick={() => setOpen(true)}>فلاتر{activeRest ? ` (${activeRest})` : ''}</button>
         )}
       </div>
       {open && (

@@ -36,17 +36,19 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
         <p>بتعدّ بدون ما تشوف الرقم اللي بالدفاتر، وشخص ثاني بيوافق. الفرق بينكتب إتلاف أو دفعة زيادة.</p>
       </div>
       {me.permissions.has('counts.count') && <NewCountSheet warehouses={warehouses.map((w) => ({ id: w.id, label: w.name }))} today={today} action={openAction} />}
-      <div className="chips" role="group" aria-label="الحالة">
-        {STATUSES.map((s) => <Link key={s.id} className="chipbtn" aria-pressed={status === s.id} href={href(s.id)}>{s.label}</Link>)}
+      <div className="tools">
+        <div className="chips tabs" role="group" aria-label="الحالة">
+          {STATUSES.map((s) => <Link key={s.id} className="chipbtn" aria-pressed={status === s.id} href={href(s.id)}>{s.label}</Link>)}
+        </div>
+        <details className="filters" open={!!warehouse}>
+          <summary>فلاتر{warehouse ? ' (1)' : ''}</summary>
+          <form method="get" className="stack pt">
+            <input type="hidden" name="status" value={status} />
+            <div className="field"><label htmlFor="ct-wh">المخزن</label><select id="ct-wh" name="warehouse" className="select" defaultValue={warehouse}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+            <div className="btn-row"><button className="btn" type="submit">طبّق</button></div>
+          </form>
+        </details>
       </div>
-      <details className="card" open={!!warehouse}>
-        <summary>فلاتر ({warehouse ? 1 : 0})</summary>
-        <form method="get" className="stack pt">
-          <input type="hidden" name="status" value={status} />
-          <div className="field"><label htmlFor="ct-wh">المخزن</label><select id="ct-wh" name="warehouse" className="select" defaultValue={warehouse}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
-          <div className="btn-row"><button className="btn" type="submit">طبّق</button></div>
-        </form>
-      </details>
       {rows.length === 0 ? (
         <div className="empty"><h2>ما في ورقات {STATUSES.find((s) => s.id === status)?.label}</h2><p>{status === 'OPEN' ? 'ابدأ بـ«ورقة جرد جديدة».' : 'أول ما تنحسم ورقة بتظهر هون.'}</p></div>
       ) : (

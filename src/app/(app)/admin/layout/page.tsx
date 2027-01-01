@@ -26,12 +26,12 @@ export default async function LayoutPage({ searchParams }: { searchParams: Promi
         <h1>ترتيب الواجهة</h1>
         <p>رتّب لكل دور قائمته وبطاقاته وأعمدته. الموظف بيعدّل فوقها بـ«ترتيبي». الترتيب شكل بس — ما بيعطي ولا بيسحب صلاحية.</p>
       </div>
-      <div className="chips" role="tablist" aria-label="الدور">
+      <div className="chips tabs" role="tablist" aria-label="الدور">
         {roles.map((x) => (
           <Link key={x.id} className="chipbtn" role="tab" aria-selected={x.id === role.id} href={q(x.id, surface.surface)}>{x.name}</Link>
         ))}
       </div>
-      <div className="chips" role="tablist" aria-label="الشاشة">
+      <div className="chips tabs" role="tablist" aria-label="الشاشة">
         {all.map((x) => (
           <Link key={x.surface} className="chipbtn" role="tab" aria-selected={x.surface === surface.surface} href={q(role.id, x.surface)}>{x.label}</Link>
         ))}

@@ -50,9 +50,9 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, waiting, wallets
   };
   return (
     <>
-      <div className="btn-row">
+      <div className="page-act">
         {canMake && <button type="button" className="btn btn-primary" onClick={() => setSheet('new')}>مصروف جديد</button>}
-        <button type="button" className="btn" onClick={() => setSheet('filters')}>فلاتر ({active})</button>
+        <button type="button" className="btn" onClick={() => setSheet('filters')}>فلاتر{active ? ` (${active})` : ''}</button>
       </div>
       {rows.length === 0 ? (
         <EmptyState title="ما في مصاريف" sentence="أول مصروف بيتسجّل من «مصروف جديد»: بتختار نوعه والمبلغ والمحفظة ووين بينزل." />

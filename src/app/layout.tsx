@@ -3,21 +3,14 @@ import { currentUser } from '@/core/auth/guard';
 import { db } from '@/core/db';
 import { themeFor } from '@/core/layout/theme';
 import { themeSheet } from '@/styles/theme-sheet';
-import { AUTO_DARK, AUTO_LIGHT, AUTO_THEME, DEFAULT_THEME, sanitizeTheme, themeByKey } from '@/styles/themes';
+import { sanitizeTheme, themeByKey } from '@/styles/themes';
 import './globals.css';
 
 export const metadata: Metadata = { title: 'الإدارة العامة', description: 'المخزون والتجميع والمحافظ والربح' };
-/** The phone's status bar takes the page's own background: the person's theme, both palettes under «تلقائي». */
+/** The phone's status bar takes the page's own background: the person's theme. */
 export async function generateViewport(): Promise<Viewport> {
   const user = await currentUser();
-  const key = sanitizeTheme(user ? await themeFor(db, user) : DEFAULT_THEME);
-  const themeColor =
-    key === AUTO_THEME
-      ? [
-          { media: '(prefers-color-scheme: dark)', color: themeByKey(AUTO_DARK).vars.background },
-          { media: '(prefers-color-scheme: light)', color: themeByKey(AUTO_LIGHT).vars.background },
-        ]
-      : themeByKey(key).vars.background;
+  const themeColor = themeByKey(sanitizeTheme(user ? await themeFor(db, user) : null)).vars.background;
   return { width: 'device-width', initialScale: 1, themeColor };
 }
 

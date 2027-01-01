@@ -36,16 +36,18 @@ export function CapitalScreen(p: {
         <h1>رأس المال</h1>
         <p>كل اللي عندك بسعر تكلفته: فلوس بالمحافظ، بضاعة ومواد، وما لك عند شركات الشحن. بالتاريخ اللي تحت.</p>
       </div>
-      <div className="chips" role="group" aria-label="البلد">
-        {chip('الكل', {}, !p.countryId && !p.warehouseId)}
-        {p.countries.map((c) => <span key={c.id}>{chip(c.name, { country: c.id }, p.countryId === c.id && !p.warehouseId)}</span>)}
+      <div className="tools">
+        <div className="chips tabs" role="group" aria-label="البلد">
+          {chip('الكل', {}, !p.countryId && !p.warehouseId)}
+          {p.countries.map((c) => <span key={c.id}>{chip(c.name, { country: c.id }, p.countryId === c.id && !p.warehouseId)}</span>)}
+        </div>
+        {p.warehouses.length > 0 && (
+          <details className="filters">
+            <summary>{p.warehouseId ? `مخزن: ${p.warehouses.find((w) => w.id === p.warehouseId)?.name ?? ''}` : 'حسب مخزن (بضاعة بس)'}</summary>
+            <div className="chips tabs" role="group" aria-label="المخزن">{p.warehouses.map((w) => <span key={w.id}>{chip(w.name, { warehouse: w.id }, p.warehouseId === w.id)}</span>)}</div>
+          </details>
+        )}
       </div>
-      {p.warehouses.length > 0 && (
-        <details className="note">
-          <summary className="hrow">{p.warehouseId ? `مخزن: ${p.warehouses.find((w) => w.id === p.warehouseId)?.name ?? ''}` : 'حسب مخزن (بضاعة بس)'}</summary>
-          <div className="chips" role="group" aria-label="المخزن">{p.warehouses.map((w) => <span key={w.id}>{chip(w.name, { warehouse: w.id }, p.warehouseId === w.id)}</span>)}</div>
-        </details>
-      )}
 
       <section className="card hero" aria-label="رأس المال">
         <span className="note">رأس المال · {ltr(cap.day)}</span>

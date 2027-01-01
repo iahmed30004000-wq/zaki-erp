@@ -96,8 +96,11 @@ describe.runIf(hasDb)('first run, roles and layout (real Postgres)', () => {
     expect(await themeFor(h.client, who)).toBe('clean');
     await saveRoleTheme(h.client, role.id, 'clean');
     expect(await themeFor(h.client, { ...who, defaultTheme: 'clean' })).toBe('clean');
-    await saveOwnTheme(h.client, user.id, 'layl');
-    expect(await themeFor(h.client, { ...who, defaultTheme: 'clean' })).toBe('layl');
+    await saveOwnTheme(h.client, user.id, 'sea');
+    expect(await themeFor(h.client, { ...who, defaultTheme: 'clean' })).toBe('sea');
+    // day only (1/1/2027): a dark one saved before is kept in the row and opens on the default
+    await h.client.userLayout.update({ where: { userId_surface: { userId: user.id, surface: 'THEME' } }, data: { layout: { theme: 'layl' } } });
+    expect(await themeFor(h.client, who)).toBe('clean');
     await saveOwnTheme(h.client, user.id, 'midnight');
     expect(await themeFor(h.client, who)).toBe('clean');
   });

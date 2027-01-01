@@ -30,7 +30,7 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
         <h1>الإعلانات</h1>
         <p>الصرف ما بيدخل بأي رقم لحد ما توافق عليه. كل يوم بينسجّل مصروف على منتجه ومتجره وبلده.</p>
       </div>
-      <div className="chips" role="group" aria-label="القسم">{chip(`بانتظار الاعتماد (${count})`, 'pending')}{chip('شحن الحسابات', 'topups')}{chip('المعتمد', 'approved')}</div>
+      <div className="chips tabs" role="group" aria-label="القسم">{chip(`بانتظار الاعتماد (${count})`, 'pending')}{chip('شحن الحسابات', 'topups')}{chip('المعتمد', 'approved')}</div>
       <AdsScreen
         tab={tab}
         days={groupByDay(pending)}

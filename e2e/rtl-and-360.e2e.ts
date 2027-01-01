@@ -55,6 +55,7 @@ async function login(page: Page, who: { email: string; password: string }) {
 test.describe.configure({ mode: 'serial' });
 
 test('first run: the setup link creates the owner, once', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' }); // day only (1/1/2027): a device in night mode still gets a light page
   await page.goto('/setup?token=wrong');
   await expect(page.getByText('الرابط مو صح')).toBeVisible();
   await page.goto(`/setup?token=${TOKEN}`);
@@ -64,6 +65,7 @@ test('first run: the setup link creates the owner, once', async ({ page }) => {
   await page.getByLabel('كلمة المرور (10 أحرف أو أكتر)').fill(OWNER.password);
   await page.getByRole('button', { name: 'ابدأ' }).click();
   await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 247, 250)');
   await page.context().clearCookies();
   await page.goto(`/setup?token=${TOKEN}`);
   await expect(page.getByText('النظام جاهز')).toBeVisible();
@@ -112,6 +114,8 @@ test('owner day one: arranges the keeper role, adds a keeper; she sees it and ch
   await page.getByLabel('الدور').selectOption({ label: 'أمين مستودع' });
   await page.getByRole('button', { name: 'أضف' }).click();
   await expect(page.getByText(KEEPER.name)).toBeVisible();
+  // every person can be edited from here: the button was once the table's sixth column, which is never drawn
+  await expect(page.getByRole('button', { name: 'عدّل' })).toHaveCount(2);
 
   // the keeper
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });

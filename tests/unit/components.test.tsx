@@ -88,6 +88,15 @@ describe('ViewSwitch: عجلة · شبكة · قائمة, remembered per screen'
     expect(JSON.parse(call[1].body)).toEqual({ screen: 'stock/items', view: 'list' });
   });
 
+  it('Viewable puts the screen’s tools on the line of the view switch, and says how many there are when it has none', () => {
+    const shared = { screen: 's', initial: 'list' as const, items: [{ id: 'a' }, { id: 'b' }], id: (i: { id: string }) => i.id, title: (i: { id: string }) => i.id, label: 'عناصر', card: () => null, row: () => null };
+    const { container, rerender } = render(<Viewable {...shared} />);
+    expect(container.querySelector('.tools')?.textContent).toContain('عناصر · 2');
+    rerender(<Viewable {...shared} tools={<button type="button">فلاتر</button>} />);
+    expect(container.querySelector('.tools')?.textContent).not.toContain('عناصر · 2');
+    expect(container.querySelector('.tools > button')?.textContent).toBe('فلاتر');
+  });
+
   it('Viewable draws the chosen view of the same items', async () => {
     const items = [{ id: 'a', n: 'أول' }, { id: 'b', n: 'ثاني' }];
     render(<Viewable screen="s" initial="list" items={items} id={(i) => i.id} title={(i) => i.n} label="عناصر" card={(i) => <b>{i.n} (بطاقة)</b>} row={(i) => <span>{i.n} (سطر)</span>} />);
