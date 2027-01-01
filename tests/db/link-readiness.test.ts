@@ -73,6 +73,21 @@ describe.runIf(hasDb)('link readiness (real Postgres)', () => {
     expect((await line('recon')).ok).toBe(true);
   });
 
+  it('once the order system sends its own comparison, its days count; our books join in when they hold the country’s goods', async () => {
+    const snap = (await c().registrySnapshot.findUniqueOrThrow({ where: { source: 'OMS' } })).data as object;
+    const send = (o: object) => c().registrySnapshot.update({ where: { source: 'OMS' }, data: { data: { ...snap, stock_watch: [{ country_id: mine, mode: 'SHADOW', checked_at: now.toISOString(), clean_since: daysAgo(3).toISOString(), differences: 0, problems: 0, ...o }] } as object } });
+    // every row here differs while nothing is counted in our books: that is not the country's fault
+    const run = await c().reconRun.create({ data: { at: new Date(now.getTime() + 120_000), status: 'DIFFS', checked: 5, diffs: 1 } });
+    await c().reconDiff.create({ data: { runId: run.id, warehouseId: wh, itemId: 'rd-item', field: 'onHand', erpValue: '0', omsValue: '9' } });
+    await send({});
+    expect(await line('recon')).toMatchObject({ ok: true, line: 'صفر فروقات من 3 يوم.' });
+    await send({ mode: 'OFF', checked_at: null, clean_since: null, differences: null, problems: null });
+    expect((await line('recon')).ok).toBe(false);
+    await send({});
+    await c().batch.create({ data: { number: 'RD-1', kind: 'OPENING', itemId: 'rd-item', warehouseId: wh, receivedAt: now, fifoAt: now, qtyIn: '9', qtyOnHand: '9', valueBase: '0', costPending: true } });
+    expect(await line('recon')).toMatchObject({ ok: false, line: 'نظام الطلبات بلا فروقات، بس في 1 فرق مفتوح بين دفاترنا وعدّاده.' });
+  });
+
   it('the owner’s word is never ticked, so the card is not «ready» while anything is red', async () => {
     const k = await card();
     expect(k.checks.find((x) => x.id === 'owner')!.ok).toBe(false);

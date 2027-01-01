@@ -31,6 +31,57 @@ export interface CountryFacts {
   warehouses: number;
   cleanDays: number;
   neededDays: number;
+  /** What the order system says of its own hourly comparison; null = it does not say (an older one), then the nights of «مطابقة المخزون» here are counted. */
+  watch: WatchFacts | null;
+  /** Open differences of the last «مطابقة المخزون» here; null = nothing of this country is in our books yet, so there is nothing of ours to compare. */
+  erpDiffs: number | null;
+}
+
+export interface WatchFacts {
+  mode: 'OFF' | 'SHADOW' | 'ON';
+  /** False until its first comparison arrived. */
+  checked: boolean;
+  /** The last comparison is too old to lean on. */
+  stale: boolean;
+  /** Differences and open problems of the last comparison. */
+  wrong: number;
+  /** Whole days in a row without any. */
+  days: number;
+}
+
+/** A comparison older than this says nothing of today (it runs every hour, and we read the answer every hour). */
+const WATCH_STALE_MS = 86_400_000;
+
+/** One country's entry of the registry's `stock_watch`. Null when the order system does not send it. */
+export function watchOf(data: unknown, countryId: string, now: Date): WatchFacts | null {
+  const list = (data as { stock_watch?: unknown } | null | undefined)?.stock_watch;
+  if (!Array.isArray(list)) return null;
+  const e = (list as Record<string, unknown>[]).find((x) => x?.country_id === countryId);
+  const mode = e?.mode === 'SHADOW' || e?.mode === 'ON' ? e.mode : 'OFF';
+  const at = typeof e?.checked_at === 'string' ? Date.parse(e.checked_at) : NaN;
+  if (mode === 'OFF' || Number.isNaN(at)) return { mode, checked: false, stale: false, wrong: 0, days: 0 };
+  const since = typeof e?.clean_since === 'string' ? Date.parse(e.clean_since) : NaN;
+  const count = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0);
+  const wrong = count(e?.differences) + count(e?.problems);
+  return { mode, checked: true, stale: now.getTime() - at > WATCH_STALE_MS, wrong, days: wrong > 0 || Number.isNaN(since) ? 0 : Math.max(0, Math.floor((at - since) / 86_400_000)) };
+}
+
+/**
+ * The line of the clean days. Before our books hold the country's goods our own comparison can only say «all different», so the days are the ones the order
+ * system counts (03 S35: «seven days of live SHADOW with compare-counters at zero»). Once the goods are in our books, our last comparison must be clean too.
+ */
+function cleanLine(f: CountryFacts): Pick<Check, 'ok' | 'line' | 'action'> {
+  const no = (line: string, action: string | null = null) => ({ ok: false, line, action });
+  const open = 'افتح «مطابقة المخزون»';
+  if (f.warehouses === 0) return no('ما في مخزن لهالبلد، فما في شي ينطابق.');
+  const w = f.watch;
+  if (!w) return f.cleanDays >= f.neededDays ? { ok: true, line: `نضيفة ${f.cleanDays} يوم.`, action: null } : no(`نضيفة ${f.cleanDays} من ${f.neededDays} يوم.`, open);
+  if (w.mode === 'OFF') return no('المراقبة مطفية لهالبلد بنظام الطلبات، فما في أيام تنعدّ لسا.');
+  if (!w.checked) return no('المراقبة شغّالة، وأول مقارنة لسا ما وصلت.');
+  if (w.stale) return no('آخر مقارنة بنظام الطلبات أقدم من يوم، فما منقدر نعدّ عليها.');
+  if (w.wrong > 0) return no(`في ${w.wrong} فرق بين العدّاد والرفوف بنظام الطلبات. العدّ بيبدا من جديد لما ينحلّ.`);
+  if (f.erpDiffs) return no(`نظام الطلبات بلا فروقات، بس في ${f.erpDiffs} فرق مفتوح بين دفاترنا وعدّاده.`, open);
+  return w.days >= f.neededDays ? { ok: true, line: `صفر فروقات من ${w.days} يوم.`, action: null } : no(`صفر فروقات لهلق: ${w.days} من ${f.neededDays} يوم.`);
 }
 
 const names = (xs: string[]) => (xs.length <= 3 ? xs.join('، ') : `${xs.slice(0, 3).join('، ')} و${xs.length - 3} غيرهم`);
@@ -98,16 +149,9 @@ export function checksFor(f: CountryFacts): Check[] {
     },
     {
       id: 'recon',
-      ok: f.warehouses > 0 && f.cleanDays >= f.neededDays,
       title: `مطابقة المخزون نضيفة ${f.neededDays} يوم ورا بعض`,
-      line:
-        f.warehouses === 0
-          ? 'ما في مخزن لهالبلد، فما في شي ينطابق.'
-          : f.cleanDays >= f.neededDays
-            ? `نضيفة ${f.cleanDays} يوم.`
-            : `نضيفة ${f.cleanDays} من ${f.neededDays} يوم.`,
       href: '/stock/reconcile',
-      action: f.warehouses > 0 && f.cleanDays < f.neededDays ? 'افتح «مطابقة المخزون»' : null,
+      ...cleanLine(f),
     },
     {
       id: 'owner',
@@ -158,7 +202,7 @@ export interface CountryReadiness {
 export async function readiness(client: Client, now: Date = new Date()): Promise<CountryReadiness[]> {
   const [neededDays, zone] = await Promise.all([getSetting(client, 'links.goLiveCleanDays'), getSetting(client, 'timezone')]);
   const since = new Date(now.getTime() - (neededDays + 2) * 86_400_000);
-  const [countries, cards, stores, whLinks, walletLinks, wallets, runs, unlinked] = await Promise.all([
+  const [countries, cards, stores, whLinks, walletLinks, wallets, runs, unlinked, snap, stocked] = await Promise.all([
     client.country.findMany({ where: { isActive: true }, orderBy: { name: 'asc' }, include: { warehouses: { where: { isActive: true }, select: { id: true } } } }),
     linkCards(client, now),
     client.storeMirror.findMany({ where: { source: OMS, goneAt: null, isTest: false, isSample: false }, select: { id: true, name: true, countryId: true } }),
@@ -168,7 +212,11 @@ export async function readiness(client: Client, now: Date = new Date()): Promise
     client.wallet.groupBy({ by: ['countryId'], where: { isActive: true }, _count: { _all: true } }),
     client.reconRun.findMany({ where: { at: { gte: since } }, orderBy: { at: 'asc' }, include: { rows: { where: { closedAt: null }, select: { warehouseId: true } } } }),
     unlinkedCountByStore(client),
+    client.registrySnapshot.findUnique({ where: { source: OMS }, select: { data: true } }),
+    client.batch.groupBy({ by: ['warehouseId'] }),
   ]);
+  const holds = new Set(stocked.map((b) => b.warehouseId));
+  const lastRun = [...runs].reverse().find((r) => r.status !== 'FAILED');
   const oms = cards.find((c) => c.code === OMS);
   const link = oms ? { health: oms.health, standIn: oms.standIn } : null;
   const withWh = new Set(whLinks.map((l) => `${l.storeId}|${l.warehouse.countryId}`));
@@ -177,6 +225,7 @@ export async function readiness(client: Client, now: Date = new Date()): Promise
   const runDays = runs.map((r) => ({ day: dayIn(zone, r.at), status: r.status, diffWarehouses: r.rows.map((x) => x.warehouseId) }));
   const today = dayIn(zone, now);
   return countries.map((c) => {
+    const whs = new Set(c.warehouses.map((w) => w.id));
     const mine = stores.filter((s) => s.countryId === c.id);
     const checks = checksFor({
       link,
@@ -184,8 +233,10 @@ export async function readiness(client: Client, now: Date = new Date()): Promise
       unlinked: unlinked === null ? null : mine.reduce((n, s) => n + (unlinked.get(s.id) ?? 0), 0),
       wallets: walletCount.get(c.id) ?? 0,
       warehouses: c.warehouses.length,
-      cleanDays: cleanStreak(runDays, new Set(c.warehouses.map((w) => w.id)), today),
+      cleanDays: cleanStreak(runDays, whs, today),
       neededDays,
+      watch: watchOf(snap?.data, c.id, now),
+      erpDiffs: [...whs].some((w) => holds.has(w)) ? (lastRun?.rows.filter((x) => whs.has(x.warehouseId)).length ?? 0) : null,
     });
     return { id: c.id, name: c.name, checks, ready: readyForOwner(checks) };
   });

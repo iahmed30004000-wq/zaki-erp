@@ -59,7 +59,7 @@ function DaysForm({ days, save }: { days: number; save: (prev: DaysState, fd: Fo
     <details className="card">
       <summary>كم يوم نضيف لازم قبل التشغيل؟</summary>
       <form action={act} className="stack pt">
-        <p className="note">هلق لازم {days} يوم ورا بعض بلا ولا فرق مفتوح بمطابقة المخزون (خطة التشغيل بتقترح سبعة). إذا بدك غير رقم، اكتبه هون.</p>
+        <p className="note">هلق لازم {days} يوم ورا بعض بلا ولا فرق بين العدّاد والرفوف (خطة التشغيل بتقترح سبعة). إذا بدك غير رقم، اكتبه هون.</p>
         <div className="field">
           <label htmlFor="gl-days">عدد الأيام</label>
           <input id="gl-days" name="days" className="input" inputMode="numeric" dir="ltr" defaultValue={String(days)} autoComplete="off" required />
