@@ -18,7 +18,7 @@ export interface NavItem {
 
 /**
  * The menu's groups, in the plan's order (`docs/plan/04-ui.md` §3): الرئيسية · المخزون · المال · التحليلات · الذكاء ·
- * الإدارة العامة · الربط · الإدارة — and «أنا» last, a person's own two screens. Each screen sits in the group §5 lists it under.
+ * الإدارة العامة · الربط · الإدارة — then «أنا», a person's own two screens, and «تعرّف أكتر» last. Each screen sits in the group §5 lists it under.
  * The group a line belongs to is code; its order and whether it shows are the owner's data («ترتيب الواجهة»).
  */
 export const NAV_GROUPS: { key: string; label: string; /** its picture on the desktop rail (29/12 «شكل جديد») */ icon: string }[] = [
@@ -31,6 +31,8 @@ export const NAV_GROUPS: { key: string; label: string; /** its picture on the de
   { key: 'links', label: 'الربط', icon: 'refresh' },
   { key: 'admin', label: 'الإدارة', icon: 'settings' },
   { key: 'me', label: 'أنا', icon: 'user' },
+  // 1/1 (owner): one place to press that explains the whole system. A section of one screen, so it is a plain link on the rail.
+  { key: 'learn', label: 'تعرّف أكتر', icon: 'information' },
 ];
 
 export const NAV_ITEMS: NavItem[] = [
@@ -83,6 +85,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'accounting', href: '/admin/accounting', label: 'قواعد الحساب', short: 'القواعد', icon: 'edit', permission: 'accounting.manage', group: 'admin' },
   { id: 'themes', href: '/admin/themes', label: 'الثيمات', icon: 'image', permission: null, group: 'admin' },
   { id: 'audit', href: '/admin/audit', label: 'سجل التدقيق', icon: 'history', permission: 'audit.view', group: 'admin' },
+  { id: 'learn', href: '/learn', label: 'تعرّف أكتر', icon: 'information', permission: null, group: 'learn' },
 ];
 
 export interface SurfaceDef {

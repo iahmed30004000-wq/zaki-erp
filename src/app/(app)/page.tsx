@@ -101,7 +101,7 @@ export default async function HomePage() {
       <section key={c.id} className="card" aria-label={c.label}>
         <h2>{c.label}</h2>
         <p className="muted">النظام جاهز: ادخل، اعمل أدوار لفريقك، ورتّب الواجهة لكل دور.</p>
-        <div className="btn-row">{mainAction}</div>
+        <div className="btn-row">{mainAction}<Link className="btn" href="/learn">تعرّف أكتر</Link></div>
       </section>
     ) : c.id === 'capital' && cap ? (
       <Link key={c.id} href="/money/capital" className="card figure" aria-label={c.label}>
