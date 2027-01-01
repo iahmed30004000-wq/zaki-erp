@@ -61,7 +61,7 @@ describe.runIf(hasDb)('ads: top-ups, spend, approval (real Postgres, stand-in or
   afterAll(async () => h?.drop());
 
   it('a top-up of 100 with a commission of 3: the bank −103, the ad account +100, an expense of 3 under the ad commission type', async () => {
-    await createTopUp(c(), { fromWalletId: bank, adWalletId: adA, amount: '100', commission: '3', day: today }, user);
+    await createTopUp(c(), { fromWalletId: bank, adWalletId: adA, amount: '100', commission: '3', day: day(1) }, user);
     expect(await walletBal(bank)).toBe('-103');
     expect(await walletBal(adA)).toBe('100');
     const type = await c().expenseType.findUniqueOrThrow({ where: { name: 'عمولة شحن الحسابات الإعلانية' } });
@@ -94,8 +94,9 @@ describe.runIf(hasDb)('ads: top-ups, spend, approval (real Postgres, stand-in or
   });
 
   it('the commission is spread over the account’s approved spend of the month by amount, and sums exactly to 3', async () => {
-    await spreadCommission(c(), today.slice(0, 7), adA);
-    const shares = await c().adCommissionShare.findMany({ where: { adWalletId: adA, month: today.slice(0, 7) } });
+    // The month of the spend and the top-up (yesterday), not of today: on the 1st of a month they differ.
+    await spreadCommission(c(), day(1).slice(0, 7), adA);
+    const shares = await c().adCommissionShare.findMany({ where: { adWalletId: adA, month: day(1).slice(0, 7) } });
     expect(shares).toHaveLength(2);
     expect(shares.reduce((a, s) => a.plus(D(s.amountBase)), D('0')).toString()).toBe('3');
     const byItem = Object.fromEntries(shares.map((s) => [s.itemId, s.amountBase.toString()]));
