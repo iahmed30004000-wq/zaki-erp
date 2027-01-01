@@ -1173,6 +1173,48 @@ test('S16: the owner reads the capital and opens a row, taps «كيف انحسب
   await expect(page.getByRole('dialog', { name: 'كيف انحسب؟' }).getByText(/الربح الحقيقي =/)).toBeVisible();
 });
 
+test('«أرقام نظام الطلبات»: the order system’s own figures, live and only to read; a key without the right says which key to make', async ({ page }) => {
+  const FAKE = 'http://127.0.0.1:4010';
+  const fakeKey = { headers: { authorization: 'Bearer test-fake-oms-key' } };
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+
+  // the key the ERP held before this screen: it is refused, and the screen says what to do
+  await page.request.post(`${FAKE}/__fake/books-right?on=0`, fakeKey);
+  await page.goto('/money/oms-figures');
+  await expect(page.getByText('المفتاح ما بيسمح بقراءة الأرقام')).toBeVisible();
+  await checkLook(page, 'no-right', 'oms-figures');
+  await page.request.post(`${FAKE}/__fake/books-right?on=1`, fakeKey);
+
+  await page.goto('/money/oms-figures');
+  await expect(page.getByRole('region', { name: 'صافي الربح' })).toContainText('-70');
+  await expect(page.getByRole('list', { name: 'شهر بشهر' }).getByRole('listitem')).toHaveCount(3);
+  await checkLook(page, 'profit', 'oms-figures');
+  await page.getByRole('button', { name: 'كيف انحسب؟' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'كيف انحسب؟' }).getByText(/هاد حساب نظام الطلبات نفسه/)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('group', { name: 'شو بدك تشوف' }).getByRole('link', { name: 'الشركاء' }).click();
+  await expect(page.getByRole('listitem', { name: 'شريك تجريبي أ' })).toContainText('90');
+  await checkLook(page, 'partners', 'oms-figures');
+  await page.goto('/money/oms-figures?tab=goods');
+  await expect(page.getByRole('list', { name: 'المنتجات' }).getByRole('listitem')).toHaveCount(2);
+  await checkLook(page, 'goods', 'oms-figures');
+
+  await page.goto('/money/oms-figures?tab=wallets');
+  await expect(page.getByRole('region', { name: 'مجموع المحافظ' })).toBeVisible();
+  await checkLook(page, 'wallets', 'oms-figures');
+  await page.getByRole('listitem').filter({ hasText: 'صندوق تجريبي' }).click();
+  await expect(page.getByRole('heading', { name: 'صندوق تجريبي' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'الحركات' }).getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByText('معكوسة')).toBeVisible();
+  await checkLook(page, 'wallet', 'oms-figures');
+
+  // a store the other side does not know: a clear sentence, never a broken page
+  await page.goto('/money/oms-figures?store=store-b1');
+  await expect(page.getByText('هاد الشي مش موجود بنظام الطلبات')).toBeVisible();
+});
+
 test('S17: «التحليلات» has five tabs, a level chip and a period; each tab says its finding (or that there is nothing yet) and keeps the table and the formula behind a tap', async ({ page }) => {
   await login(page, OWNER);
   await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();

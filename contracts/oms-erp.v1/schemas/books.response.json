@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "books.response.json",
+  "title": "GET /api/v1/erp/books",
+  "allOf": [
+    {
+      "$ref": "common.json#/definitions/envelope"
+    },
+    {
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "stores": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "$ref": "common.json#/definitions/id" },
+                  "name": { "type": "string", "minLength": 1 },
+                  "country_id": { "$ref": "common.json#/definitions/id" },
+                  "currency": { "$ref": "common.json#/definitions/currency" }
+                },
+                "required": ["id", "name", "country_id", "currency"]
+              }
+            },
+            "wallets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "$ref": "common.json#/definitions/id" },
+                  "name": { "type": "string", "minLength": 1 },
+                  "currency": { "$ref": "common.json#/definitions/currency" },
+                  "store_id": { "type": ["string", "null"] },
+                  "is_active": { "type": "boolean" },
+                  "opening": { "$ref": "common.json#/definitions/decimal" },
+                  "in": { "$ref": "common.json#/definitions/decimal" },
+                  "out": { "$ref": "common.json#/definitions/decimal" },
+                  "balance": { "$ref": "common.json#/definitions/decimal" },
+                  "movements": { "type": "integer", "minimum": 0 }
+                },
+                "required": ["id", "name", "currency", "store_id", "is_active", "opening", "in", "out", "balance", "movements"]
+              }
+            }
+          },
+          "required": ["stores", "wallets"]
+        }
+      }
+    }
+  ]
+}

@@ -68,6 +68,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'expenses', href: '/money/expenses', label: 'المصاريف', icon: 'arrow-up', permission: 'wallets.view', group: 'money' },
   { id: 'ads', href: '/money/ads', label: 'الإعلانات', icon: 'film', permission: 'ads.approve', group: 'money' },
   { id: 'partners', href: '/money/partners', label: 'الشركاء', icon: 'group', permission: 'partners.draw', group: 'money' },
+  { id: 'oms-figures', href: '/money/oms-figures', label: 'أرقام نظام الطلبات', short: 'الطلبات', icon: 'eye', permission: 'profit.view', group: 'money' },
   { id: 'rates', href: '/admin/rates', label: 'أسعار الصرف', short: 'الصرف', icon: 'refresh', permission: 'rates.view', group: 'general' },
   { id: 'ledger', href: '/money/ledger', label: 'دفتر القيود', short: 'القيود', icon: 'copy', permission: 'ledger.view', group: 'money' },
   { id: 'assistant', href: '/ai/assistant', label: 'المساعد', icon: 'search', permission: 'ai.use', group: 'ai' },

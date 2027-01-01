@@ -51,6 +51,7 @@ export function createFakeOms(opts: FakeOptions) {
   let rows = new Map<string, Row>();
   let idem = new Map<string, { hash: string; status: number; body: unknown }>();
   let outage = false;
+  let booksRight = true;
   let day = 0;
   /** Seqs the log never serves (a hole, to test the ERP's refusal to skip). */
   const holes = new Set<number>();
@@ -81,6 +82,7 @@ export function createFakeOms(opts: FakeOptions) {
     rows = new Map();
     idem = new Map();
     outage = false;
+    booksRight = true;
     day = 0;
     statements = 0;
     holes.clear();
@@ -232,6 +234,7 @@ export function createFakeOms(opts: FakeOptions) {
       if (what === 'play-statement') { const id = playStatement(); await poke(); return json(200, { statement_id: id, latest_seq: nextSeq - 1 }); }
       if (what === 'reset') { reset(); return json(200, { ok: true }); }
       if (what === 'outage') { outage = url.searchParams.get('on') === '1'; return json(200, { outage }); }
+      if (what === 'books-right') { booksRight = url.searchParams.get('on') !== '0'; return json(200, { booksRight }); }
       if (what === 'hole') { const s = Number.parseInt(url.searchParams.get('seq') ?? '', 10); if (s > 0) holes.add(s); return json(200, { holes: [...holes] }); }
       if (what === 'fill') { holes.clear(); return json(200, { holes: [] }); }
       if (what === 'state') return json(200, { day, latest_seq: nextSeq - 1, outage, holes: [...holes], rows: [...rows.values()], received, applied });
@@ -254,6 +257,15 @@ export function createFakeOms(opts: FakeOptions) {
       const all = [...rows.entries()].filter(([k, r]) => (!w || r.warehouse_id === w) && k > afterKey).sort(([a], [b]) => (a < b ? -1 : 1));
       const page = all.slice(0, limit);
       return json(200, { items: page.map(([, r]) => r), next_after_key: all.length > limit ? page[page.length - 1]![0] : null });
+    }
+    // the order system's own figures, to show: the key's extra right can be taken away (`/__fake/books-right?on=0`) like a key made before the door existed
+    if (req.method === 'GET' && (door === 'erp/books' || door === 'erp/books/movements')) {
+      if (!booksRight) return json(403, { error: { code: 'SCOPE_MISSING' } });
+      const fresh = (name: string) => ({ ...example<Record<string, unknown>>(name), generated_at: now().toISOString() });
+      if (door === 'erp/books/movements') return url.searchParams.get('wallet_id') === 'w-cash' ? json(200, fresh('books-movements.response')) : json(404, { error: { code: 'NOT_FOUND' } });
+      const store = url.searchParams.get('store_id');
+      if (store === null) return json(200, fresh('books.response'));
+      return store === 'store-a1' ? json(200, fresh('books-store.response')) : json(404, { error: { code: 'NOT_FOUND' } });
     }
     if (req.method === 'GET' && door === 'ad-spend') {
       // the real door needs date_from and date_to (YYYY-MM-DD, at most 31 days apart) and answers 400 without them: so does the stand-in

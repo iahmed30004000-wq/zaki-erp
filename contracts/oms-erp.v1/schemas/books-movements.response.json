@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "books-movements.response.json",
+  "title": "GET /api/v1/erp/books/movements",
+  "allOf": [
+    {
+      "$ref": "common.json#/definitions/envelope"
+    },
+    {
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "wallet": {
+              "type": "object",
+              "properties": {
+                "id": { "$ref": "common.json#/definitions/id" },
+                "name": { "type": "string", "minLength": 1 },
+                "currency": { "$ref": "common.json#/definitions/currency" }
+              },
+              "required": ["id", "name", "currency"]
+            },
+            "movements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "$ref": "common.json#/definitions/id" },
+                  "direction": { "enum": ["IN", "OUT"] },
+                  "amount": { "$ref": "common.json#/definitions/decimal" },
+                  "kind": { "type": "string", "minLength": 1 },
+                  "label": { "type": "string", "minLength": 1 },
+                  "at": { "type": "string", "minLength": 10 },
+                  "recorded_at": { "type": "string", "minLength": 10 },
+                  "reversed": { "type": "boolean" },
+                  "is_reversal": { "type": "boolean" }
+                },
+                "required": ["id", "direction", "amount", "kind", "label", "at", "recorded_at", "reversed", "is_reversal"]
+              }
+            },
+            "next_after": { "type": ["string", "null"] }
+          },
+          "required": ["wallet", "movements", "next_after"]
+        }
+      }
+    }
+  ]
+}
