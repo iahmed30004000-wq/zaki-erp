@@ -1454,6 +1454,26 @@ test('link readiness: a card per country with ticked lines, fits 360, and switch
   if (shots) await page.screenshot({ path: 'docs/screens/step4-link-readiness.png', fullPage: true });
 });
 
+test('«تعرّف أكتر»: one press from the menu explains every section, and a screen opens from its explanation', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.getByRole('button', { name: 'المزيد' }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'تعرّف أكتر' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'تعرّف أكتر' })).toBeVisible();
+  await checkLook(page, 'learn-more', 'step5');
+  // closed at first; a press opens one section in place
+  const screens = page.getByRole('region', { name: 'كل شاشة شو بتعمل' });
+  const wallets = screens.getByRole('link', { name: /^المحافظ/ });
+  await expect(wallets).toBeHidden();
+  await screens.locator('summary').filter({ hasText: 'المال' }).first().click();
+  await expect(wallets).toBeVisible();
+  // everything open at once still fits the phone
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+  await checkLook(page, 'learn-more-open', 'step5');
+  await wallets.click();
+  await expect(page).toHaveURL(/\/money\/wallets$/);
+});
+
 // Keep this one LAST: after five wrong passwords the next sign-in from the same browser waits out the lock, so any test after
 // it that signs in lands on the login page (that is how «link readiness» once saw no cards).
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {

@@ -183,6 +183,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .home-lines a { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--sys-border); }
 .home-lines a:last-child { border-bottom: 0; }
 .home-lines .grow { flex: 1; min-width: 0; }
+/* «تعرّف أكتر»: the road in numbered steps, and a title that opens its explanation in place. */
+.learn-road { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: step; }
+.learn-road li { counter-increment: step; position: relative; display: grid; gap: 2px; padding-inline-start: 44px; }
+.learn-road li::before { content: counter(step); position: absolute; inset-inline-start: 0; top: 2px; display: grid; place-items: center; width: 30px; aspect-ratio: 1; border-radius: 50%; background: var(--sys-primary-soft); color: var(--sys-heading); font-weight: 700; }
+.learn-road span { color: var(--sys-muted-foreground); line-height: 1.7; }
+.learn-sec { border-bottom: 1px solid var(--sys-border); }
+.learn-sec:last-child { border-bottom: 0; }
+.learn-sec > summary { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 4px; cursor: pointer; list-style: none; }
+.learn-sec > summary::-webkit-details-marker { display: none; }
+.learn-sec > summary .grow { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.learn-sec[open] > summary > :last-child { transform: rotate(180deg); }
+.learn-body { display: grid; margin: 0; padding: 0 4px 14px; padding-inline-start: 36px; line-height: 1.7; }
+.learn-line { display: grid; gap: 2px; min-height: 44px; padding: 8px 0; color: inherit; }
+.learn-line > b, .learn-line > dt { color: var(--sys-heading); font-weight: 700; }
+a.learn-line > b { color: var(--sys-primary); }
+.learn-line > dd { margin: 0; }
 .card {
   background: var(--sys-card); border: 1px solid var(--sys-border); border-radius: 20px; padding: 20px; box-shadow: var(--sys-shadow-raised);
   display: grid; gap: 12px; min-width: 0;
