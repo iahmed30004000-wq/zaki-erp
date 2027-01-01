@@ -337,6 +337,59 @@
                 }
               }
             },
+            "stock_watch": {
+              "type": "array",
+              "description": "Per country: the stock counter's mode and what the order system's hourly comparison of its counters with its shelves last found. clean_since is the start of the unbroken run of clean comparisons; every field but the first two is null while the country is OFF or not compared yet. Optional so a reader of an older answer still works.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "country_id",
+                  "mode",
+                  "checked_at",
+                  "clean_since",
+                  "differences",
+                  "problems"
+                ],
+                "properties": {
+                  "country_id": {
+                    "$ref": "common.json#/definitions/id"
+                  },
+                  "mode": {
+                    "enum": [
+                      "OFF",
+                      "SHADOW",
+                      "ON"
+                    ]
+                  },
+                  "checked_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "clean_since": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "differences": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "problems": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  }
+                }
+              }
+            },
             "next_products_after": {
               "anyOf": [
                 {

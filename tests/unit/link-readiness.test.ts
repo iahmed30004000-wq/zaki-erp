@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checksFor, cleanStreak, readyForOwner, type CountryFacts } from '@/core/links/readiness';
+import { checksFor, cleanStreak, readyForOwner, watchOf, type CountryFacts, type WatchFacts } from '@/core/links/readiness';
 import { NAV_ITEMS } from '@/core/layout/registry';
 
 const facts = (o: Partial<CountryFacts> = {}): CountryFacts => ({
@@ -10,6 +10,8 @@ const facts = (o: Partial<CountryFacts> = {}): CountryFacts => ({
   warehouses: 1,
   cleanDays: 7,
   neededDays: 7,
+  watch: null,
+  erpDiffs: null,
   ...o,
 });
 const line = (f: CountryFacts, id: string) => checksFor(f).find((c) => c.id === id)!;
@@ -58,6 +60,35 @@ describe('«جاهزية الربط»: the lines of a country', () => {
 
   it('a country with no warehouse is never «clean»', () => {
     expect(line(facts({ warehouses: 0, cleanDays: 9 }), 'recon')).toMatchObject({ ok: false, line: 'ما في مخزن لهالبلد، فما في شي ينطابق.', action: null });
+  });
+
+  it('with the order system’s own comparison, its days count and not the nights here', () => {
+    const w = (o: Partial<WatchFacts> = {}): WatchFacts => ({ mode: 'SHADOW', checked: true, stale: false, wrong: 0, days: 7, ...o });
+    const recon = (watch: WatchFacts, o: Partial<CountryFacts> = {}) => line(facts({ watch, cleanDays: 0, ...o }), 'recon');
+    expect(recon(w())).toMatchObject({ ok: true, line: 'صفر فروقات من 7 يوم.', action: null });
+    expect(recon(w({ days: 2 }))).toMatchObject({ ok: false, line: 'صفر فروقات لهلق: 2 من 7 يوم.', action: null });
+    expect(recon(w({ wrong: 3, days: 0 }))).toMatchObject({ ok: false, line: 'في 3 فرق بين العدّاد والرفوف بنظام الطلبات. العدّ بيبدا من جديد لما ينحلّ.' });
+    expect(recon(w({ stale: true }))).toMatchObject({ ok: false, line: 'آخر مقارنة بنظام الطلبات أقدم من يوم، فما منقدر نعدّ عليها.' });
+    expect(recon(w({ checked: false, days: 0 }))).toMatchObject({ ok: false, line: 'المراقبة شغّالة، وأول مقارنة لسا ما وصلت.' });
+    // nothing is being compared for this country: clean nights here prove nothing
+    expect(recon(w({ mode: 'OFF', checked: false, days: 0 }), { cleanDays: 9 })).toMatchObject({ ok: false, line: 'المراقبة مطفية لهالبلد بنظام الطلبات، فما في أيام تنعدّ لسا.' });
+    // the goods are in our books: our own last comparison has a say too
+    expect(recon(w(), { erpDiffs: 2 })).toMatchObject({ ok: false, line: 'نظام الطلبات بلا فروقات، بس في 2 فرق مفتوح بـ«الموجود» بين دفاترنا وعدّاده.', action: 'افتح «مطابقة المخزون»' });
+    expect(recon(w(), { erpDiffs: 0 }).ok).toBe(true);
+    expect(recon(w(), { warehouses: 0 }).ok).toBe(false);
+  });
+
+  it('reads the order system’s entry of a country: whole days up to its last comparison', () => {
+    const now = new Date('2027-01-09T12:00:00Z');
+    const entry = (o: object = {}) => ({ stock_watch: [{ country_id: 'c', mode: 'SHADOW', checked_at: '2027-01-09T11:00:00Z', clean_since: '2027-01-02T11:00:00Z', differences: 0, problems: 0, ...o }] });
+    expect(watchOf(entry(), 'c', now)).toEqual({ mode: 'SHADOW', checked: true, stale: false, wrong: 0, days: 7 });
+    expect(watchOf(entry({ clean_since: '2027-01-02T11:00:01Z' }), 'c', now)?.days).toBe(6);
+    expect(watchOf(entry({ clean_since: null, differences: 1, problems: 2 }), 'c', now)).toMatchObject({ wrong: 3, days: 0 });
+    expect(watchOf(entry({ checked_at: '2027-01-08T11:59:59Z' }), 'c', now)?.stale).toBe(true);
+    expect(watchOf(entry({ checked_at: null, clean_since: null }), 'c', now)).toMatchObject({ checked: false, days: 0 });
+    expect(watchOf(entry({ mode: 'OFF' }), 'c', now)).toMatchObject({ mode: 'OFF', checked: false });
+    expect(watchOf(entry(), 'another', now)?.mode).toBe('OFF'); // it sends the list, and this country is not in it
+    for (const old of [undefined, null, {}, { products: [] }]) expect(watchOf(old, 'c', now)).toBeNull();
   });
 
   it('every fixing screen is in the menu', () => {
