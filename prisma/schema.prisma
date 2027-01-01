@@ -1361,6 +1361,8 @@ model ShipLot {
   state         String   @default("SHIPPED")
   eventKey      String
   damageOrderId String?
+  /// It left the shelf before the opening count of its warehouse: no batch is ever taken for it.
+  beforeOpening Boolean  @default(false)
   createdAt     DateTime @default(now())
   order         OrderRef @relation(fields: [orderId], references: [id])
 

@@ -126,7 +126,7 @@ export async function reconView(db: PrismaClient) {
     db.item.findMany({ where: { id: { in: [...new Set(open.map((r) => r.itemId))] } }, select: { id: true, name: true } }),
   ]);
   const wn = new Map(wh.map((x) => [x.id, x.name])), inn = new Map(items.map((x) => [x.id, x.name]));
-  const pendingLots = await db.shipLot.aggregate({ where: { batchId: null, state: { in: ['SHIPPED', 'DELIVERED'] } }, _sum: { qty: true }, _count: true });
+  const pendingLots = await db.shipLot.aggregate({ where: { batchId: null, beforeOpening: false, state: { in: ['SHIPPED', 'DELIVERED'] } }, _sum: { qty: true }, _count: true });
   const waits = await db.counterWait.findMany({ where: { status: { in: ['WAITING', 'REFUSED'] } }, orderBy: { createdAt: 'asc' }, take: 20 });
   return {
     run: run ? { id: run.id, at: run.at.toISOString(), status: run.status, checked: run.checked, diffs: run.diffs } : null,

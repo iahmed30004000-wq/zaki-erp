@@ -25,6 +25,8 @@ export interface HandlerInput {
   seq: bigint | null;
   type: string;
   data: unknown;
+  /** When it reached us (a stuck line may work on it much later). */
+  receivedAt?: Date;
 }
 export type Handler = (tx: Prisma.TransactionClient, ev: HandlerInput) => Promise<void>;
 
@@ -109,7 +111,7 @@ async function step(db: PrismaClient, source: string): Promise<StepResult> {
         const fn = handlers.get(row.type);
         if (!fn) throw new Stuck(row.id, 'ما في معالج لهالنوع');
         try {
-          await fn(tx, { source, key: row.key, seq: row.seq, type: row.type, data: row.data });
+          await fn(tx, { source, key: row.key, seq: row.seq, type: row.type, data: row.data, receivedAt: row.receivedAt });
         } catch (e) {
           throw new Stuck(row.id, reasonOf(e));
         }

@@ -1,6 +1,7 @@
 /**
  * «بانتظار دفعة» (02 §3.5): a lot that shipped when the ERP had fewer units than the counter said. The next receipt of that item in that warehouse fills it,
- * at the price of the batch it draws from; a lot that is only partly filled is split, the rest keeps waiting.
+ * at the price of the batch it draws from; a lot that is only partly filled is split, the rest keeps waiting. What left before an opening count waits for nothing
+ * (`before-opening.ts`).
  */
 import type { Prisma } from '@prisma/client';
 import { valueLine } from '../../assembly/common';
@@ -13,7 +14,7 @@ import { issueFifo } from '../issue';
 import { postLots } from './common';
 
 export async function fillPendingLots(tx: Prisma.TransactionClient, warehouseId: string, itemId: string): Promise<number> {
-  const lots = await tx.shipLot.findMany({ where: { warehouseId, itemId, batchId: null, state: { in: ['SHIPPED', 'DELIVERED'] }, qty: { gt: 0 } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+  const lots = await tx.shipLot.findMany({ where: { warehouseId, itemId, batchId: null, beforeOpening: false, state: { in: ['SHIPPED', 'DELIVERED'] }, qty: { gt: 0 } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
   if (lots.length === 0) return 0;
   const item = await tx.item.findUniqueOrThrow({ where: { id: itemId }, select: { kind: true } });
   const cur = await baseCurrency(tx);
@@ -30,7 +31,7 @@ export async function fillPendingLots(tx: Prisma.TransactionClient, warehouseId:
       const data = { batchId: p.batchId, qty: fixed(p.qty, 3), unitCostBase: unit === null ? null : fixed(unit, 6), valueBase: fixed(p.valueBase, 6) };
       // the first piece fills the lot itself; every further piece, and what is still missing, is a lot of its own
       if (i === 0) await tx.shipLot.update({ where: { id: lot.id }, data });
-      else await tx.shipLot.create({ data: { orderId: lot.orderId, orderItemId: lot.orderItemId, itemId, itemVariantId: lot.itemVariantId, warehouseId, state: lot.state, eventKey: lot.eventKey, ...data } });
+      else await tx.shipLot.create({ data: { orderId: lot.orderId, orderItemId: lot.orderItemId, itemId, itemVariantId: lot.itemVariantId, warehouseId, state: lot.state, eventKey: lot.eventKey, createdAt: lot.createdAt, ...data } });
       if (p.valueBase.greaterThan(ZERO)) {
         const v = valueLine(p.valueBase);
         lines.push(
@@ -42,7 +43,7 @@ export async function fillPendingLots(tx: Prisma.TransactionClient, warehouseId:
       }
     }
     const short = D(out.shortfall);
-    if (short.greaterThan(ZERO)) await tx.shipLot.create({ data: { orderId: lot.orderId, orderItemId: lot.orderItemId, itemId, itemVariantId: lot.itemVariantId, warehouseId, batchId: null, qty: fixed(short, 3), unitCostBase: null, valueBase: '0', state: lot.state, eventKey: lot.eventKey } });
+    if (short.greaterThan(ZERO)) await tx.shipLot.create({ data: { orderId: lot.orderId, orderItemId: lot.orderItemId, itemId, itemVariantId: lot.itemVariantId, warehouseId, batchId: null, qty: fixed(short, 3), unitCostBase: null, valueBase: '0', state: lot.state, eventKey: lot.eventKey, createdAt: lot.createdAt } });
     await postLots(tx, { key: `fill:${lot.id}`, orderId: lot.orderId, memo: `${order?.orderNumber ?? lot.orderId} — دفعة لقطع مشحونة`, lines });
     filled++;
   }

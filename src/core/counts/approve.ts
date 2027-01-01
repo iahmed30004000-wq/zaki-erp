@@ -6,7 +6,7 @@
  *            a surplus enters as an ADJUSTMENT batch at the item's last unit cost (`STOCK_* ← INCOME_OTHER`); a surplus of an item that never had a price
  *            enters «بدون سعر», outside capital until it is priced.
  *   OPENING  each counted quantity becomes an OPENING batch at the unit cost the approver typed (a zero needs a written reason), age = the sheet's day:
- *            `STOCK_* ← EQUITY_OPENING`.
+ *            `STOCK_* ← EQUITY_OPENING`. Parcels that left before the sheet was submitted are not in the count, so nothing is taken from it for them.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { valueLine } from '../assembly/common';
@@ -20,6 +20,7 @@ import { baseCurrency, todayOf } from '../rates/rates';
 import { getSetting } from '../settings/settings';
 import { stockAccount } from '../stock/cost-lines';
 import { StockError } from '../stock/errors';
+import { settleEarlierLots } from '../stock/mirror/before-opening';
 import { momentOf } from '../stock/receive';
 import { gateIssue, withCounter, withoutGate } from '../links/push/stock-ops';
 import { inTx } from '../tx';
@@ -74,6 +75,7 @@ function approveIn(client: Client, sheetId: string, userId: string) {
 
     if (sheet.mode === 'OPENING') {
       const age = await momentOf(tx, sheet.ageDay ?? day);
+      for (const itemId of new Set(sheet.lines.map((l) => l.itemId))) await settleEarlierLots(tx, { warehouseId: sheet.warehouseId, itemId, until: sheet.submittedAt ?? new Date() });
       for (const l of sheet.lines) {
         const qty = D(l.counted ?? ZERO);
         if (!qty.greaterThan(ZERO)) { out.push({ applied: ZERO, value: ZERO, lineId: l.id }); continue; }
