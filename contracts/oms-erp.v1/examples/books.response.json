@@ -1,0 +1,16 @@
+{
+  "system": "oms",
+  "version": "1",
+  "generated_at": "2026-12-10T12:00:00.000Z",
+  "data": {
+    "stores": [
+      { "id": "store-a1", "name": "متجر تجريبي أ", "country_id": "ctry-a", "currency": "XAA" },
+      { "id": "store-b1", "name": "متجر تجريبي ب", "country_id": "ctry-b", "currency": "XBB" }
+    ],
+    "wallets": [
+      { "id": "w-cash", "name": "صندوق تجريبي", "currency": "XAA", "store_id": "store-a1", "is_active": true, "opening": "100.000", "in": "60.500", "out": "20.000", "balance": "140.500", "movements": 3 },
+      { "id": "w-shared", "name": "محفظة مشتركة تجريبية", "currency": "XCCX", "store_id": null, "is_active": true, "opening": "0.000", "in": "0.000", "out": "0.000", "balance": "0.000", "movements": 0 },
+      { "id": "w-old", "name": "محفظة موقوفة تجريبية", "currency": "XBB", "store_id": "store-b1", "is_active": false, "opening": "0.000", "in": "500.000", "out": "750.000", "balance": "-250.000", "movements": 2 }
+    ]
+  }
+}
