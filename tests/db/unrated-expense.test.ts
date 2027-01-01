@@ -26,6 +26,7 @@ describe.runIf(hasDb)('an expense in a currency with no rate waits for the rate 
   beforeAll(async () => {
     h = (await makeDb())!;
     await setSetting(h.client, 'rates.carryLastKnown', false, null); // these days have no rate on purpose: what waits for a rate is the point here, not «سعر قديم»
+    await setSetting(h.client, 'rates.holdTyped', '', null); // and no typed rate is kept on, for the same reason
     country = (await c().country.create({ data: { code: 'XN', name: 'بلد المصروف', currencyCode: 'SYP', minorUnit: 0, timezone: 'UTC' } })).id;
     await c().storeMirror.create({ data: { id: 'st-z', source: 'OMS', name: 'متجر المصروف', countryId: country, currencyCode: 'SYP', status: 'ACTIVE' } });
     syp = (await createWallet(c(), { name: 'ليرة المصروف', currencyCode: 'SYP', kind: 'BANK', countryId: country, storeIds: [] }, user)).id;

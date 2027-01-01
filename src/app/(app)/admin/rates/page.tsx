@@ -52,6 +52,7 @@ export default async function RatesPage() {
               label: 'الحالة',
               render: (r) => {
                 if (r.today?.kind === 'FIXED') return <span className="chip">ثابت</span>;
+                if (r.today?.held) return <span className="chip chip-ok">ماشي من <bdi dir="ltr">{r.today.from}</bdi></span>;
                 if (r.today?.kind === 'CARRIED') return <span className="chip chip-warn">سعر قديم{r.today.from ? <> من <bdi dir="ltr">{r.today.from}</bdi></> : null}</span>;
                 if (r.today) return <span className={r.today.kind === 'MANUAL' ? 'chip chip-ok' : 'chip'}>{r.today.kind === 'MANUAL' ? 'يدوي' : 'تلقائي'}</span>;
                 if (r.earlier) return <span className="chip chip-warn">{r.stale ? 'سعر قديم' : 'سعر أمس'}</span>;
@@ -68,6 +69,7 @@ export default async function RatesPage() {
                     day={day}
                     current={r.today && r.today.kind !== 'FIXED' ? r.today.rate : r.earlier?.rate ?? ''}
                     label={r.today ? 'عدّل سعر اليوم' : 'اكتب السعر'}
+                    hold={r.hold}
                     history={histories.get(r.code) ?? []}
                     save={setRate}
                   />

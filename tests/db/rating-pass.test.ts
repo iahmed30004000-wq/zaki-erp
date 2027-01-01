@@ -42,6 +42,7 @@ describe.runIf(hasDb)('the rating pass (real Postgres)', () => {
   beforeAll(async () => {
     h = (await makeDb())!;
     await setSetting(h.client, 'rates.carryLastKnown', false, null); // these days have no rate on purpose: what waits for a rate is the point here, not «سعر قديم»
+    await setSetting(h.client, 'rates.holdTyped', '', null); // and no typed rate is kept on, for the same reason
     country = (await c().country.create({ data: { code: 'XR', name: 'بلد التسعير', currencyCode: 'SYP', minorUnit: 0, timezone: 'UTC' } })).id;
     wh = (await c().warehouse.create({ data: { countryId: country, name: 'مخزن التسعير' } })).id;
     syp = (await createWallet(c(), { name: 'ليرة التسعير', currencyCode: 'SYP', kind: 'BANK', countryId: country, storeIds: [] }, user)).id;
