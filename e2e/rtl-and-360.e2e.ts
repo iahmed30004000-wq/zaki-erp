@@ -1457,7 +1457,11 @@ test('link readiness: a card per country with ticked lines, fits 360, and switch
 // Keep this one LAST: after five wrong passwords the next sign-in from the same browser waits out the lock, so any test after
 // it that signs in lands on the login page (that is how «link readiness» once saw no cards).
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
-  for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
+  for (let i = 0; i < 5; i++) {
+    await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
+    // Each answer lands before the next try: opening the page again mid-answer drops that try, and four tries lock nothing.
+    await expect(page.locator('form [role="alert"]')).toBeVisible();
+  }
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'ادخل' })).toBeDisabled();
   await checkLook(page, 'login-locked');
