@@ -73,7 +73,7 @@ describe('«جاهزية الربط»: the lines of a country', () => {
     // nothing is being compared for this country: clean nights here prove nothing
     expect(recon(w({ mode: 'OFF', checked: false, days: 0 }), { cleanDays: 9 })).toMatchObject({ ok: false, line: 'المراقبة مطفية لهالبلد بنظام الطلبات، فما في أيام تنعدّ لسا.' });
     // the goods are in our books: our own last comparison has a say too
-    expect(recon(w(), { erpDiffs: 2 })).toMatchObject({ ok: false, line: 'نظام الطلبات بلا فروقات، بس في 2 فرق مفتوح بين دفاترنا وعدّاده.', action: 'افتح «مطابقة المخزون»' });
+    expect(recon(w(), { erpDiffs: 2 })).toMatchObject({ ok: false, line: 'نظام الطلبات بلا فروقات، بس في 2 فرق مفتوح بـ«الموجود» بين دفاترنا وعدّاده.', action: 'افتح «مطابقة المخزون»' });
     expect(recon(w(), { erpDiffs: 0 }).ok).toBe(true);
     expect(recon(w(), { warehouses: 0 }).ok).toBe(false);
   });

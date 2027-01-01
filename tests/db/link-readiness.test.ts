@@ -85,7 +85,11 @@ describe.runIf(hasDb)('link readiness (real Postgres)', () => {
     expect((await line('recon')).ok).toBe(false);
     await send({});
     await c().batch.create({ data: { number: 'RD-1', kind: 'OPENING', itemId: 'rd-item', warehouseId: wh, receivedAt: now, fifoAt: now, qtyIn: '9', qtyOnHand: '9', valueBase: '0', costPending: true } });
-    expect(await line('recon')).toMatchObject({ ok: false, line: 'نظام الطلبات بلا فروقات، بس في 1 فرق مفتوح بين دفاترنا وعدّاده.' });
+    // parcels that left before the link differ in «المشحون» until they are closed: not counted
+    await c().reconDiff.create({ data: { runId: run.id, warehouseId: wh, itemId: 'rd-item', field: 'shipped', erpValue: '0', omsValue: '4' } });
+    expect(await line('recon')).toMatchObject({ ok: false, line: 'نظام الطلبات بلا فروقات، بس في 1 فرق مفتوح بـ«الموجود» بين دفاترنا وعدّاده.' });
+    await c().reconDiff.updateMany({ where: { runId: run.id, field: 'onHand' }, data: { closedAt: now, closedNote: 'مقبول' } });
+    expect((await line('recon')).ok).toBe(true);
   });
 
   it('the owner’s word is never ticked, so the card is not «ready» while anything is red', async () => {

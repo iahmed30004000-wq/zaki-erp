@@ -33,7 +33,10 @@ export interface CountryFacts {
   neededDays: number;
   /** What the order system says of its own hourly comparison; null = it does not say (an older one), then the nights of «مطابقة المخزون» here are counted. */
   watch: WatchFacts | null;
-  /** Open differences of the last «مطابقة المخزون» here; null = nothing of this country is in our books yet, so there is nothing of ours to compare. */
+  /**
+   * Open differences of «الموجود» in the last «مطابقة المخزون» here; null = nothing of this country is in our books yet, so there is nothing of ours to compare.
+   * «المشحون» and «المحجوز» are left out: the orders held or on the road before the link were never told to us, and they differ until they are closed.
+   */
   erpDiffs: number | null;
 }
 
@@ -80,7 +83,7 @@ function cleanLine(f: CountryFacts): Pick<Check, 'ok' | 'line' | 'action'> {
   if (!w.checked) return no('المراقبة شغّالة، وأول مقارنة لسا ما وصلت.');
   if (w.stale) return no('آخر مقارنة بنظام الطلبات أقدم من يوم، فما منقدر نعدّ عليها.');
   if (w.wrong > 0) return no(`في ${w.wrong} فرق بين العدّاد والرفوف بنظام الطلبات. العدّ بيبدا من جديد لما ينحلّ.`);
-  if (f.erpDiffs) return no(`نظام الطلبات بلا فروقات، بس في ${f.erpDiffs} فرق مفتوح بين دفاترنا وعدّاده.`, open);
+  if (f.erpDiffs) return no(`نظام الطلبات بلا فروقات، بس في ${f.erpDiffs} فرق مفتوح بـ«الموجود» بين دفاترنا وعدّاده.`, open);
   return w.days >= f.neededDays ? { ok: true, line: `صفر فروقات من ${w.days} يوم.`, action: null } : no(`صفر فروقات لهلق: ${w.days} من ${f.neededDays} يوم.`);
 }
 
@@ -210,7 +213,7 @@ export async function readiness(client: Client, now: Date = new Date()): Promise
     client.storeWarehouseLink.findMany({ where: { warehouse: { isActive: true } }, select: { storeId: true, warehouse: { select: { countryId: true } } } }),
     client.walletStoreLink.findMany({ where: { wallet: { isActive: true } }, select: { storeId: true } }),
     client.wallet.groupBy({ by: ['countryId'], where: { isActive: true }, _count: { _all: true } }),
-    client.reconRun.findMany({ where: { at: { gte: since } }, orderBy: { at: 'asc' }, include: { rows: { where: { closedAt: null }, select: { warehouseId: true } } } }),
+    client.reconRun.findMany({ where: { at: { gte: since } }, orderBy: { at: 'asc' }, include: { rows: { where: { closedAt: null }, select: { warehouseId: true, field: true } } } }),
     unlinkedCountByStore(client),
     client.registrySnapshot.findUnique({ where: { source: OMS }, select: { data: true } }),
     client.batch.groupBy({ by: ['warehouseId'] }),
@@ -236,7 +239,7 @@ export async function readiness(client: Client, now: Date = new Date()): Promise
       cleanDays: cleanStreak(runDays, whs, today),
       neededDays,
       watch: watchOf(snap?.data, c.id, now),
-      erpDiffs: [...whs].some((w) => holds.has(w)) ? (lastRun?.rows.filter((x) => whs.has(x.warehouseId)).length ?? 0) : null,
+      erpDiffs: [...whs].some((w) => holds.has(w)) ? (lastRun?.rows.filter((x) => x.field === 'onHand' && whs.has(x.warehouseId)).length ?? 0) : null,
     });
     return { id: c.id, name: c.name, checks, ready: readyForOwner(checks) };
   });
