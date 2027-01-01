@@ -11,7 +11,7 @@ export function NewCountSheet({ warehouses, today, action }: { warehouses: { id:
   const [state, act, busy] = useActionState<CountState, FormData>(action, {});
   return (
     <>
-      <div className="btn-row"><button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>ورقة جرد جديدة</button></div>
+      <div className="page-act"><button type="button" className="btn btn-primary" onClick={() => setOpen(true)}>ورقة جرد جديدة</button></div>
       {open && (
         <Sheet title="ورقة جرد جديدة" onClose={() => setOpen(false)}>
           <form action={act} className="stack">
@@ -22,7 +22,7 @@ export function NewCountSheet({ warehouses, today, action }: { warehouses: { id:
                 {warehouses.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
               </select>
             </div>
-            <div className="chips" role="group" aria-label="نوع الجرد">
+            <div className="chips tabs" role="group" aria-label="نوع الجرد">
               <button type="button" className="chipbtn" aria-pressed={mode === 'REGULAR'} onClick={() => setMode('REGULAR')}>جرد عادي</button>
               <button type="button" className="chipbtn" aria-pressed={mode === 'OPENING'} onClick={() => setMode('OPENING')}>جرد افتتاحي</button>
             </div>

@@ -932,7 +932,7 @@ export const SYSTEM_THEMES: SystemTheme[] = [
   {
     key: 'clean',
     ar: 'نظيف',
-    note: 'صفحات فاتحة وبطاقات بيضاء وقائمة جانبية داكنة، ولونٌ واحدٌ للفعل — هادئٌ ومريحٌ للقراءة الطويلة.',
+    note: 'صفحات فاتحة وبطاقات بيضاء، ولونٌ واحدٌ للفعل — هادئٌ ومريحٌ للقراءة الطويلة.',
     dark: false,
     vars: {
       background: '#F5F7FA',
@@ -1002,19 +1002,10 @@ export function hasDarkMenuOnLightPage(theme: SystemTheme): boolean {
 }
 
 /**
- * WHAT THE PICKER OFFERS — three palettes and one instruction.
- *
- * `auto` is not a palette. It is "use the one the device is in", resolved
- * by a media query in the stylesheet rather than by a script, so a phone in
- * night mode opens dark on the FIRST paint instead of flashing white at
- * somebody at four in the morning.
+ * WHAT THE PICKER OFFERS — the light palettes only. 1/1/2027, the owner: «وضع النهاري فقط». No dark one, and no «تلقائي» that
+ * turned dark with the device. The dark palettes stay above, unused, so that bringing one back is this line and nothing else.
  */
-export const AUTO_THEME = 'auto';
-
-export const THEME_CHOICES: { key: string; ar: string; note: string }[] = [
-  ...SYSTEM_THEMES.map((t) => ({ key: t.key, ar: t.ar, note: t.note })),
-  { key: AUTO_THEME, ar: 'تلقائي', note: 'يتبع الجهاز — داكنٌ ليلاً، فاتحٌ نهاراً.' },
-];
+export const THEME_CHOICES: SystemTheme[] = SYSTEM_THEMES.filter((t) => !t.dark);
 
 /**
  * The one everybody gets until they choose (or their role has one). 28/12/2026: «نظيف» — the owner chose «فاتح ونظيف» for
@@ -1022,91 +1013,18 @@ export const THEME_CHOICES: { key: string; ar: string; note: string }[] = [
  */
 export const DEFAULT_THEME = 'clean';
 
-/** Which palette `auto` resolves to, by the device's own setting. */
-export const AUTO_DARK = 'ops';
-export const AUTO_LIGHT = 'day';
-
 export function themeByKey(key: string | null | undefined): SystemTheme {
   return SYSTEM_THEMES.find((t) => t.key === key) ?? SYSTEM_THEMES.find((t) => t.key === DEFAULT_THEME)!;
 }
 
-/** Only a key this build knows — a stored typo must not blank the screen. */
+/** Only a palette we offer: a typo, «auto», or a dark one somebody saved before 1/1/2027 opens on the default. What is saved stays as it is. */
 export function sanitizeTheme(raw: unknown): string {
-  if (raw === AUTO_THEME) return AUTO_THEME;
-  return SYSTEM_THEMES.some((t) => t.key === raw) ? (raw as string) : DEFAULT_THEME;
+  return THEME_CHOICES.some((t) => t.key === raw) ? (raw as string) : DEFAULT_THEME;
 }
 
 /** The theme as CSS custom properties, for a <style> tag or a style attribute. */
 export function themeCss(theme: SystemTheme): string {
   return SYS_VARS.map((name) => `--sys-${name}:${theme.vars[name]}`).join(';');
-}
-
-/**
- * ═══════════════════════════════════════════════════════════════════════
- * WHICH PALETTES THE STYLESHEET CARRIES — AND WHY IT IS NOT ALL OF THEM.
- *
- * `system.css` is in the FIRST-LOAD payload: every byte of it reaches
- * everybody, whichever theme they chose. With three palettes that was
- * 2.6 KB of colours nine people in ten never see. With eleven it would be
- * ten, and `quality-gates.test.ts` caps the sheet at 96.13 KB for a reason
- * — its own failure message has said all along that the way down is «فصلُ
- * لوحاتِ الألوانِ غيرِ المختارة».
- *
- * So the sheet carries exactly two things:
- *   • the DEFAULT, under `:root` as well, so a page with no attribute —
- *     an error screen, a page rendered outside the system layout — still
- *     has colours;
- *   • `auto`, because «follow the device» has to be answered by a MEDIA
- *     QUERY. A theme applied by script flashes the default first, and a
- *     phone in night mode would be shown a white screen at four in the
- *     morning, every time.
- *
- * Every other palette is written into the document by `SystemFrame`, as
- * the one rule for the one theme that person chose. It is in the same HTML
- * response, so the first paint is still correct and nothing flashes — and
- * a ninth, a tenth and an eleventh theme now cost the eighth's bytes,
- * which is nothing.
- * ═══════════════════════════════════════════════════════════════════════
- */
-export const SHEET_THEMES = [DEFAULT_THEME, AUTO_THEME] as const;
-
-/**
- * The whole rule for one theme — selector, palette, and the scheme its
- * native controls are drawn in.
- *
- * `color-scheme` is INSIDE the rule and never in one of its own. A
- * checkbox, a radio, a date picker's calendar and the popup a `<select>`
- * opens are drawn by the user agent, not by CSS; a theme whose surfaces
- * are light and whose controls are dark is exactly the bug co-location
- * prevents.
- *
- * Returns `''` for a theme the sheet already carries, so nothing is ever
- * declared twice, and for an unknown key, so a stored typo adds nothing
- * rather than adding a broken rule.
- */
-export function themeStyle(key: string | null | undefined): string {
-  if (!key || (SHEET_THEMES as readonly string[]).includes(key)) return '';
-  const theme = SYSTEM_THEMES.find((t) => t.key === key);
-  if (!theme) return '';
-  /*
-   * ── AND ON `:root` TOO, BECAUSE `body` IS NOT INSIDE THE FRAME ──
-   *
-   * `body { background-color: var(--sys-background) }` is in the sheet, and
-   * `body` is the frame div's ANCESTOR — so it reads the value `:root`
-   * computed, which is the DEFAULT theme's. Measured in the browser while
-   * the frame itself was correctly painted in «مغامرة بحريّة»: every
-   * `--sys-*` on the div had switched, and `body` was still navy.
-   *
-   * It has been invisible because the div is `min-h-screen` and paints its
-   * own background over the whole viewport — so what showed was the
-   * overscroll gutter, the area behind a rubber-band on a phone, and the
-   * colour the browser hands the compositor. It would have been visible on
-   * all nine new palettes, and it was already true of «نهاري» and «هادئ».
-   *
-   * Both selectors in one rule: one theme is active per document, so there
-   * is nothing for the root declaration to collide with.
-   */
-  return `:root,[data-sys-theme='${theme.key}']{color-scheme:${theme.dark ? 'dark' : 'light'};${themeCss(theme)}}`;
 }
 
 /**

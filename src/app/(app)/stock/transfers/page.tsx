@@ -27,17 +27,19 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
         <h1>النقل بين المخازن</h1>
         <p>اللي بالطريق هلّق، وشو وصل. الكلفة بتنزل على القطع اللي بتوصل بس.</p>
       </div>
-      {me.permissions.has('transfers.send') && <div className="btn-row"><Link className="btn btn-primary" href="/stock/transfers/new">نقل جديد</Link></div>}
-      <div className="chips" role="group" aria-label="الحالة">{tab('road', 'بالطريق', !old)}{tab('old', 'القديمة', old)}</div>
-      <details className="card" open={active > 0}>
-        <summary>فلاتر ({active})</summary>
-        <form method="get" className="stack pt">
-          {old && <input type="hidden" name="tab" value="old" />}
-          <div className="field"><label htmlFor="tr-from">من</label><select id="tr-from" name="from" className="select" defaultValue={f.from}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
-          <div className="field"><label htmlFor="tr-to">إلى</label><select id="tr-to" name="to" className="select" defaultValue={f.to}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
-          <div className="btn-row"><button className="btn" type="submit">طبّق</button></div>
-        </form>
-      </details>
+      {me.permissions.has('transfers.send') && <div className="page-act"><Link className="btn btn-primary" href="/stock/transfers/new">نقل جديد</Link></div>}
+      <div className="tools">
+        <div className="chips tabs" role="group" aria-label="الحالة">{tab('road', 'بالطريق', !old)}{tab('old', 'القديمة', old)}</div>
+        <details className="filters" open={active > 0}>
+          <summary>فلاتر{active ? ` (${active})` : ''}</summary>
+          <form method="get" className="stack pt">
+            {old && <input type="hidden" name="tab" value="old" />}
+            <div className="field"><label htmlFor="tr-from">من</label><select id="tr-from" name="from" className="select" defaultValue={f.from}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+            <div className="field"><label htmlFor="tr-to">إلى</label><select id="tr-to" name="to" className="select" defaultValue={f.to}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+            <div className="btn-row"><button className="btn" type="submit">طبّق</button></div>
+          </form>
+        </details>
+      </div>
       {rows.length === 0 ? (
         <div className="empty"><h2>{old ? 'ما في نقل قديم' : 'ما في شي بالطريق'}</h2><p>{old ? 'أول ما يوصل نقل بيظهر هون.' : 'ابدأ بـ«نقل جديد».'}</p></div>
       ) : (

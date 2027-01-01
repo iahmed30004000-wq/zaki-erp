@@ -5,12 +5,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  AUTO_DARK,
-  AUTO_LIGHT,
-  AUTO_THEME,
   CHART_SERIES,
   DEFAULT_THEME,
   SYSTEM_THEMES,
+  THEME_CHOICES,
   SYS_VARS,
   sanitizeTheme,
   themeByKey,
@@ -269,10 +267,10 @@ describe('what it refuses', () => {
 
 
 describe('the fourteen are the ones the plan names', () => {
-  it('has «تلقائي» that resolves to a dark and a light palette that exist', () => {
-    expect(AUTO_THEME).toBe('auto');
-    expect(themeByKey(AUTO_DARK).dark).toBe(true);
-    expect(themeByKey(AUTO_LIGHT).dark).toBe(false);
+  it('day only (the owner, 1/1/2027): no dark palette is offered, and one saved before opens on the default', () => {
+    expect(THEME_CHOICES.map((t) => t.key)).toEqual(['day', 'calm', 'islamic-calm', 'sea', 'lux', 'clean']);
+    for (const key of ['auto', ...SYSTEM_THEMES.filter((t) => t.dark).map((t) => t.key)]) expect(sanitizeTheme(key), key).toBe(DEFAULT_THEME);
+    for (const t of THEME_CHOICES) expect(sanitizeTheme(t.key)).toBe(t.key);
   });
 
   it('has six chart series per theme', () => {

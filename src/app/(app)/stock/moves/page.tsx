@@ -28,17 +28,20 @@ export default async function MovesPage({ searchParams }: { searchParams: Promis
         <h1>حركات المخزون</h1>
         <p>كل شي دخل أو طلع أو تغيّر سعره. للقراءة بس: الغلط بيتصحح بحركة معاكسة، ما بينمسح.</p>
       </div>
-      <details className="card" open={active > 0}>
-        <summary>فلاتر ({active})</summary>
-        <form method="get" className="stack pt">
-          <div className="field"><label htmlFor="mv-type">النوع</label><select id="mv-type" name="type" className="select" defaultValue={f.type}><option value="">الكل</option>{Object.entries(MOVE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          <div className="field"><label htmlFor="mv-wh">المخزن</label><select id="mv-wh" name="warehouse" className="select" defaultValue={f.warehouseId}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
-          <div className="field"><label htmlFor="mv-item">الصنف</label><select id="mv-item" name="item" className="select" defaultValue={f.itemId}><option value="">الكل</option>{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></div>
-          <div className="field"><label htmlFor="mv-from">من يوم</label><input id="mv-from" name="from" type="date" className="input" dir="ltr" defaultValue={f.from} /></div>
-          <div className="field"><label htmlFor="mv-to">لحد يوم</label><input id="mv-to" name="to" type="date" className="input" dir="ltr" defaultValue={f.to} /></div>
-          <div className="btn-row"><button className="btn" type="submit">طبّق</button>{active > 0 && <Link className="btn btn-ghost" href="/stock/moves">شيل الفلاتر</Link>}</div>
-        </form>
-      </details>
+      <div className="page-act"><a className="btn" href={`/api/stock/moves/export?${qs({})}`} download>نزّل الحركات كملف</a></div>
+      <div className="tools">
+        <details className="filters" open={active > 0}>
+          <summary>فلاتر{active ? ` (${active})` : ''}</summary>
+          <form method="get" className="stack pt">
+            <div className="field"><label htmlFor="mv-type">النوع</label><select id="mv-type" name="type" className="select" defaultValue={f.type}><option value="">الكل</option>{Object.entries(MOVE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+            <div className="field"><label htmlFor="mv-wh">المخزن</label><select id="mv-wh" name="warehouse" className="select" defaultValue={f.warehouseId}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+            <div className="field"><label htmlFor="mv-item">الصنف</label><select id="mv-item" name="item" className="select" defaultValue={f.itemId}><option value="">الكل</option>{items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></div>
+            <div className="field"><label htmlFor="mv-from">من يوم</label><input id="mv-from" name="from" type="date" className="input" dir="ltr" defaultValue={f.from} /></div>
+            <div className="field"><label htmlFor="mv-to">لحد يوم</label><input id="mv-to" name="to" type="date" className="input" dir="ltr" defaultValue={f.to} /></div>
+            <div className="btn-row"><button className="btn" type="submit">طبّق</button>{active > 0 && <Link className="btn btn-ghost" href="/stock/moves">شيل الفلاتر</Link>}</div>
+          </form>
+        </details>
+      </div>
       {list.rows.length === 0 ? (
         <div className="empty"><h2>ما في حركات</h2><p>أول ما تستلم دفعة بتظهر هون.</p></div>
       ) : (
@@ -64,7 +67,6 @@ export default async function MovesPage({ searchParams }: { searchParams: Promis
           })}
         </div>
       )}
-      <div className="btn-row"><a className="btn btn-ghost" href={`/api/stock/moves/export?${qs({})}`} download>نزّل الحركات كملف</a></div>
       {list.more && last && <div className="btn-row"><Link className="btn" href={`/stock/moves?${qs({ before: last.seq })}`}>أقدم</Link></div>}
     </div>
   );

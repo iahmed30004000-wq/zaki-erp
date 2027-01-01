@@ -21,7 +21,7 @@ export default async function PurchaseDraftsPage({ searchParams }: { searchParam
         <h1>مسودات الشراء</h1>
         <p>تذكيرات بالشراء (من المساعد أو من فريقك). ما بتسجّل دفعة: لما توصل البضاعة افتح الاستلام منها.</p>
       </div>
-      <div className="chips" role="group" aria-label="العرض">
+      <div className="chips tabs" role="group" aria-label="العرض">
         <Link className="chipbtn" aria-pressed={!all} href="/stock/purchase-drafts">المفتوحة</Link>
         <Link className="chipbtn" aria-pressed={all} href="/stock/purchase-drafts?all=1">الكل</Link>
       </div>

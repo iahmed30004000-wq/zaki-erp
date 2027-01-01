@@ -31,9 +31,9 @@ export default async function RatesPage() {
         </p>
       </div>
       {(canEdit || canRules) && (
-        <div className="btn-row">
-          {canRules && <Link className="btn btn-ghost" href="/admin/accounting">قواعد الحساب</Link>}
+        <div className="page-act">
           {canEdit && <AddCurrencyButton add={addCurrency} primary />}
+          {canRules && <Link className="btn" href="/admin/accounting">قواعد الحساب</Link>}
           {canEdit && <ProviderButton hint={provider.hint} save={saveProvider} refresh={refreshNow} lastError={lastError} autoRating={autoRating} saveAuto={saveAutoRating} carry={{ on: carryOn, days: carryDays }} saveCarry={saveCarry} />}
         </div>
       )}

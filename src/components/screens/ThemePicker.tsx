@@ -1,9 +1,9 @@
 'use client';
 
 import { useTransition } from 'react';
-import { THEME_CHOICES, themeByKey, AUTO_THEME } from '@/styles/themes';
+import { THEME_CHOICES } from '@/styles/themes';
 
-/** The 14 themes and «تلقائي»: each a small swatch drawn in its own colours. A tap saves it and the page repaints. */
+/** The light themes (day only, 1/1/2027): each a small swatch drawn in its own colours. A tap saves it and the page repaints. */
 export function ThemePicker({ current, onPick, clearLabel, onClear }: {
   current: string | null;
   onPick: (key: string) => Promise<void>;
@@ -15,7 +15,7 @@ export function ThemePicker({ current, onPick, clearLabel, onClear }: {
     <div className="stack">
       <div className="grid" role="radiogroup" aria-label="الثيم">
         {THEME_CHOICES.map((t) => {
-          const v = t.key === AUTO_THEME ? null : themeByKey(t.key).vars;
+          const v = t.vars;
           return (
             <button
               key={t.key}
@@ -27,19 +27,10 @@ export function ThemePicker({ current, onPick, clearLabel, onClear }: {
               onClick={() => start(async () => { await onPick(t.key); })}
             >
               <span aria-hidden="true" className="swatch">
-                {v ? (
-                  <>
-                    <i style={{ flex: 2, background: v.background }} />
-                    <i style={{ flex: 1, background: v.card }} />
-                    <i style={{ flex: 1, background: v.primary }} />
-                    <i style={{ flex: 1, background: v.success }} />
-                  </>
-                ) : (
-                  <>
-                    <i style={{ flex: 1, background: themeByKey('ops').vars.background }} />
-                    <i style={{ flex: 1, background: themeByKey('day').vars.background }} />
-                  </>
-                )}
+                <i style={{ flex: 2, background: v.background }} />
+                <i style={{ flex: 1, background: v.card }} />
+                <i style={{ flex: 1, background: v.primary }} />
+                <i style={{ flex: 1, background: v.success }} />
               </span>
               <b>{t.ar}</b>
               <small className="muted">{t.note}</small>

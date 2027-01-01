@@ -28,19 +28,21 @@ export default async function AssemblyPage({ searchParams }: { searchParams: Pro
         <h1>أوامر التجميع</h1>
         <p>اسحب المكوّنات، أضف الكلف، وأول ما يخلص بتطلع دفعة جاهزة بكلفتها.</p>
       </div>
-      <div className="btn-row">
+      <div className="page-act">
         <Link className="btn btn-primary" href="/stock/assembly/new">أمر تجميع جديد</Link>
       </div>
-      <div className="chips" role="group" aria-label="الحالة">{tab('open', 'قيد التجميع', !done)}{tab('done', 'خلصت', done)}</div>
-      <details className="card" open={active > 0}>
-        <summary>فلاتر ({active})</summary>
-        <form method="get" className="stack pt">
-          {done && <input type="hidden" name="tab" value="done" />}
-          <div className="field"><label htmlFor="as-product">المنتج</label><select id="as-product" name="product" className="select" defaultValue={f.productId}><option value="">الكل</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
-          <div className="field"><label htmlFor="as-wh">المخزن</label><select id="as-wh" name="warehouse" className="select" defaultValue={f.warehouseId}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
-          <div className="btn-row"><button className="btn" type="submit">طبّق</button></div>
-        </form>
-      </details>
+      <div className="tools">
+        <div className="chips tabs" role="group" aria-label="الحالة">{tab('open', 'قيد التجميع', !done)}{tab('done', 'خلصت', done)}</div>
+        <details className="filters" open={active > 0}>
+          <summary>فلاتر{active ? ` (${active})` : ''}</summary>
+          <form method="get" className="stack pt">
+            {done && <input type="hidden" name="tab" value="done" />}
+            <div className="field"><label htmlFor="as-product">المنتج</label><select id="as-product" name="product" className="select" defaultValue={f.productId}><option value="">الكل</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+            <div className="field"><label htmlFor="as-wh">المخزن</label><select id="as-wh" name="warehouse" className="select" defaultValue={f.warehouseId}><option value="">الكل</option>{warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>
+            <div className="btn-row"><button className="btn" type="submit">طبّق</button></div>
+          </form>
+        </details>
+      </div>
       {rows.length === 0 ? (
         <div className="empty"><h2>{done ? 'ما في أوامر خلصت' : 'ما في أوامر قيد التجميع'}</h2><p>{done ? 'أول ما تخلّص أمر بيظهر هون.' : 'ابدأ بـ«أمر تجميع جديد».'}</p></div>
       ) : (

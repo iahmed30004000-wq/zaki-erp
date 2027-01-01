@@ -29,7 +29,7 @@ export default async function UsersPage() {
         <h1>المستخدمين</h1>
         <p>{users.length} مستخدم. كل واحد إله دور، والدور بيحدد شو بيشوف وشو بيعمل.</p>
       </div>
-      <div className="btn-row"><NewUserButton roles={roleOpts} create={create} primary /></div>
+      <div className="page-act"><NewUserButton roles={roleOpts} create={create} primary /></div>
       <section aria-label="المستخدمين">
         <DataTable
           columns={[
@@ -37,17 +37,20 @@ export default async function UsersPage() {
             { id: 'email', label: 'الإيميل', phone: 'hide', render: (u) => <span dir="ltr">{u.email}</span> },
             { id: 'role', label: 'الدور', render: (u) => u.role.name },
             { id: 'status', label: 'الحالة', render: (u) => <span className={u.status === 'ACTIVE' ? 'chip chip-ok' : 'chip chip-bad'}>{u.status === 'ACTIVE' ? 'شغّال' : 'موقوف'}</span> },
-            { id: 'scope', label: 'نطاق المخازن', phone: 'hide', render: (u) => <ScopeButton choices={{ countries, warehouses }} current={scopeOf(u.id)} save={saveScopeAction.bind(null, u.id)} /> },
             {
               id: 'edit',
               label: 'تعديل',
+              // one column for both buttons: the table draws five, and as a sixth column «عدّل» was never drawn
               render: (u) => (
-                <EditUserButton
-                  user={{ id: u.id, name: u.name, email: u.email, roleId: u.roleId, status: u.status }}
-                  roles={roleOpts}
-                  update={updateUser.bind(null, u.id)}
-                  setPassword={setUserPassword.bind(null, u.id)}
-                />
+                <span className="inline-sm">
+                  <EditUserButton
+                    user={{ id: u.id, name: u.name, email: u.email, roleId: u.roleId, status: u.status }}
+                    roles={roleOpts}
+                    update={updateUser.bind(null, u.id)}
+                    setPassword={setUserPassword.bind(null, u.id)}
+                  />
+                  <ScopeButton choices={{ countries, warehouses }} current={scopeOf(u.id)} save={saveScopeAction.bind(null, u.id)} />
+                </span>
               ),
             },
           ]}

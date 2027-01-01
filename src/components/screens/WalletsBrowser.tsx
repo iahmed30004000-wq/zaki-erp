@@ -95,8 +95,22 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
       <span className="ta-end">{figure(r)}</span>
     </>
   );
+  const filterBar = (
+    <FilterBar
+      level={[{ id: 'all', label: 'الكل' }, { id: 'country', label: 'بلد' }, { id: 'store', label: 'متجر' }]}
+      levelValue={query.level}
+      onLevel={(id) => go({ level: id as WalletsQuery['level'], id: '' })}
+      chips={chips}
+      onToggle={toggle}
+    />
+  );
   return (
     <>
+      {(canManage || canMove) && (
+        <div className="page-act">
+          <button type="button" className="btn btn-primary" aria-label="جديد" onClick={() => setMenu(true)}>+ جديد</button>
+        </div>
+      )}
       <section className="card stack-xs" aria-label="المجموع">
         <p className="note">{filtered ? (query.level === 'store' ? 'حركة المتجر على المحافظ' : 'حركة البلد على المحافظ') : 'مجموع المحافظ'} · بعملة الأساس <bdi dir="ltr">{totals.baseCurrency}</bdi></p>
         <p className="bigfig"><bdi dir="ltr">{formatDecimalString(totals.base, 2)}</bdi></p>
@@ -105,13 +119,7 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
         )}
         <p className="note">بسعر يوم كل حركة، مو بسعر اليوم.</p>
       </section>
-      <FilterBar
-        level={[{ id: 'all', label: 'الكل' }, { id: 'country', label: 'بلد' }, { id: 'store', label: 'متجر' }]}
-        levelValue={query.level}
-        onLevel={(id) => go({ level: id as WalletsQuery['level'], id: '' })}
-        chips={chips}
-        onToggle={toggle}
-      />
+      {rows.length === 0 && <div className="tools">{filterBar}</div>}
       {query.level !== 'all' && (
         <div className="field">
           <label htmlFor="wf-id">{query.level === 'store' ? 'أي متجر؟' : 'أي بلد؟'}</label>
@@ -121,15 +129,10 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
           </select>
         </div>
       )}
-      {(canManage || canMove) && (
-        <div className="btn-row">
-          <button type="button" className="btn btn-primary" aria-label="جديد" onClick={() => setMenu(true)}>+ جديد</button>
-        </div>
-      )}
       {rows.length === 0 ? (
         <EmptyState title="ما في محافظ" sentence="أضف أول محفظة من «+ جديد»." />
       ) : (
-        <Viewable screen="money/wallets" initial={initialView} items={rows} id={(r) => r.id} card={card} row={row} title={(r) => r.name} label="المحافظ" />
+        <Viewable tools={filterBar} screen="money/wallets" initial={initialView} items={rows} id={(r) => r.id} card={card} row={row} title={(r) => r.name} label="المحافظ" />
       )}
       {menu && (
         <Sheet title="شو بدك تسجّل؟" onClose={() => setMenu(false)}>

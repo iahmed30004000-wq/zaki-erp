@@ -51,7 +51,7 @@ export function ListScreen({ def, rows, canEdit, initialView, users, defaults, c
   );
   return (
     <>
-      {canEdit && <div className="btn-row"><NewRow {...shared} create={create} /></div>}
+      {canEdit && <div className="page-act"><NewRow {...shared} create={create} /></div>}
       {rows.length === 0 ? (
         <EmptyState title={def.emptyTitle} sentence={def.emptySentence} />
       ) : (
