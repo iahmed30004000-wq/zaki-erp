@@ -1138,7 +1138,7 @@ test('S16: the owner reads the capital and opens a row, taps «كيف انحسب
   await login(page, OWNER);
   await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'رأس المال' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'الربح الحقيقي هالشهر' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^الربح الحقيقي: / })).toBeVisible();
   await expect(page.getByRole('alert', { name: 'تنبيه الدفاتر' })).toHaveCount(0); // the books close
   await checkLook(page, 'home', 's16');
 
@@ -1403,22 +1403,60 @@ test('S19: with no provider the ready questions still answer and each number exp
   if (shots) await page.screenshot({ path: 'docs/screens/s19-inbox-undone.png' });
 });
 
-test('the dashboard look: on a desktop the bar says where you are and «روح لشاشة…» opens a screen; the home is a row of figures', async ({ browser }) => {
+test('the dashboard look: on a desktop the bar says where you are and «روح لشاشة…» opens a screen; the home is a dashboard, and the menu folds', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
   const page = await ctx.newPage();
   await login(page, OWNER);
   await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
   const bar = page.locator('header.deskbar');
   await expect(bar).toBeVisible();
-  await expect(bar.getByText(OWNER.name)).toBeVisible();
+  const menu = page.getByRole('complementary', { name: 'القائمة' });
+  await expect(menu.getByText(OWNER.name)).toBeVisible();
+  // the home (1/1): four figures, the sales drawn beside the expenses by type, and the latest moves
+  const home = page.locator('main');
+  for (const name of ['رأس المال', 'المبيعات', 'المصاريف', 'الربح الحقيقي']) await expect(home.getByRole('link', { name: new RegExp(`^${name}: `) })).toBeVisible();
+  await expect(home.getByRole('region', { name: 'المصاريف حسب النوع' })).toBeVisible();
+  const chart = home.getByRole('region', { name: 'المبيعات', exact: true });
+  await chart.getByRole('group', { name: /استعمل السهمين/ }).press('End');
+  await expect(chart.locator('.tip')).toContainText('اللي قبلها');
   if (shots) await page.screenshot({ path: 'docs/screens/dashboard-home-desktop.png', fullPage: true });
+  await chart.getByRole('button', { name: 'جدول' }).click();
+  await expect(chart.getByRole('row')).toHaveCount(31); // a line per day and the head
+  // the range lives in the address, and the table follows its filter
+  await home.getByRole('navigation', { name: 'المدة' }).getByRole('link', { name: 'آخر 7 أيام' }).click();
+  await page.waitForURL('**/?r=7d');
+  await expect(home.getByText('آخر 7 أيام، مقارنة بالمدة اللي قبلها.')).toBeVisible();
+  const moves = home.getByRole('region', { name: 'آخر حركات المخزون' });
+  await moves.getByRole('button', { name: /^طلع/ }).click();
+  await expect(moves.locator('tbody tr').first()).toBeVisible();
+  for (const q of await moves.locator('tbody td:last-child').allInnerTexts()) expect(q.trim().startsWith('-')).toBe(true);
+  await moves.getByLabel('دوّر على صنف أو مخزن').fill('ما في هيك صنف');
+  await moves.getByRole('button', { name: 'شيل الفلتر' }).click();
+  await expect(moves.locator('tbody tr')).not.toHaveCount(0);
+  // the bell lists what waits; Escape closes it
+  await bar.getByRole('button', { name: /ناطر قرارك/ }).click();
+  await expect(bar.locator('.bell-pop')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(bar.locator('.bell-pop')).toHaveCount(0);
+  // the menu folds to its pictures, and a reload keeps it so
+  await menu.getByRole('button', { name: 'صغّر القائمة' }).click();
+  await expect(menu).toHaveAttribute('data-mini', 'true');
+  await page.reload();
+  await expect(menu).toHaveAttribute('data-mini', 'true');
+  if (shots) {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(800); // the cards have risen in
+    await page.screenshot({ path: 'docs/screens/dashboard-home-folded.png' });
+  }
+  await menu.getByRole('button', { name: 'كبّر القائمة' }).click();
+  await expect(menu).not.toHaveAttribute('data-mini', 'true');
   await bar.getByLabel('روح لشاشة').fill('الاصناف');
   await expect(bar.getByRole('link', { name: /الأصناف/ })).toBeVisible();
   await bar.getByLabel('روح لشاشة').press('Enter');
   await page.waitForURL('**/stock/items');
   await expect(bar.locator('.where b')).toHaveText('الأصناف');
   await checkLook(page, 'dashboard-items-desktop');
-  // the rail (29/12): the screen's section is open beside it; pressing another section shows its screens, a one-screen section is a link
+  // the menu (1/1): the screen's section is open under its name; pressing another section opens it instead, a one-screen section is a link
   const rail = page.getByRole('navigation', { name: 'الأقسام' });
   await expect(page.getByRole('navigation', { name: 'المخزون' }).getByRole('link', { name: 'الأصناف' })).toHaveAttribute('aria-current', 'page');
   await rail.getByRole('button', { name: 'المال' }).click();

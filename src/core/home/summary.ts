@@ -129,8 +129,8 @@ export function homeAlerts(parts: AlertPart[]): { title: string; tone: 'bad' | '
 }
 
 /**
- * With the alerts card on screen, the welcome card («ابدأ») steps aside so the home stays within five cards
- * (`LIMITS.cardsPerScreen`): the alert is what matters that day, and «ترتيبي» is always in the menu.
+ * With the alerts card on screen, the welcome card («ابدأ») steps aside so the home stays within its limit
+ * (`LIMITS.homeBlocks`): the alert is what matters that day, and «ترتيبي» is always in the menu.
  */
 export function homeCards<T extends { id: string }>(cards: T[], hasAlerts: boolean): T[] {
   return hasAlerts ? cards.filter((c) => c.id !== 'start') : cards;

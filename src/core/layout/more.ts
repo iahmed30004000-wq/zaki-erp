@@ -94,3 +94,13 @@ export function currentHref(path: string, hrefs: readonly string[]): string | nu
   }
   return best;
 }
+
+/** The desktop menu folded to its pictures: a choice of this browser (`mini`), read by the layout so the first paint is already right. */
+export const SIDE_COOKIE = 'erp-side';
+
+/** The menu line each kind of waiting decision is taken on. */
+const WAITS_ON: Record<string, string> = { proposals: 'inbox', damage: 'damage', counts: 'counts' };
+/** How many decisions wait on each line, by the line's id. */
+export function waitingBadges(waiting: readonly { id: string; count: number }[]): Record<string, number> {
+  return Object.fromEntries(waiting.filter((w) => w.count > 0 && WAITS_ON[w.id]).map((w) => [WAITS_ON[w.id], w.count]));
+}

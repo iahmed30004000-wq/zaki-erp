@@ -69,20 +69,20 @@ describe('the home card «ناطر قرارك»', () => {
     expect(asked).toEqual(['proposal', 'damage:me']);
   });
 
-  it('the home still offers at most five cards', () => {
-    expect(DASHBOARD_CARDS.map((c) => c.id)).toEqual(['start', 'capital', 'profit', 'links', 'waiting']);
-    expect(DASHBOARD_CARDS.length).toBeLessThanOrEqual(LIMITS.cardsPerScreen);
+  it('the home offers the blocks of the dashboard the owner chose (1/1), and no more than its limit', () => {
+    expect(DASHBOARD_CARDS.map((c) => c.id)).toEqual(['start', 'capital', 'sales', 'expenses', 'profit', 'chart', 'types', 'links', 'waiting', 'moves']);
+    expect(DASHBOARD_CARDS.length).toBeLessThanOrEqual(LIMITS.homeBlocks);
   });
 
-  it('all the alerts are one card, and with it the welcome card steps aside: never more than five', () => {
+  it('all the alerts are one card, and with it the welcome card steps aside: never more than the home’s limit', () => {
     const withAlerts = homeCards(DASHBOARD_CARDS, true);
     expect(withAlerts.map((c) => c.id)).not.toContain('start');
-    expect(withAlerts.length + 1).toBeLessThanOrEqual(LIMITS.cardsPerScreen);
+    expect(withAlerts.length + 1).toBeLessThanOrEqual(LIMITS.homeBlocks);
     expect(homeCards(DASHBOARD_CARDS, false)).toEqual(DASHBOARD_CARDS);
     // a layout without the welcome card is already small enough
     const noStart = DASHBOARD_CARDS.filter((c) => c.id !== 'start');
     expect(homeCards(noStart, true)).toEqual(noStart);
-    expect(homeCards(noStart, true).length + 1).toBeLessThanOrEqual(LIMITS.cardsPerScreen);
+    expect(homeCards(noStart, true).length + 1).toBeLessThanOrEqual(LIMITS.homeBlocks);
   });
 
   it('the alerts card says the one alert, or how many there are', () => {
