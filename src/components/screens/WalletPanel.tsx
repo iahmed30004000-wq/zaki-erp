@@ -92,6 +92,7 @@ function EditSheet({ wallet, stores, countries, update, setActive, join, joinTar
   onClose: () => void;
 }) {
   const [into, setInto] = useState(joinTargets[0]?.id ?? '');
+  const [sure, setSure] = useState(false);
   const [state, act, pending] = useActionState<MoneyState, FormData>(async (p, fd) => {
     const r = await update(p, fd);
     if (r.ok) onClose();
@@ -136,10 +137,20 @@ function EditSheet({ wallet, stores, countries, update, setActive, join, joinTar
         <div className="stack-sm split">
           <p className="note">إذا هالمحفظة وغيرها حساب واحد بالحقيقة: متاجرها بتنتقل للتانية وهي بتوقف (لازم رصيدها صفر). الحركات القديمة بتضل مكانها.</p>
           <div className="field"><label htmlFor="ew-into">ضمّها لـ</label><select id="ew-into" className="select" value={into} onChange={(e) => setInto(e.target.value)}>{joinTargets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
-          <button type="button" className="btn" disabled={busy || !into} onClick={() => start(async () => {
-            const r = await join(into);
-            if (r.error) setStopErr(r.error); else onClose();
-          })}>ضمّها</button>
+          {!sure ? (
+            <button type="button" className="btn" disabled={!into} onClick={() => setSure(true)}>ضمّها</button>
+          ) : (
+            <>
+              <p className="err" role="status">متأكد؟ هالمحفظة بتوقف ومتاجرها بتروح لـ«{joinTargets.find((t) => t.id === into)?.label}»، و«رجّعها» ما بيرجّع المتاجر.</p>
+              <div className="btn-row">
+                <button type="button" className="btn btn-danger" disabled={busy} onClick={() => start(async () => {
+                  const r = await join(into);
+                  if (r.error) { setStopErr(r.error); setSure(false); } else onClose();
+                })}>إي، ضمّها</button>
+                <button type="button" className="btn" onClick={() => setSure(false)}>لا</button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </Sheet>

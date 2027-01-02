@@ -156,7 +156,7 @@ export async function listWallets(client: Client, f: WalletFilter): Promise<Wall
   const storeCountry = new Map(stores.map((s) => [s.id, s.countryId]));
   const countryNames = new Map((await client.country.findMany({ select: { id: true, name: true } })).map((c) => [c.id, c.name]));
   // the balance of every wallet split by the country its lines carry, in one read
-  const byCountry = await client.journalLine.groupBy({ by: ['walletId', 'countryId'], where: { account: 'WALLET', walletId: { in: rows.map((w) => w.id) } }, _sum: { amount: true } });
+  const byCountry = await client.journalLine.groupBy({ by: ['walletId', 'countryId', 'currencyCode'], where: { account: 'WALLET', walletId: { in: rows.map((w) => w.id) } }, _sum: { amount: true } });
   const out: WalletRow[] = [];
   for (const w of rows) {
     const balance = await balanceOf(client, w);
@@ -174,7 +174,7 @@ export async function listWallets(client: Client, f: WalletFilter): Promise<Wall
     out.push({
       id: w.id, name: w.name, currencyCode: w.currencyCode, kind: w.kind as WalletKind, countryId: w.countryId, isActive: w.isActive,
       stores: w.stores.map((s) => ({ id: s.storeId, name: storeNames.get(s.storeId) ?? '—' })), balance, filtered,
-      countries: countriesOf(w, byCountry.filter((g) => g.walletId === w.id), storeCountry, countryNames),
+      countries: countriesOf(w, byCountry.filter((g) => g.walletId === w.id && g.currencyCode === w.currencyCode), storeCountry, countryNames),
     });
   }
   return out;
@@ -190,7 +190,7 @@ function countriesOf(
   const sums = new Map<string, Dec>();
   const add = (id: string, v: Dec) => sums.set(id, (sums.get(id) ?? ZERO).plus(v));
   add(w.countryId, ZERO);
-  for (const s of w.stores) { const c = storeCountry.get(s.storeId); if (c) add(c, ZERO); }
+  for (const s of w.stores) { const c = storeCountry.get(s.storeId); if (c && names.has(c)) add(c, ZERO); }
   for (const g of groups) add(g.countryId ?? w.countryId, g._sum.amount ? D(g._sum.amount) : ZERO);
   return [...sums]
     .map(([id, v]) => ({ id, name: names.get(id) ?? '—', balance: fixed(v, 3) }))
@@ -205,6 +205,8 @@ function countriesOf(
 export function joinWallets(client: Client, input: { fromId: string; intoId: string }, userId: string | null) {
   return inTx(client, async (tx) => {
     if (input.fromId === input.intoId) throw new WalletError('BAD_INPUT', 'اختار محفظة تانية');
+    // both rows locked in one order, so two joins the other way round cannot both pass
+    await tx.$executeRaw`SELECT id FROM wallet WHERE id IN (${input.fromId}, ${input.intoId}) ORDER BY id FOR UPDATE`;
     const [from, into] = await Promise.all([
       tx.wallet.findUnique({ where: { id: input.fromId }, include: { stores: true } }),
       tx.wallet.findUnique({ where: { id: input.intoId }, include: { stores: true } }),
@@ -221,6 +223,7 @@ export function joinWallets(client: Client, input: { fromId: string; intoId: str
     if (moving.length) await tx.walletStoreLink.deleteMany({ where: { walletId: from.id } });
     await tx.wallet.update({ where: { id: from.id }, data: { isActive: false } });
     await audit(tx, { userId, action: 'wallet.join', entity: 'Wallet', entityId: from.id, before: { stores: moving, isActive: true }, after: { into: into.id, stores: [], isActive: false } });
+    if (add.length) await audit(tx, { userId, action: 'wallet.stores', entity: 'Wallet', entityId: into.id, before: { stores: [...have] }, after: { stores: [...have, ...add], joinedFrom: from.id } });
     await mirrorWallet(tx, into.id);
     await mirrorWallet(tx, from.id);
     return { into: into.id, moved: add.length };

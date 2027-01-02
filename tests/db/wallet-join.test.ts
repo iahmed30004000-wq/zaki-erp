@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { todayOf } from '@/core/rates/rates';
+import { post } from '@/core/ledger/post';
+import { D } from '@/core/money/decimal';
+import { setManualRate, todayOf } from '@/core/rates/rates';
 import { recordMovement } from '@/core/wallets/movements';
-import { createWallet, joinWallets, listWallets } from '@/core/wallets/wallets';
+import { createWallet, joinWallets, listWallets, setWalletActive } from '@/core/wallets/wallets';
 import { hasDb, makeDb } from '../helpers/tempdb';
 
 vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32));
@@ -50,5 +52,22 @@ describe.runIf(hasDb)('one account, several countries; joining two wallets (real
     expect(into.stores.map((s) => s.storeId).sort()).toEqual(['st-h', 'st-o']);
     expect(await c().journalLine.count({ where: { walletId: { in: [a, empty] } } })).toBe(lines0);
     expect(await c().auditLog.count({ where: { action: 'wallet.join', entityId: empty } })).toBe(1);
+  });
+
+  it('the countries always add up to the balance; a line in another currency is in neither', async () => {
+    await setManualRate(c(), { day: today, code: 'EUR', rate: '1.1', userId: null });
+    await c().$transaction((tx) => post(tx, { key: 'odd-cur', occurredOn: today, docType: 'TEST', docId: 'odd', lines: [{ account: 'WALLET', amount: '9', currencyCode: 'EUR', walletId: a, countryId: other }, { account: 'EQUITY_OPENING', amount: '-9', currencyCode: 'EUR' }] }));
+    await recordMovement(c(), { walletId: a, type: 'OTHER_IN', amount: '3', day: today, countryId: other, storeId: 'st-o' }, user);
+    const row = (await listWallets(c(), {})).find((r) => r.id === a)!;
+    const parts = row.countries.reduce((t, x) => t.plus(D(x.balance)), D('0'));
+    expect(parts.toFixed(3)).toBe(row.balance);
+    expect(row.balance).toBe('143.000');
+  });
+
+  it('a stopped wallet is never joined, either way', async () => {
+    const stopped = (await createWallet(c(), { name: 'موقوفة', currencyCode: 'USD', kind: 'CASH', countryId: home, storeIds: [] }, user)).id;
+    await setWalletActive(c(), stopped, false, user);
+    await expect(joinWallets(c(), { fromId: stopped, intoId: a }, user)).rejects.toThrow('شغّالين');
+    await expect(joinWallets(c(), { fromId: b, intoId: stopped }, user)).rejects.toThrow('شغّالين');
   });
 });
