@@ -68,6 +68,12 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
       )}
     </>
   );
+  // one real account serving several countries is shown once, with what each country holds of its balance (owner, 2/1/2027)
+  const countriesOf = (r: WalletRow) => r.countries.length > 1 && (
+    <ul className="note stack-xs by-country" aria-label="حسب البلد">
+      {r.countries.map((c) => <li key={c.id}>{c.name} · <bdi dir="ltr">{money(c.balance)}</bdi></li>)}
+    </ul>
+  );
   const chipsOf = (r: WalletRow) => (
     <span className="btn-row">
       <span className="chip">{KIND_LABEL[r.kind as WalletKind]}</span>
@@ -81,6 +87,7 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
     <Link className="card wallet-card stack-sm" href={`/money/wallets/${r.id}`}>
       <h2>{r.name}</h2>
       {figure(r)}
+      {countriesOf(r)}
       {chipsOf(r)}
     </Link>
   );
@@ -91,6 +98,7 @@ export function WalletsBrowser({ rows, totals, query, initialView, countries, st
         <br />
         <small className="note">{KIND_LABEL[r.kind as WalletKind]}{r.stores.length ? ` · ${r.stores.map((s) => s.name).join('، ')}` : ''}</small>
         {isBelowZero(r.balance) && <> <span className="chip chip-bad">{BELOW_ZERO_CHIP}</span></>}
+        {countriesOf(r)}
       </Link>
       <span className="ta-end">{figure(r)}</span>
     </>
