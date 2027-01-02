@@ -25,7 +25,7 @@ export function DataTable<T>({ columns, rows, rowKey, empty, hidden = [], order 
   const cols = columns.filter((c) => !hidden.includes(c.id)).sort((a, b) => rank(a.id) - rank(b.id)).slice(0, LIMITS.tableColumnsDesktop);
   if (rows.length === 0) return <>{empty}</>;
   return (
-    <table className="dt">
+    <div className="dt-card"><table className="dt">
       <thead>
         <tr>{cols.map((c) => <th key={c.id}>{c.label}</th>)}</tr>
       </thead>
@@ -36,7 +36,7 @@ export function DataTable<T>({ columns, rows, rowKey, empty, hidden = [], order 
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 

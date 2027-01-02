@@ -164,6 +164,35 @@ describe.runIf(hasDb)('the link to the order system (real Postgres, stand-in ord
     expect((await c().systemLink.findUniqueOrThrow({ where: { code: OMS } })).standIn).toBe(true);
   });
 
+  it('the registry is read page by page: every product lands in the snapshot, not only the first page', async () => {
+    // the order system pages products by id; here one product a page, so four pages for the example's four
+    const asked: string[] = [];
+    const onePerPage: typeof fake.fetch = async (input, init) => {
+      const u = new URL(String(input));
+      if (u.pathname.endsWith('/erp/registry')) { u.searchParams.set('products_limit', '1'); asked.push(u.searchParams.get('products_after') ?? '-'); }
+      return fake.fetch(u.toString(), init);
+    };
+    expect(await pullRegistry(c(), { fetcher: onePerPage, now: T0 })).toMatchObject({ status: 'OK' });
+    const snap = (await c().registrySnapshot.findUniqueOrThrow({ where: { source: OMS } })).data as { products: { id: string }[]; next_products_after: unknown };
+    expect(snap.products).toHaveLength(4);
+    expect(new Set(snap.products.map((p) => p.id)).size).toBe(4);
+    expect(snap.next_products_after).toBeNull();
+    expect(asked).toHaveLength(4);
+    expect(asked[0]).toBe('-');
+  });
+
+  it('a registry cursor that does not move is a failure, not an endless loop', async () => {
+    const stuck: typeof fake.fetch = async (input, init) => {
+      const u = new URL(String(input));
+      const res = await fake.fetch(u.toString(), init);
+      if (!u.pathname.endsWith('/erp/registry')) return res;
+      const body = (await res.json()) as { data: Record<string, unknown> };
+      return new Response(JSON.stringify({ ...body, data: { ...body.data, next_products_after: 'same-id' } }), { status: 200, headers: res.headers });
+    };
+    expect(await pullRegistry(c(), { fetcher: stuck, now: T0 })).toMatchObject({ status: 'FAILED' });
+    expect(await pullRegistry(c(), { fetcher: fake.fetch, now: T0 })).toMatchObject({ status: 'OK' }); // and the next good pass heals the card
+  });
+
   it('the key and the signing secret never appear in what the screen is given', async () => {
     const cards = await linkCards(c(), T0);
     const text = JSON.stringify(cards);

@@ -34,6 +34,8 @@ export const SETTING_DEFAULTS = {
   'rates.weekendDays': '5,6',
   /** Public holidays (YYYY-MM-DD, comma separated) that count like the weekend for «سعر قديم». Empty until the owner types them. */
   'rates.holidays': '',
+  /** Currencies whose typed rate stays in use until another one is typed, however many days pass (the owner, 1/1/2027: «سويها انت»). Ticked on the rate's own form. */
+  'rates.holdTyped': 'SYP,USDT',
   /** Bookkeeping of the daily fetch: when it was last tried, and the last failure (empty = none). Written by the job only. */
   'rates.attemptedAt': '',
   'rates.lastError': '',
@@ -64,6 +66,8 @@ export const SETTING_DEFAULTS = {
   'reconcile.alertOn': false,
   /** The size of a difference (in units, either direction) from which the alert speaks; 0 = every difference. */
   'reconcile.alertMinQty': 1,
+  /** «جاهزية الربط»: how many days in a row «مطابقة المخزون» must be clean for a country before it may be switched on (05 §7: seven). */
+  'links.goLiveCleanDays': 7,
   /** Items (02 §2). A new item's code starts with this (a labelled sample the owner changes), and its unit is the one with this name until he picks another. */
   'items.skuPrefix': 'ITM-',
   'items.defaultUnitName': 'عدد',

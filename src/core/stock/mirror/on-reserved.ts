@@ -4,7 +4,7 @@ import { type Ctx, contextOf, ensureOrder, mirrorCounter } from './common';
 import type { HandlerInput } from '../../links/inbox';
 
 export async function onReserved(tx: Prisma.TransactionClient, ev: HandlerInput): Promise<Ctx> {
-  const c = await contextOf(tx, ev.data, ev.key);
+  const c = await contextOf(tx, ev);
   await ensureOrder(tx, c);
   await mirrorCounter(tx, c, { reserved: c.e.qty });
   return c;

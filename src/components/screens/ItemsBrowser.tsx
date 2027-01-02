@@ -82,22 +82,27 @@ export function ItemsBrowser({ rows, query, initialView, units, categories, canE
       {marks(r)}
     </>
   );
+  const tools = (
+    <>
+      <form className="tools-find" onSubmit={(e) => { e.preventDefault(); go({ q: q.trim() }); }} role="search">
+        <input className="input flex1" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="دوّر بالاسم أو الرمز" aria-label="دوّر بالاسم أو الرمز" />
+        <button type="submit" className="btn">دوّر</button>
+      </form>
+      <FilterBar level={[]} chips={chips} onToggle={toggle} />
+    </>
+  );
   return (
     <>
+      {canEdit && <div className="page-act"><NewItem tab={query.tab} units={units} categories={categories} create={create} /></div>}
       <div className="seg" role="group" aria-label="نوع الصنف">
         <button type="button" aria-pressed={query.tab === 'PRODUCT'} onClick={() => go({ tab: 'PRODUCT', sourcing: '', needsLink: false })}>منتجات</button>
         <button type="button" aria-pressed={query.tab === 'MATERIAL'} onClick={() => go({ tab: 'MATERIAL', sourcing: '', needsLink: false })}>مواد وإكسسوارات</button>
       </div>
-      <form className="btn-row" onSubmit={(e) => { e.preventDefault(); go({ q: q.trim() }); }} role="search">
-        <input className="input grow flex1" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="دوّر بالاسم أو الرمز" aria-label="دوّر بالاسم أو الرمز" />
-        <button type="submit" className="btn">دوّر</button>
-      </form>
-      <FilterBar level={[]} chips={chips} onToggle={toggle} />
-      {canEdit && <div className="btn-row"><NewItem tab={query.tab} units={units} categories={categories} create={create} /></div>}
+      {rows.length === 0 && <div className="tools">{tools}</div>}
       {rows.length === 0 ? (
         <EmptyState title={query.tab === 'PRODUCT' ? 'ما في منتجات' : 'ما في مواد'} sentence={query.tab === 'PRODUCT' ? 'اربط مدير الطلبات من «الربط» وبتنعمل أصناف لحالها، أو أضف صنف.' : 'أضف أول مادة أو إكسسوار من «صنف جديد».'} />
       ) : (
-        <Viewable screen="stock/items" initial={initialView} items={rows} id={(r) => r.id} card={card} row={row} title={(r) => r.name} label="الأصناف" />
+        <Viewable tools={tools} screen="stock/items" initial={initialView} items={rows} id={(r) => r.id} card={card} row={row} title={(r) => r.name} label="الأصناف" />
       )}
     </>
   );

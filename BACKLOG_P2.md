@@ -13,7 +13,7 @@ Each line: what · where it was seen · why it was not done now.
 ## From S01 (money, rates, ledger)
 - **The daily rates fetch has no scheduler yet.** It runs once a day when the first person opens «أسعار الصرف» (`after()` on that page; the 24-hour gate lives in `rates.attemptedAt`), plus the «جيب الأسعار هلق» button. A real nightly runner arrives with the jobs of S16 (`src/jobs`), which should call `refreshRates` too.
 - **«دفتر القيود» shows the document type as its identifier** (`docType`) until each document step (S05 onwards) gives its documents an Arabic name; the lines already show Arabic account names.
-- **Done 26/12 (decision 6):** a day with no rate reads the last known rate of `rates.carryMaxDays` days before it («سعر قديم»), read-only in `rateFor`. **Not built:** a mark on the journal line itself (which lines used a carried rate is not kept once a real rate arrives for that day); **Ruled 29/12:** only on a day off (`rates.weekendDays`, a labelled sample Friday and Saturday, plus `rates.holidays`); on a working day a hand-typed currency waits for that day's rate, and so does a fetched one. **Noticed 29/12:** `tests/db/rated-at.test.ts` saved its night on the fixed day 2026-12-29, which fails on that very day (one night per day, the first test already took today's); it now uses a past day.
+- **Done 26/12 (decision 6):** a day with no rate reads the last known rate of `rates.carryMaxDays` days before it («سعر قديم»), read-only in `rateFor`. **Not built:** a mark on the journal line itself (which lines used a carried rate is not kept once a real rate arrives for that day); **Ruled 29/12:** only on a day off (`rates.weekendDays`, a labelled sample Friday and Saturday, plus `rates.holidays`); on a working day a hand-typed currency waits for that day's rate, and so does a fetched one — except a currency held «لحد ما أغيّره» (`rates.holdTyped`, owner 1/1/2027, newer: SYP and USDT). **Noticed 29/12:** `tests/db/rated-at.test.ts` saved its night on the fixed day 2026-12-29, which fails on that very day (one night per day, the first test already took today's); it now uses a past day.
 - **Money in the ledger is limited to three decimal places per line** (the column type); a caller with more places must round first (the refusal says so). Check against any currency with a smaller minor unit when wallets arrive (S05).
 
 ## From S02 (the registry)
@@ -223,3 +223,9 @@ Each line: what · where it was seen · why it was not done now.
 ## 26/12 (the owner's nine decisions)
 - **«اخصمه من كشف جاي» (decision 9):** an offset on the wrong statement has no undo yet (it would be a reversing entry plus reopening the negative receivable). An offset is refused on a day with no rate (even a carried one is a rate, so this only bites beyond `rates.carryMaxDays`). The page reads the room of each candidate statement with one query each (up to 20).
 - **`accounting.manage` (decision 4):** a database made before this key has an owner role without it; the owner ticks it once in «الأدوار والصلاحيات» (or «إرجاع للافتراضي» on that role).
+
+## 28/12 (step 4a, link readiness)
+- **Roles and users line:** S35 also asks that roles and users exist before go-live; the readiness screen has no line for it yet (what counts as "enough" is the owner's call).
+- **Stores with no country:** a store of the order system whose country is empty or unknown shows on no country card; a line counting them would help.
+- **Fix links behind other keys:** a `links.manage` user without `items.manage` or the wallets key gets refused on the fixing screen; hide the button when the person lacks its key.
+- **Many countries:** a card per country; at five active countries the screen passes the cards-per-screen limit (fold the ready ones then).

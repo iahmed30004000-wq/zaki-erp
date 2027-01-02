@@ -18,7 +18,7 @@ function heightOf(selector: string): number | null {
 describe('touch targets are at least 44 px', () => {
   it('the limit itself is 44', () => expect(LIMITS.tapMinPx).toBe(44));
 
-  it.each(['.btn', '.btn-ghost', '.chipbtn', '.input', '.select', '.navitem', '.check', '.seg button', '.arr button', '.explain-btn', '.combo li button', '.cf-nav'])(
+  it.each(['.btn', '.btn-ghost', '.chipbtn', '.input', '.select', '.navitem', '.railbtn', '.check', '.seg button', '.arr button', '.explain-btn', '.combo li button', '.cf-nav'])(
     '%s declares a height of 44 px or more',
     (selector) => {
       const h = heightOf(selector);

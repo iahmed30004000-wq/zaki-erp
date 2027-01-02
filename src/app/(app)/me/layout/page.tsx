@@ -22,7 +22,7 @@ export default async function MyLayoutPage({ searchParams }: { searchParams: Pro
         <h1>ترتيبي</h1>
         <p>رتّب شاشاتك فوق ترتيب المالك. هاد بيغيّر شكل القائمة عندك بس — ما بيفتح ولا بيسكّر شي.</p>
       </div>
-      <div className="chips" role="tablist" aria-label="شو بدك ترتّب">
+      <div className="chips tabs" role="tablist" aria-label="شو بدك ترتّب">
         {all.map((x) => (
           <a key={x.surface} className="chipbtn" role="tab" aria-selected={x.surface === surface.surface} href={`/me/layout?s=${encodeURIComponent(x.surface)}`}>{x.label}</a>
         ))}

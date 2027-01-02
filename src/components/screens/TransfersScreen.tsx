@@ -27,9 +27,9 @@ export function TransfersScreen({ rows, wallets, today, filters, canMake, create
   const active = Object.values(filters).filter(Boolean).length;
   return (
     <>
-      <div className="btn-row">
+      <div className="page-act">
         {canMake && <button type="button" className="btn btn-primary" onClick={() => setSheet('new')}>تحويل جديد</button>}
-        <button type="button" className="btn" onClick={() => setSheet('filters')}>فلاتر ({active})</button>
+        <button type="button" className="btn" onClick={() => setSheet('filters')}>فلاتر{active ? ` (${active})` : ''}</button>
       </div>
       {rows.length === 0 ? (
         <EmptyState title="ما في تحويلات" sentence="أول تحويل بين محفظتين بيتسجّل من «تحويل جديد»." />

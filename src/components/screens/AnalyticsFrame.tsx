@@ -45,26 +45,28 @@ export function AnalyticsFrame({ tab, level, periodKey, scopeLabel, choices, chi
         <h1>التحليلات</h1>
         <p>نفس المعادلة بكل مستوى: الفلتر بيغيّر شو بنقرا، مش كيف بنحسب. <b>{scopeLabel}</b></p>
       </div>
-      <div className="chips" role="group" aria-label="التبويب">
+      <div className="page-act"><a className="btn" href={`/api/analytics/export?tab=${tab}${level.kind !== 'ALL' && level.id ? `&level=${level.kind}&id=${encodeURIComponent(level.id)}` : ''}&p=${periodKey}`} download>نزّل الجدول كملف</a></div>
+      <div className="chips tabs tabs-line" role="group" aria-label="التبويب">
         {TABS.map((t) => <Link key={t.key} className="chipbtn" aria-pressed={tab === t.key} href={url(t.key, { level, p: periodKey })}>{t.label}</Link>)}
       </div>
-      <div className="chips" role="group" aria-label="المستوى">
-        {kinds.map((k) => {
-          const first = k === 'ALL' ? undefined : choices[k][0];
-          const target: Level = k === 'ALL' ? { kind: 'ALL', id: null } : { kind: k, id: level.kind === k ? level.id : first?.id ?? null };
-          return <Link key={k} className="chipbtn" aria-pressed={level.kind === k} href={url(tab, { level: target, p: periodKey })}>{LEVEL_LABELS[k]}</Link>;
-        })}
-      </div>
-      {level.kind !== 'ALL' && (
-        <div className="chips" role="group" aria-label={LEVEL_LABELS[level.kind]}>
-          {choices[level.kind].map((n) => <Link key={n.id} className="chipbtn" aria-pressed={level.id === n.id} href={url(tab, { level: { kind: level.kind, id: n.id }, p: periodKey })}>{n.name}</Link>)}
-          {choices[level.kind].length === 0 && <span className="note">ما في {LEVEL_LABELS[level.kind]} لسا.</span>}
+      <div className="tools">
+        <div className="chips tabs" role="group" aria-label="المستوى">
+          {kinds.map((k) => {
+            const first = k === 'ALL' ? undefined : choices[k][0];
+            const target: Level = k === 'ALL' ? { kind: 'ALL', id: null } : { kind: k, id: level.kind === k ? level.id : first?.id ?? null };
+            return <Link key={k} className="chipbtn" aria-pressed={level.kind === k} href={url(tab, { level: target, p: periodKey })}>{LEVEL_LABELS[k]}</Link>;
+          })}
         </div>
-      )}
-      <div className="chips" role="group" aria-label="المدة">
-        {(['month', 'last', 'year', 'all'] as PeriodKey[]).map((k) => <Link key={k} className="chipbtn" aria-pressed={periodKey === k} href={url(tab, { level, p: k })}>{PERIOD_LABELS[k]}</Link>)}
+        {level.kind !== 'ALL' && (
+          <div className="chips tabs" role="group" aria-label={LEVEL_LABELS[level.kind]}>
+            {choices[level.kind].map((n) => <Link key={n.id} className="chipbtn" aria-pressed={level.id === n.id} href={url(tab, { level: { kind: level.kind, id: n.id }, p: periodKey })}>{n.name}</Link>)}
+            {choices[level.kind].length === 0 && <span className="note">ما في {LEVEL_LABELS[level.kind]} لسا.</span>}
+          </div>
+        )}
+        <div className="chips tabs" role="group" aria-label="المدة">
+          {(['month', 'last', 'year', 'all'] as PeriodKey[]).map((k) => <Link key={k} className="chipbtn" aria-pressed={periodKey === k} href={url(tab, { level, p: k })}>{PERIOD_LABELS[k]}</Link>)}
+        </div>
       </div>
-      <div className="btn-row"><a className="btn btn-ghost" href={`/api/analytics/export?tab=${tab}${level.kind !== 'ALL' && level.id ? `&level=${level.kind}&id=${encodeURIComponent(level.id)}` : ''}&p=${periodKey}`} download>نزّل الجدول كملف</a></div>
       {children}
     </div>
   );

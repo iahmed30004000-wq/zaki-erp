@@ -48,6 +48,15 @@ describe.runIf(hasDb)('login, lock-out and sessions (real Postgres)', () => {
     expect(after).toEqual({ ok: true, userId });
   });
 
+  it('wrong tries sent at the same moment each count, so a burst of them still locks', async () => {
+    const t0 = new Date('2026-12-20T10:00:00Z');
+    const all = await Promise.all(Array.from({ length: 5 }, (_, i) => attemptLogin(h.client, { email, password: `burst-${i}` }, t0)));
+    expect(all.some((r) => !r.ok && r.reason === 'locked'), JSON.stringify(all)).toBe(true);
+    const next = await attemptLogin(h.client, { email, password }, new Date(t0.getTime() + 1_000));
+    expect(next).toMatchObject({ ok: false, reason: 'locked' });
+    expect(await attemptLogin(h.client, { email, password }, new Date(t0.getTime() + 301_000))).toEqual({ ok: true, userId });
+  });
+
   it('the number of failures and the wait are settings the owner can change', async () => {
     await setSetting(h.client, 'auth.maxFailures', 2, null);
     await setSetting(h.client, 'auth.lockSeconds', 60, null);

@@ -51,6 +51,40 @@ export function parentLine<T extends { href: string }>(path: string, all: readon
   return all.find((a) => a.href === h) ?? null;
 }
 
+/** Arabic typed loosely still finds the line: hamzas on alef, final ya/alef maqsura, ta marbuta/ha, tatweel and short vowels are folded. */
+export const foldArabic = (s: string): string =>
+  s
+    .replace(/[\u064B-\u0652\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+/**
+ * «روح لشاشة…» in the desktop top bar: the lines this person may open whose name, short name or group holds every typed word,
+ * name matches first, at most `max`. An empty search finds nothing (the menu is right there).
+ */
+export function jumpMatches<T extends { label: string; short?: string; group: string }>(
+  all: readonly T[],
+  q: string,
+  groups: readonly { key: string; label: string }[],
+  max = 6
+): T[] {
+  const words = foldArabic(q).split(' ').filter(Boolean);
+  if (words.length === 0) return [];
+  const groupLabel = new Map(groups.map((g) => [g.key, g.label]));
+  const scored: { t: T; s: number }[] = [];
+  for (const t of all) {
+    const name = foldArabic(`${t.label} ${t.short ?? ''}`);
+    const hay = `${name} ${foldArabic(groupLabel.get(t.group) ?? '')}`;
+    if (!words.every((w) => hay.includes(w))) continue;
+    scored.push({ t, s: words.every((w) => name.includes(w)) ? (name.startsWith(words[0]) ? 0 : 1) : 2 });
+  }
+  return scored.sort((a, b) => a.s - b.s).slice(0, max).map((x) => x.t);
+}
+
 /** The line this page belongs to: the LONGEST address that matches, so `/links/tokens` is «رموز الأنظمة», not «الأنظمة». */
 export function currentHref(path: string, hrefs: readonly string[]): string | null {
   let best: string | null = null;
@@ -59,4 +93,14 @@ export function currentHref(path: string, hrefs: readonly string[]): string | nu
     if (hit && (best === null || h.length > best.length)) best = h;
   }
   return best;
+}
+
+/** The desktop menu folded to its pictures: a choice of this browser (`mini`), read by the layout so the first paint is already right. */
+export const SIDE_COOKIE = 'erp-side';
+
+/** The menu line each kind of waiting decision is taken on. */
+const WAITS_ON: Record<string, string> = { proposals: 'inbox', damage: 'damage', counts: 'counts' };
+/** How many decisions wait on each line, by the line's id. */
+export function waitingBadges(waiting: readonly { id: string; count: number }[]): Record<string, number> {
+  return Object.fromEntries(waiting.filter((w) => w.count > 0 && WAITS_ON[w.id]).map((w) => [WAITS_ON[w.id], w.count]));
 }

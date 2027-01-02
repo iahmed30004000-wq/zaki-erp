@@ -26,6 +26,9 @@
 | `GET /api/v1/erp/registry[?products_after=<id>&products_limit=<n>]` | ERP reads | `registry.response` |
 | `GET /api/v1/erp/events?after=&limit=` | ERP reads | `events.response`, `event.<type>` |
 | `GET /api/v1/erp/counters?warehouse_id=&after_key=&limit=` | ERP reads | `counters.response` |
+| `GET /api/v1/erp/books` | ERP reads (scope `erp.books.read`) | `books.response` |
+| `GET /api/v1/erp/books?store_id=` | ERP reads (scope `erp.books.read`) | `books-store.response` |
+| `GET /api/v1/erp/books/movements?wallet_id=&after=&limit=` | ERP reads (scope `erp.books.read`) | `books-movements.response` |
 | `POST /api/v1/erp/stock/apply` | ERP writes | `stock-apply.request`, `.200`, `.409` |
 | `PUT /api/v1/erp/mirror` | ERP writes | `mirror.request`, `ok.response` |
 | `PUT /api/v1/erp/warehouse-links` | ERP writes | `warehouse-links.request`, `ok.response` |
@@ -34,7 +37,7 @@
 | `PUT /api/v1/erp/restock` | ERP writes | `restock.request`, `ok.response` |
 | `GET /api/v1/ad-spend` | ERP reads, **existing OMS door** (scope `ads.spend.read`) | `ad-spend.response` |
 
-The two scopes for the ERP key are `erp.read` and `erp.write`.
+The scopes for the ERP key are `erp.read`, `erp.write` and, for the two `books` doors, `erp.books.read`.
 
 ## What S23 added to the proposal
 
@@ -43,6 +46,7 @@ The two scopes for the ERP key are `erp.read` and `erp.write`.
 - **Counters** answer an empty page (`{"items":[],"next_after_key":null}`) until S24.
 - **`erp_item_id` / `erp_variant_id`** are `null` until the ERP pushes the links (`PUT /product-links`, S25).
 - **A courier with no store** is listed once per country of the company; a product without a store is not listed.
+- **Stock watch.** `data.stock_watch` (additive, optional) says per country the counter's mode and the result of the order system's hourly comparison of its counters with its shelves: `checked_at`, `clean_since` (the start of the unbroken run of clean comparisons; a day without one, a difference, or switching the country OFF ends it), `differences`, `problems`. The ERP counts the clean days before launch from it.
 - **Removals are not announced.** Deleting or deactivating a product, store or courier writes no event, and the registry has no tombstones. The ERP reconciles by reading the whole registry (it does so on a schedule and on demand) and treating what is missing as gone; removal events can join the contract with S24 if that proves too slow.
 - **The switch.** Nothing is written to the outbox until the company's `system_settings` row `erp.link:<companyId>` says `{"on":true}` (off by default; unreadable = off). `scripts/erp/erp-link-switch.ts status|on|off` changes it. The three read doors work with the switch off (the outbox is simply empty).
 - **The key.** Made on the «رموز الأنظمة» screen: system «الإدارة العامة» (`erp`), scopes `erp.read` (+ `erp.write` for S24 on), 120 requests a minute. A key bound to one country or one store is refused.
@@ -55,7 +59,7 @@ The two scopes for the ERP key are `erp.read` and `erp.write`.
 - **The backfill writes no event.** The initial counter rows (`scripts/erp/backfill-counters.ts`, key `backfill:<run>:<row>`) are not announced; the ERP learns them from the counters door when it reconciles.
 - **Bad filters are 400.** A `warehouse_id` that is not a plain id (over 80 characters, or with a NUL) is `400 VALIDATION_FAILED`; it is never widened to every warehouse.
 - **Keys.** An idempotency key is unique per company: the same key with the same steps replays the first answer; the same key with other steps is refused (`KEY_REUSED`) and writes nothing. Backfill events carry the source `BACKFILL`.
-- **A counter row is the sum of its events.** Each event carries the signed deltas of the three figures; DELIVER of a parcel that never got a waybill falls back to reserved, then to available, and is marked for review; a refusal (`NOT_ENOUGH_AVAILABLE`, `RESERVED_TOO_LOW`, `SHIPPED_TOO_LOW`) changes nothing.
+- **A counter row is the sum of its events.** Each event carries the signed deltas of the three figures; DELIVER of a parcel that was never handed over falls back to reserved, then to available, and is marked for review; a refusal (`NOT_ENOUGH_AVAILABLE`, `RESERVED_TOO_LOW`, `SHIPPED_TOO_LOW`) changes nothing.
 
 ## What S25 added — the five write doors
 
@@ -85,10 +89,17 @@ All five: scope `erp.write`, header `Idempotency-Key` required (at most 120 char
 
 ## What S26c-2 changed — the shelf follows the order in SHADOW (no door or shape changes; one additive index)
 
-- In a country whose switch is `SHADOW`, a parcel that the legacy rule (`offTheShelfWhere`: waybill printed, shipped stamp, or a status that left the building) puts OFF the keeper's shelf moves its units on the counter from `reserved` to `shipped` (`SHIP`, event `stock.shipped`), and one that comes back moves them back (`UNSHIP`, `stock.unshipped`). It is ONE function, `shadowShelf(tx, orderId)`, called after their own write by every writer of those facts; a guard test lists every writer and fails for a new one that neither calls it nor says why not. Units move only for lines the legacy code still holds, and never more than it holds.
+- In a country whose switch is `SHADOW`, a parcel that the legacy rule (superseded by PR-6, below — `offTheShelfWhere`: waybill printed, shipped stamp, or a status that left the building) puts OFF the keeper's shelf moves its units on the counter from `reserved` to `shipped` (`SHIP`, event `stock.shipped`), and one that comes back moves them back (`UNSHIP`, `stock.unshipped`). It is ONE function, `shadowShelf(tx, orderId)`, called after their own write by every writer of those facts; a guard test lists every writer and fails for a new one that neither calls it nor says why not. Units move only for lines the legacy code still holds, and never more than it holds.
 - `compare-counters` does not call it: the comparison stays read only, and a difference is how a forgotten writer is found.
 - Migration `20261211210000_stock_counter_events_order_idx`: one index on `stock_counter_events (order_id, order_item_id)`; additive, with a rollback.
 - Delivery, partial delivery, returns, replacement and write-off (`DELIVER`, `RETURN_SOUND`, `RETURN_LOST`) are S26c-3. Until then no country goes to SHADOW.
+
+## What PR-6 changed — «shipped» on the counter begins at the HANDOVER, not at the waybill (a meaning change; no door, shape or schema changes; no migration)
+
+- The question the shelf follower asks (S26c-2, above) is no longer the legacy `offTheShelfWhere` (waybill printed, shipped stamp, or a status that left the building). It is `handedToCourierWhere` — the owner's model of 13/12, the stock buckets' «مشحون»: the order carries the `shippedAt` stamp of the press «إغلاق الشحنة — سُلّمت للشركة», or a shipping status that left the building, or sits on a batch that press sealed (`SHIPPED` / `CLOSED`).
+- So **a printed waybill alone no longer produces `SHIP` / `stock.shipped`**: the units stay `reserved` until the handover press; it is the press that `SHIP`s them, in its own transaction. A parcel taken off a shipment before the handover, or a cancel that clears the stamp, moves its units back with `UNSHIP` as before. The label press still calls the follower; it now finds nothing to move.
+- The plan `compare-counters` compares the counters with (the backfill's `readBackfillFacts`) asks the same question, so plan and counters moved to the new meaning together, and the counter split `reserved` / `shipped` of a backfill now equals the stock screens' «محجوز» / «مشحون».
+- The envelope, the payloads and the schemas of `stock.shipped` / `stock.unshipped` are unchanged; only WHEN they are written moves, from the waybill to the handover. With every country OFF (today) nothing is written and nothing live moves.
 ## What S26c-1 changed — the two jobs that watch the counters (no door, shape or schema changes)
 
 - **`erp-sequence`** (every two minutes): numbers the staged events of every company that has any (`sequenceErpOutbox`, the same function the events page calls), and tells the company admin once per six hours when an event has waited more than ten minutes. With the link off nothing is staged and the job is one read. Nothing changes for the ERP: `seq` is still gapless and ordered.
@@ -103,7 +114,16 @@ All five: scope `erp.write`, header `Idempotency-Key` required (at most 120 char
 ## What S26c-3a changed — a delivery on the counters in SHADOW (no door, shape or schema changes)
 
 - In a country whose switch is `SHADOW`, recording a delivery (the manual status, the courier statement, a partial delivery at the door) now also writes the counter op `DELIVER` — the units that reached the customer leave `shipped`; a partial delivery takes only `deliveredQty`, the refused units stay on `shipped` until the returns desk (S26c-3b). One `stock.delivered` event per row, as S24 defined it. A parcel the courier gives up on (write-off) and the parcel swap are not deliveries: they are S26c-3b. With the switch `OFF` (the default) nothing is written. No switch is turned on.
-- A delivery of units that were not on `shipped` (a parcel delivered with no waybill) is first SHIPped by the shelf follower; if even that did not apply, DELIVER falls back to the hold and the counter event is marked `review` (the event the ERP reads has no such flag).
+- A delivery of units that were not on `shipped` (a parcel delivered that was never handed over) is first SHIPped by the shelf follower; if even that did not apply, DELIVER falls back to the hold and the counter event is marked `review` (the event the ERP reads has no such flag).
+
+## What the books doors added (2027-01-01) — the order system's own figures, to SHOW
+
+- **Shown, never booked.** `GET /books` and `GET /books/movements` answer what the order system's own screens print: wallets, revenue, costs, expenses, net profit by month, partners, goods. The ERP displays them as the order system's figures. It stores none of them, posts none of them to its ledger and adds none of them to its own capital or profit.
+- **No second calculation.** Each figure comes from the function its screen reads (`walletBalance`, `profitToDate`, `partnerStatement`, `getCompanyAnalytics`, `bucketsForProducts` × `unitCostsOf`). Answers are kept for a minute, like the order system's own reports.
+- **Scope `erp.books.read`**, its own: a key made before it answers `403 SCOPE_MISSING` on these two doors and keeps working on all the others. A new key is made on «رموز الأنظمة» for «الإدارة العامة».
+- **`GET /books`** lists the real stores (a bench store is left out) and every wallet: `opening + in − out = balance`, three decimals, in the wallet's own currency (which need not be its store's). `store_id` is null for a wallet with no store.
+- **`GET /books?store_id=`** is one store, in its currency. `since` is the day its profit starts counting (null: from the beginning); `profit` is everything since then; `months` is the same calculation for each calendar month, oldest first, the last twelve at most. The newest month may be after today: an expense can carry a day that has not come. `orders` counts every order of the store, whatever its day. `partners.split` is false when the shares do not add up to 100, and then `entitlement` and `balance` are null; `partners.uncounted` is how many draws have no value in the store's currency. `goods.in_warehouse` includes `reserved`; `on_road` is what left the building and is neither delivered nor back. A store that is not the company's, or is a bench store, is `404`.
+- **`GET /books/movements`**: newest registration first, `limit` default 50, max 200, `after` is the last id of the page before (`next_after`, null on the last page); an `after` of another wallet is `400`. `at` is the day the money really moved when it was typed, else the registration. A reversed movement and its reversal are both listed and marked. The party and the note are free text and are **never sent**.
 
 ## Events
 

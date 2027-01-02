@@ -14,13 +14,14 @@ const shots = process.env.SCREENSHOTS === '1';
 
 async function checkLook(page: Page, name: string, step = 's00') {
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  // against clientWidth, not innerWidth: a phone zooms out to fit a page that is too wide, and innerWidth grows with it (that hid a too-wide bottom bar)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, `${name}: sideways scroll`).toBeLessThanOrEqual(0);
   const filled = await page.locator('.btn-primary:visible').count();
   expect(filled, `${name}: filled buttons`).toBeLessThanOrEqual(1);
   const small = await page.evaluate(() => {
     const out: string[] = [];
-    document.querySelectorAll<HTMLElement>('button, a.btn, a.chipbtn, a.navitem, .bottombar a, input:not([type=hidden]):not([type=checkbox]), select').forEach((el) => {
+    document.querySelectorAll<HTMLElement>('button, a.btn, a.chipbtn, a.navitem, .railbtn, .bottombar a, input:not([type=hidden]):not([type=checkbox]), select').forEach((el) => {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) return;
       if (r.height < 43.5) out.push(`${el.tagName} ${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 20)} h=${r.height}`);
@@ -54,6 +55,7 @@ async function login(page: Page, who: { email: string; password: string }) {
 test.describe.configure({ mode: 'serial' });
 
 test('first run: the setup link creates the owner, once', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' }); // day only (1/1/2027): a device in night mode still gets a light page
   await page.goto('/setup?token=wrong');
   await expect(page.getByText('الرابط مو صح')).toBeVisible();
   await page.goto(`/setup?token=${TOKEN}`);
@@ -63,6 +65,7 @@ test('first run: the setup link creates the owner, once', async ({ page }) => {
   await page.getByLabel('كلمة المرور (10 أحرف أو أكتر)').fill(OWNER.password);
   await page.getByRole('button', { name: 'ابدأ' }).click();
   await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 247, 250)');
   await page.context().clearCookies();
   await page.goto(`/setup?token=${TOKEN}`);
   await expect(page.getByText('النظام جاهز')).toBeVisible();
@@ -111,6 +114,8 @@ test('owner day one: arranges the keeper role, adds a keeper; she sees it and ch
   await page.getByLabel('الدور').selectOption({ label: 'أمين مستودع' });
   await page.getByRole('button', { name: 'أضف' }).click();
   await expect(page.getByText(KEEPER.name)).toBeVisible();
+  // every person can be edited from here: the button was once the table's sixth column, which is never drawn
+  await expect(page.getByRole('button', { name: 'عدّل' })).toHaveCount(2);
 
   // the keeper
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
@@ -1137,7 +1142,7 @@ test('S16: the owner reads the capital and opens a row, taps «كيف انحسب
   await login(page, OWNER);
   await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'رأس المال' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'الربح الحقيقي هالشهر' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^الربح الحقيقي: / })).toBeVisible();
   await expect(page.getByRole('alert', { name: 'تنبيه الدفاتر' })).toHaveCount(0); // the books close
   await checkLook(page, 'home', 's16');
 
@@ -1166,6 +1171,48 @@ test('S16: the owner reads the capital and opens a row, taps «كيف انحسب
   await checkLook(page, 'profit-all', 's16');
   await page.getByRole('button', { name: 'كيف انحسب؟' }).first().click();
   await expect(page.getByRole('dialog', { name: 'كيف انحسب؟' }).getByText(/الربح الحقيقي =/)).toBeVisible();
+});
+
+test('«أرقام نظام الطلبات»: the order system’s own figures, live and only to read; a key without the right says which key to make', async ({ page }) => {
+  const FAKE = 'http://127.0.0.1:4010';
+  const fakeKey = { headers: { authorization: 'Bearer test-fake-oms-key' } };
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+
+  // the key the ERP held before this screen: it is refused, and the screen says what to do
+  await page.request.post(`${FAKE}/__fake/books-right?on=0`, fakeKey);
+  await page.goto('/money/oms-figures');
+  await expect(page.getByText('المفتاح ما بيسمح بقراءة الأرقام')).toBeVisible();
+  await checkLook(page, 'no-right', 'oms-figures');
+  await page.request.post(`${FAKE}/__fake/books-right?on=1`, fakeKey);
+
+  await page.goto('/money/oms-figures');
+  await expect(page.getByRole('region', { name: 'صافي الربح' })).toContainText('-70');
+  await expect(page.getByRole('list', { name: 'شهر بشهر' }).getByRole('listitem')).toHaveCount(3);
+  await checkLook(page, 'profit', 'oms-figures');
+  await page.getByRole('button', { name: 'كيف انحسب؟' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'كيف انحسب؟' }).getByText(/هاد حساب نظام الطلبات نفسه/)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('group', { name: 'شو بدك تشوف' }).getByRole('link', { name: 'الشركاء' }).click();
+  await expect(page.getByRole('listitem', { name: 'شريك تجريبي أ' })).toContainText('90');
+  await checkLook(page, 'partners', 'oms-figures');
+  await page.goto('/money/oms-figures?tab=goods');
+  await expect(page.getByRole('list', { name: 'المنتجات' }).getByRole('listitem')).toHaveCount(2);
+  await checkLook(page, 'goods', 'oms-figures');
+
+  await page.goto('/money/oms-figures?tab=wallets');
+  await expect(page.getByRole('region', { name: 'مجموع المحافظ' })).toBeVisible();
+  await checkLook(page, 'wallets', 'oms-figures');
+  await page.getByRole('listitem').filter({ hasText: 'صندوق تجريبي' }).click();
+  await expect(page.getByRole('heading', { name: 'صندوق تجريبي' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'الحركات' }).getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByText('معكوسة')).toBeVisible();
+  await checkLook(page, 'wallet', 'oms-figures');
+
+  // a store the other side does not know: a clear sentence, never a broken page
+  await page.goto('/money/oms-figures?store=store-b1');
+  await expect(page.getByText('هاد الشي مش موجود بنظام الطلبات')).toBeVisible();
 });
 
 test('S17: «التحليلات» has five tabs, a level chip and a period; each tab says its finding (or that there is nothing yet) and keeps the table and the formula behind a tap', async ({ page }) => {
@@ -1269,9 +1316,17 @@ test('S18: keys of the systems are made once and revoked; the task link opens on
   await link.getByLabel('شغّل الربط').check();
   await link.getByRole('button', { name: 'احفظ' }).click();
   await expect(link).toBeHidden();
-  await expect.poll(async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: unknown[] }).tasks.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  // wait for the count task itself: another task can land first, and «any task yet» then read too early (it failed once that way)
+  await expect
+    .poll(async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: { title: string }[] }).tasks.some((t) => t.title.startsWith('جرد دوري')), { timeout: 30_000 })
+    .toBe(true);
+  // and for the first pass to finish: its tasks land one by one, and a count taken mid-pass made «nothing opens twice» look like it did
+  const taskCount = async () => ((await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: unknown[] }).tasks.length;
+  let settled = await taskCount();
+  await expect
+    .poll(async () => { await page.waitForTimeout(1200); const n = await taskCount(); const same = n === settled; settled = n; return same; }, { timeout: 30_000, intervals: [0] })
+    .toBe(true);
   const first = (await (await page.request.get(`${WS}/__fake/state`, wsKey)).json()) as { tasks: { title: string }[] };
-  expect(first.tasks.map((t) => t.title).some((t) => t.startsWith('جرد دوري'))).toBe(true);
   await card.getByRole('button', { name: 'الإعدادات' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'جرّب الاتصال' }).click();
   await expect(page.getByRole('dialog').getByText(/اتصل تمام/)).toBeVisible();
@@ -1394,8 +1449,123 @@ test('S19: with no provider the ready questions still answer and each number exp
   if (shots) await page.screenshot({ path: 'docs/screens/s19-inbox-undone.png' });
 });
 
+test('the dashboard look: on a desktop the bar says where you are and «روح لشاشة…» opens a screen; the home is a dashboard, and the menu folds', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 860 } });
+  const page = await ctx.newPage();
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  const bar = page.locator('header.deskbar');
+  await expect(bar).toBeVisible();
+  const menu = page.getByRole('complementary', { name: 'القائمة' });
+  await expect(menu.getByText(OWNER.name)).toBeVisible();
+  // the home (1/1): four figures, the sales drawn beside the expenses by type, and the latest moves
+  const home = page.locator('main');
+  for (const name of ['رأس المال', 'المبيعات', 'المصاريف', 'الربح الحقيقي']) await expect(home.getByRole('link', { name: new RegExp(`^${name}: `) })).toBeVisible();
+  await expect(home.getByRole('region', { name: 'المصاريف حسب النوع' })).toBeVisible();
+  const chart = home.getByRole('region', { name: 'المبيعات', exact: true });
+  await chart.getByRole('group', { name: /استعمل السهمين/ }).press('End');
+  await expect(chart.locator('.tip')).toContainText('اللي قبلها');
+  if (shots) await page.screenshot({ path: 'docs/screens/dashboard-home-desktop.png', fullPage: true });
+  await chart.getByRole('button', { name: 'جدول' }).click();
+  await expect(chart.getByRole('row')).toHaveCount(31); // a line per day and the head
+  // the range lives in the address, and the table follows its filter
+  await home.getByRole('navigation', { name: 'المدة' }).getByRole('link', { name: 'آخر 7 أيام' }).click();
+  await page.waitForURL('**/?r=7d');
+  await expect(home.getByText('آخر 7 أيام، مقارنة بالمدة اللي قبلها.')).toBeVisible();
+  const moves = home.getByRole('region', { name: 'آخر حركات المخزون' });
+  await moves.getByRole('button', { name: /^طلع/ }).click();
+  await expect(moves.locator('tbody tr').first()).toBeVisible();
+  for (const q of await moves.locator('tbody td:last-child').allInnerTexts()) expect(q.trim().startsWith('-')).toBe(true);
+  await moves.getByLabel('دوّر على صنف أو مخزن').fill('ما في هيك صنف');
+  await moves.getByRole('button', { name: 'شيل الفلتر' }).click();
+  await expect(moves.locator('tbody tr')).not.toHaveCount(0);
+  // the bell lists what waits; Escape closes it
+  await bar.getByRole('button', { name: /ناطر قرارك/ }).click();
+  await expect(bar.locator('.bell-pop')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(bar.locator('.bell-pop')).toHaveCount(0);
+  // the menu folds to its pictures, and a reload keeps it so
+  await menu.getByRole('button', { name: 'صغّر القائمة' }).click();
+  await expect(menu).toHaveAttribute('data-mini', 'true');
+  await page.reload();
+  await expect(menu).toHaveAttribute('data-mini', 'true');
+  if (shots) {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(800); // the cards have risen in
+    await page.screenshot({ path: 'docs/screens/dashboard-home-folded.png' });
+  }
+  await menu.getByRole('button', { name: 'كبّر القائمة' }).click();
+  await expect(menu).not.toHaveAttribute('data-mini', 'true');
+  await bar.getByLabel('روح لشاشة').fill('الاصناف');
+  await expect(bar.getByRole('link', { name: /الأصناف/ })).toBeVisible();
+  await bar.getByLabel('روح لشاشة').press('Enter');
+  await page.waitForURL('**/stock/items');
+  await expect(bar.locator('.where b')).toHaveText('الأصناف');
+  await checkLook(page, 'dashboard-items-desktop');
+  // the menu (1/1): the screen's section is open under its name; pressing another section opens it instead, a one-screen section is a link
+  const rail = page.getByRole('navigation', { name: 'الأقسام' });
+  await expect(page.getByRole('navigation', { name: 'المخزون' }).getByRole('link', { name: 'الأصناف' })).toHaveAttribute('aria-current', 'page');
+  await rail.getByRole('button', { name: 'المال' }).click();
+  await expect(page.getByRole('navigation', { name: 'المال' }).getByRole('link', { name: 'المحافظ' })).toBeVisible();
+  await rail.getByRole('link', { name: 'الرئيسية' }).click();
+  await page.waitForURL((u) => u.pathname === '/');
+  await expect(page.locator('#side-panel')).toHaveCount(0);
+  await ctx.close();
+  // on the phone (the default 360) the desk bar is not there; the phone bars are
+  const pctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+  const phone = await pctx.newPage();
+  await login(phone, OWNER);
+  await expect(phone.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await expect(phone.locator('header.deskbar')).toBeHidden();
+  await expect(phone.getByRole('navigation', { name: 'الشاشات الأساسية' })).toBeVisible();
+  await checkLook(phone, 'dashboard-home-phone');
+  await pctx.close();
+});
+
+test('link readiness: a card per country with ticked lines, fits 360, and switches nothing', async ({ page }) => {
+  await login(page, OWNER);
+  // wait for the sign-in to land: going on at once beat the session cookie and opened the login page (zero cards)
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.goto('/links/status');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // a card per active country, six lines each
+  const cards = page.locator('main section.card');
+  await expect(cards.first()).toBeVisible();
+  await expect(cards.first().locator('li')).toHaveCount(6);
+  // read-only: no switch of any kind on this screen
+  await expect(page.locator('input[type="checkbox"], [role="switch"]')).toHaveCount(0);
+  await checkLook(page, 'link-readiness', 'step4');
+  if (shots) await page.screenshot({ path: 'docs/screens/step4-link-readiness.png', fullPage: true });
+});
+
+test('«تعرّف أكتر»: one press from the menu explains every section, and a screen opens from its explanation', async ({ page }) => {
+  await login(page, OWNER);
+  await expect(page.getByRole('heading', { name: /أهلين/ })).toBeVisible();
+  await page.getByRole('button', { name: 'المزيد' }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'تعرّف أكتر' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'تعرّف أكتر' })).toBeVisible();
+  await checkLook(page, 'learn-more', 'step5');
+  // closed at first; a press opens one section in place
+  const screens = page.getByRole('region', { name: 'كل شاشة شو بتعمل' });
+  const wallets = screens.getByRole('link', { name: /^المحافظ/ });
+  await expect(wallets).toBeHidden();
+  await screens.locator('summary').filter({ hasText: 'المال' }).first().click();
+  await expect(wallets).toBeVisible();
+  // everything open at once still fits the phone
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+  await checkLook(page, 'learn-more-open', 'step5');
+  await wallets.click();
+  await expect(page).toHaveURL(/\/money\/wallets$/);
+});
+
+// Keep this one LAST: after five wrong passwords the next sign-in from the same browser waits out the lock, so any test after
+// it that signs in lands on the login page (that is how «link readiness» once saw no cards).
 test('five wrong passwords lock that account with a countdown, and the button waits', async ({ page }) => {
-  for (let i = 0; i < 5; i++) await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
+  for (let i = 0; i < 5; i++) {
+    await login(page, { email: KEEPER.email, password: `wrong-${i}-password` });
+    // Each answer lands before the next try: opening the page again mid-answer drops that try, and four tries lock nothing.
+    await expect(page.locator('form [role="alert"]')).toBeVisible();
+  }
   await expect(page.getByText(/استنى \d+ ثانية/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'ادخل' })).toBeDisabled();
   await checkLook(page, 'login-locked');

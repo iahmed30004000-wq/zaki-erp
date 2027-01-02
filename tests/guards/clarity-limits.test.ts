@@ -33,8 +33,8 @@ describe('the clarity limits of 04-ui.md §2', () => {
     expect(html).toContain('فلاتر (1)');
   });
 
-  it('the dashboard registry never offers more than five cards', () => {
-    expect(DASHBOARD_CARDS.length).toBeLessThanOrEqual(LIMITS.cardsPerScreen);
+  it('the dashboard registry never offers more blocks than the home’s own limit (owner, 1/1)', () => {
+    expect(DASHBOARD_CARDS.length).toBeLessThanOrEqual(LIMITS.homeBlocks);
   });
 
   it('a screen file has at most one filled button — plus one for each sheet it opens, a sheet being its own layer with its own main action', () => {

@@ -1,0 +1,38 @@
+{
+  "system": "oms",
+  "version": "1",
+  "generated_at": "2026-12-10T12:00:00.000Z",
+  "data": {
+    "store": { "id": "store-a1", "name": "متجر تجريبي أ", "country_id": "ctry-a", "currency": "XAA" },
+    "since": "2026-10-28",
+    "orders": { "total": 40, "confirmed": 30, "delivered": 22 },
+    "profit": { "revenue": "1000.000", "goods_cost": "300.000", "shipping": "50.000", "commissions": "20.000", "expenses": "700.000", "net": "-70.000" },
+    "months": [
+      { "month": "2026-10", "delivered": 2, "revenue": "100.000", "goods_cost": "30.000", "shipping": "5.000", "commissions": "2.000", "expenses": "50.000", "net": "13.000" },
+      { "month": "2026-11", "delivered": 12, "revenue": "500.000", "goods_cost": "150.000", "shipping": "25.000", "commissions": "10.000", "expenses": "400.000", "net": "-85.000" },
+      { "month": "2026-12", "delivered": 8, "revenue": "400.000", "goods_cost": "120.000", "shipping": "20.000", "commissions": "8.000", "expenses": "250.000", "net": "2.000" }
+    ],
+    "expense_types": [
+      { "code": "MARKETING", "label": "إعلانات", "amount": "600.000", "count": 9 },
+      { "code": "OTHER", "label": "أخرى", "amount": "100.000", "count": 2 }
+    ],
+    "partners": {
+      "split": true,
+      "uncounted": 0,
+      "rows": [
+        { "id": "pt-1", "name": "شريك تجريبي أ", "share_percent": "60.00", "is_active": true, "draws": "90.000", "entitlement": "0.000", "balance": "-90.000" },
+        { "id": "pt-2", "name": "شريك تجريبي ب", "share_percent": "40.00", "is_active": true, "draws": "0.000", "entitlement": "0.000", "balance": "0.000" }
+      ]
+    },
+    "goods": {
+      "pieces_in_warehouse": 110,
+      "pieces_on_road": 14,
+      "value_in_warehouse": "275.000",
+      "value_on_road": "35.000",
+      "rows": [
+        { "product_id": "prod-1", "erp_item_id": "item-1", "name": "منتج تجريبي 1", "sku": "SKU-1", "in_warehouse": 80, "reserved": 5, "on_road": 14, "cost": "2.5000" },
+        { "product_id": "prod-2", "erp_item_id": null, "name": "منتج تجريبي 2", "sku": null, "in_warehouse": 30, "reserved": 0, "on_road": 0, "cost": "2.5000" }
+      ]
+    }
+  }
+}

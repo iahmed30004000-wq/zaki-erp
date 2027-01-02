@@ -1,0 +1,14 @@
+{
+  "system": "oms",
+  "version": "1",
+  "generated_at": "2026-12-10T12:00:00.000Z",
+  "data": {
+    "wallet": { "id": "w-cash", "name": "صندوق تجريبي", "currency": "XAA" },
+    "movements": [
+      { "id": "mv-3", "direction": "IN", "amount": "20.000", "kind": "REVERSAL", "label": "عكس حركة", "at": "2026-12-09T10:00:00.000Z", "recorded_at": "2026-12-09T10:00:00.000Z", "reversed": false, "is_reversal": true },
+      { "id": "mv-2", "direction": "OUT", "amount": "20.000", "kind": "EXPENSE", "label": "مصروف", "at": "2026-12-07T10:00:00.000Z", "recorded_at": "2026-12-08T10:00:00.000Z", "reversed": true, "is_reversal": false },
+      { "id": "mv-1", "direction": "IN", "amount": "40.500", "kind": "OTHER", "label": "أخرى", "at": "2026-12-06T10:00:00.000Z", "recorded_at": "2026-12-06T10:00:00.000Z", "reversed": false, "is_reversal": false }
+    ],
+    "next_after": null
+  }
+}

@@ -4,7 +4,7 @@ import type { HandlerInput } from '../../links/inbox';
 import { contextOf, ensureOrder, mirrorCounter } from './common';
 
 export async function onReleased(tx: Prisma.TransactionClient, ev: HandlerInput): Promise<void> {
-  const c = await contextOf(tx, ev.data, ev.key);
+  const c = await contextOf(tx, ev);
   await ensureOrder(tx, c);
   await mirrorCounter(tx, c, { reserved: -c.e.qty });
 }

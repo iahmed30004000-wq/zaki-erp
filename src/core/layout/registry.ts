@@ -18,19 +18,21 @@ export interface NavItem {
 
 /**
  * The menu's groups, in the plan's order (`docs/plan/04-ui.md` §3): الرئيسية · المخزون · المال · التحليلات · الذكاء ·
- * الإدارة العامة · الربط · الإدارة — and «أنا» last, a person's own two screens. Each screen sits in the group §5 lists it under.
+ * الإدارة العامة · الربط · الإدارة — then «أنا», a person's own two screens, and «تعرّف أكتر» last. Each screen sits in the group §5 lists it under.
  * The group a line belongs to is code; its order and whether it shows are the owner's data («ترتيب الواجهة»).
  */
-export const NAV_GROUPS: { key: string; label: string }[] = [
-  { key: 'home', label: 'الرئيسية' },
-  { key: 'stock', label: 'المخزون' },
-  { key: 'money', label: 'المال' },
-  { key: 'analytics', label: 'التحليلات' },
-  { key: 'ai', label: 'الذكاء' },
-  { key: 'general', label: 'الإدارة العامة' },
-  { key: 'links', label: 'الربط' },
-  { key: 'admin', label: 'الإدارة' },
-  { key: 'me', label: 'أنا' },
+export const NAV_GROUPS: { key: string; label: string; /** its picture on the desktop rail (29/12 «شكل جديد») */ icon: string; /** in the second part of the desktop menu, under «الإعدادات» (1/1) */ setup?: boolean }[] = [
+  { key: 'home', label: 'الرئيسية', icon: 'rocket' },
+  { key: 'stock', label: 'المخزون', icon: 'database' },
+  { key: 'money', label: 'المال', icon: 'inbox' },
+  { key: 'analytics', label: 'التحليلات', icon: 'bar-chart' },
+  { key: 'ai', label: 'الذكاء', icon: 'mic' },
+  { key: 'general', label: 'الإدارة العامة', icon: 'cloud', setup: true },
+  { key: 'links', label: 'الربط', icon: 'refresh', setup: true },
+  { key: 'admin', label: 'الإدارة', icon: 'settings', setup: true },
+  { key: 'me', label: 'أنا', icon: 'user', setup: true },
+  // 1/1 (owner): one place to press that explains the whole system. A section of one screen, so it is a plain link on the rail.
+  { key: 'learn', label: 'تعرّف أكتر', icon: 'information', setup: true },
 ];
 
 export const NAV_ITEMS: NavItem[] = [
@@ -66,6 +68,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'expenses', href: '/money/expenses', label: 'المصاريف', icon: 'arrow-up', permission: 'wallets.view', group: 'money' },
   { id: 'ads', href: '/money/ads', label: 'الإعلانات', icon: 'film', permission: 'ads.approve', group: 'money' },
   { id: 'partners', href: '/money/partners', label: 'الشركاء', icon: 'group', permission: 'partners.draw', group: 'money' },
+  { id: 'oms-figures', href: '/money/oms-figures', label: 'أرقام نظام الطلبات', short: 'الطلبات', icon: 'eye', permission: 'profit.view', group: 'money' },
   { id: 'rates', href: '/admin/rates', label: 'أسعار الصرف', short: 'الصرف', icon: 'refresh', permission: 'rates.view', group: 'general' },
   { id: 'ledger', href: '/money/ledger', label: 'دفتر القيود', short: 'القيود', icon: 'copy', permission: 'ledger.view', group: 'money' },
   { id: 'assistant', href: '/ai/assistant', label: 'المساعد', icon: 'search', permission: 'ai.use', group: 'ai' },
@@ -78,10 +81,12 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'layout', href: '/admin/layout', label: 'ترتيب الواجهة', short: 'الترتيب', icon: 'settings', permission: 'layout.manage', group: 'admin' },
   { id: 'links', href: '/links', label: 'الأنظمة', icon: 'refresh', permission: 'links.manage', group: 'links' },
   { id: 'link-tokens', href: '/links/tokens', label: 'رموز الأنظمة', short: 'الرموز', icon: 'lock', permission: 'links.manage', group: 'links' },
+  { id: 'link-status', href: '/links/status', label: 'جاهزية الربط', short: 'الجاهزية', icon: 'check', permission: 'links.manage', group: 'links' },
   { id: 'link-workspace', href: '/links/workspace', label: 'مدير المهمات', short: 'المهمات', icon: 'external-link', permission: 'links.manage', group: 'links' },
   { id: 'accounting', href: '/admin/accounting', label: 'قواعد الحساب', short: 'القواعد', icon: 'edit', permission: 'accounting.manage', group: 'admin' },
   { id: 'themes', href: '/admin/themes', label: 'الثيمات', icon: 'image', permission: null, group: 'admin' },
   { id: 'audit', href: '/admin/audit', label: 'سجل التدقيق', icon: 'history', permission: 'audit.view', group: 'admin' },
+  { id: 'learn', href: '/learn', label: 'تعرّف أكتر', icon: 'information', permission: null, group: 'learn' },
 ];
 
 export interface SurfaceDef {
@@ -92,20 +97,25 @@ export interface SurfaceDef {
   entries: { id: string; label: string }[];
 }
 
+/** 1/1 (owner): the home is a dashboard — four figures, a drawing beside a breakdown, and a table of the latest moves. */
 export const DASHBOARD_CARDS = [
   { id: 'start', label: 'ابدأ من هون' },
   { id: 'capital', label: 'رأس المال' },
-  { id: 'profit', label: 'الربح الحقيقي هالشهر' },
-  // 28/12: the link with the orders system, and what waits for this person's decision (five = the plan's limit).
+  { id: 'sales', label: 'المبيعات' },
+  { id: 'expenses', label: 'المصاريف' },
+  { id: 'profit', label: 'الربح الحقيقي' },
+  { id: 'chart', label: 'رسم المبيعات' },
+  { id: 'types', label: 'المصاريف حسب النوع' },
+  // 28/12: the link with the orders system, and what waits for this person's decision.
   { id: 'links', label: 'الربط مع نظام الطلبات' },
   { id: 'waiting', label: 'ناطر قرارك' },
+  { id: 'moves', label: 'آخر حركات المخزون' },
 ];
 export const USERS_COLUMNS = [
   { id: 'name', label: 'الاسم' },
   { id: 'email', label: 'الإيميل' },
   { id: 'role', label: 'الدور' },
   { id: 'status', label: 'الحالة' },
-  { id: 'scope', label: 'نطاق المخازن' },
 ];
 export const AUDIT_COLUMNS = [
   { id: 'at', label: 'الوقت' },

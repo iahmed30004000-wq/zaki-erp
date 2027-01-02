@@ -5,6 +5,7 @@
 import type { Prisma, ShipLot } from '@prisma/client';
 import { z } from 'zod';
 import { valueLine } from '../../assembly/common';
+import type { HandlerInput } from '../../links/inbox';
 import { type LineInput, post } from '../../ledger/post';
 import { type Dec, D, ZERO, fixed, sum } from '../../money/decimal';
 import { round6 } from '../../money/round';
@@ -14,6 +15,7 @@ import { StockError } from '../errors';
 import { takeValue } from '../fifo';
 import { issueFifo } from '../issue';
 import { writeMove } from '../moves';
+import { inTheCount, openedAt } from './before-opening';
 
 export const stockEventData = z
   .object({
@@ -36,28 +38,31 @@ export interface Ctx {
   evKey: string;
   item: { id: string; kind: string; name: string };
   variantId: string | null;
+  receivedAt?: Date;
 }
 
 /** Finds the item and the warehouse the event names. An unknown one stops the line (the owner sees it): the ERP never guesses a stock row. */
-export async function contextOf(tx: Prisma.TransactionClient, data: unknown, evKey: string, warehouseId?: string): Promise<Ctx> {
-  const e = stockEventData.parse(data);
+export async function contextOf(tx: Prisma.TransactionClient, ev: HandlerInput): Promise<Ctx> {
+  const e = stockEventData.parse(ev.data);
   const item = await tx.item.findUnique({ where: { id: e.item_key }, select: { id: true, kind: true, name: true, hasVariants: true } });
   if (!item) throw new StockError('NOT_FOUND', `الصنف ${e.item_key} مو عندنا`);
-  if (!(await tx.warehouse.findUnique({ where: { id: warehouseId ?? e.warehouse_id }, select: { id: true } }))) throw new StockError('NOT_FOUND', `المخزن ${warehouseId ?? e.warehouse_id} مو عندنا`);
+  if (!(await tx.warehouse.findUnique({ where: { id: e.warehouse_id }, select: { id: true } }))) throw new StockError('NOT_FOUND', `المخزن ${e.warehouse_id} مو عندنا`);
   const variantId = e.variant_key.trim() || null;
   if (variantId && !(await tx.itemVariant.findFirst({ where: { id: variantId, itemId: item.id }, select: { id: true } }))) throw new StockError('NOT_FOUND', `اللون أو المقاس ${variantId} مو عندنا`);
-  return { e, evKey, item, variantId };
+  return { e, evKey: ev.key, item, variantId, receivedAt: ev.receivedAt };
 }
 
-/** The order and its line, created the first time an event names them (S14 fills the facts). Ids, a number and a store only. */
-export async function ensureOrder(tx: Prisma.TransactionClient, c: Ctx): Promise<void> {
+/** The order and its line, created the first time an event names them (S14 fills the facts). Ids, a number and a store only. Says whether the line was known. */
+export async function ensureOrder(tx: Prisma.TransactionClient, c: Ctx): Promise<boolean> {
   const { e } = c;
+  const known = !!(await tx.orderLineRef.findUnique({ where: { id: e.order_item_id }, select: { id: true } }));
   await tx.orderRef.upsert({ where: { id: e.order_id }, create: { id: e.order_id, orderNumber: e.order_number ?? null, storeId: e.store_id }, update: {} });
   await tx.orderLineRef.upsert({
     where: { id: e.order_item_id },
     create: { id: e.order_item_id, orderId: e.order_id, itemId: c.item.id, itemVariantId: c.variantId, warehouseId: e.warehouse_id, pieces: e.qty },
     update: {},
   });
+  return known;
 }
 
 /** The counter's own numbers for the row, as its events say them (for the nightly check). Never below zero. */
@@ -91,9 +96,27 @@ export async function stockPair(tx: Prisma.TransactionClient, lot: Pick<ShipLot,
   return [shipped, stock];
 }
 
+/** Units that left before the opening count: a lot with no batch that none will fill (`before-opening.ts`). */
+async function unbookedLot(tx: Prisma.TransactionClient, c: Ctx, qty: Dec): Promise<ShipLot> {
+  const { e } = c;
+  return tx.shipLot.create({
+    data: { orderId: e.order_id, orderItemId: e.order_item_id, itemId: c.item.id, itemVariantId: c.variantId, warehouseId: e.warehouse_id, state: 'SHIPPED', eventKey: c.evKey, batchId: null, qty: fixed(qty, 3), unitCostBase: null, valueBase: '0', beforeOpening: true },
+  });
+}
+
+/**
+ * Units a delivery or a return speaks of that were never seen leaving. A line seen being held was handed over with no waybill: it leaves the shelf now. A line nobody
+ * told us about, in a warehouse that was counted, left before the link was on, so it was not on the shelf at the count: nothing is taken for it.
+ */
+export async function shipLate(tx: Prisma.TransactionClient, c: Ctx, qty: Dec, known: boolean): Promise<ShipLot[]> {
+  if (!known && (await openedAt(tx, c.e.warehouse_id, c.item.id))) return [await unbookedLot(tx, c, qty)];
+  return shipUnits(tx, c, qty, 'ship-late');
+}
+
 /** Units that leave the shelf on an order, oldest batch first, each at its own price. What the ERP does not have becomes a lot with no batch («بانتظار دفعة»). */
 export async function shipUnits(tx: Prisma.TransactionClient, c: Ctx, qty: Dec, tag: string): Promise<ShipLot[]> {
   const { e } = c;
+  if (await inTheCount(tx, e.warehouse_id, c.item.id, c.receivedAt)) return [await unbookedLot(tx, c, qty)];
   const out = await issueFifo(tx, {
     warehouseId: e.warehouse_id, itemId: c.item.id, itemVariantId: c.variantId, qty: qty.toString(), type: 'SHIP', docType: 'ORDER', docId: e.order_id, orderRef: e.order_number ?? null,
     key: `${tag}:${c.evKey}`, allowShort: true, userId: null,
@@ -119,7 +142,7 @@ export async function splitLot(tx: Prisma.TransactionClient, lot: ShipLot, q: De
   const v = takeValue(lot.valueBase, lot.qty, q);
   await tx.shipLot.update({ where: { id: lot.id }, data: { qty: fixed(D(lot.qty).minus(q), 3), valueBase: fixed(D(lot.valueBase).minus(v), 6) } });
   return tx.shipLot.create({
-    data: { orderId: lot.orderId, orderItemId: lot.orderItemId, itemId: lot.itemId, itemVariantId: lot.itemVariantId, warehouseId: lot.warehouseId, batchId: lot.batchId, qty: fixed(q, 3), unitCostBase: lot.unitCostBase, valueBase: fixed(v, 6), state, eventKey: lot.eventKey, ...patch },
+    data: { orderId: lot.orderId, orderItemId: lot.orderItemId, itemId: lot.itemId, itemVariantId: lot.itemVariantId, warehouseId: lot.warehouseId, batchId: lot.batchId, qty: fixed(q, 3), unitCostBase: lot.unitCostBase, valueBase: fixed(v, 6), state, eventKey: lot.eventKey, beforeOpening: lot.beforeOpening, createdAt: lot.createdAt, ...patch },
   });
 }
 

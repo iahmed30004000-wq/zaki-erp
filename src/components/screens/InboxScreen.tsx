@@ -20,6 +20,11 @@ export function InboxScreen({ stopped, pending, done, approve, reject, undo, sto
   const go = (fn: () => Promise<InboxState>) => start(async () => setMsg(await fn()));
   return (
     <>
+      <div className="page-act">
+        {stopped
+          ? <button type="button" className="btn" disabled={busy} onClick={() => go(() => stop(false))}>شغّل التنفيذ</button>
+          : <button type="button" className="btn btn-danger" disabled={busy} onClick={() => go(() => stop(true))}>وقّف التنفيذ</button>}
+      </div>
       {stopped && <p className="err" role="status">التنفيذ موقوف. الاقتراحات بتضل توصل وبتنتظر، وما بيتنفّذ ولا شي.</p>}
       {first ? (
         <section className="card stack-sm" aria-label="اقتراح">
@@ -43,11 +48,6 @@ export function InboxScreen({ stopped, pending, done, approve, reject, undo, sto
       ) : (
         <div className="empty"><b>ما في شي بانتظارك</b><p>لما المساعد يقترح شي بيطلع هون.</p></div>
       )}
-      <div className="btn-row">
-        {stopped
-          ? <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => go(() => stop(false))}>شغّل التنفيذ</button>
-          : <button type="button" className="btn btn-danger" disabled={busy} onClick={() => go(() => stop(true))}>وقّف التنفيذ</button>}
-      </div>
       <button type="button" className="btn btn-ghost" aria-expanded={history} onClick={() => setHistory(!history)}>{history ? 'خبّي اللي انعمل' : 'شو انعمل قبل؟'}</button>
       {history && (
         <div className="card" role="list">

@@ -17,7 +17,6 @@ type Client = PrismaClient | Prisma.TransactionClient;
 
 /** CARRIED: no rate was known for the day, so the last known one of the days before was carried to it («سعر قديم», decision 6 of 26/12). */
 export type RateKind = 'FIXED' | 'AUTO' | 'MANUAL' | 'CARRIED';
-
 export interface RateAnswer {
   code: string;
   day: string;
@@ -25,6 +24,8 @@ export interface RateAnswer {
   kind: RateKind;
   /** For a carried rate: the day it was carried from. */
   from?: string;
+  /** Carried because the owner said «خلّيه ماشي لحد ما أغيّره», not because a day was missed. */
+  held?: boolean;
 }
 
 const kindOf = (k: string): 'AUTO' | 'MANUAL' => (k === 'MANUAL' ? 'MANUAL' : 'AUTO');
@@ -55,6 +56,11 @@ export async function manualOnlyCodes(client: Client): Promise<string[]> {
   return parseList(await getSetting(client, 'rates.manualOnly'));
 }
 
+/** The currencies whose typed rate stays until the next typed one. */
+export async function heldCodes(client: Client): Promise<string[]> {
+  return parseList(await getSetting(client, 'rates.holdTyped'));
+}
+
 /** The currencies the screens show: the base one, the listed ones, and any that already has a rate row. */
 export async function knownCurrencies(client: Client): Promise<string[]> {
   const base = await baseCurrency(client);
@@ -68,9 +74,21 @@ export async function rateFor(client: Client, day: string, rawCode: string): Pro
   const code = normCode(rawCode);
   if (code === (await baseCurrency(client))) return { code, day, rate: new Decimal(1), kind: 'FIXED' };
   const rows = await client.exchangeRate.findMany({ where: { date: dayToDate(day), currencyCode: code } });
-  const pick = rows.find((r) => r.kind === 'MANUAL') ?? rows.find((r) => r.kind === 'AUTO');
+  const typed = rows.find((r) => r.kind === 'MANUAL');
+  if (!typed) {
+    const kept = await held(client, day, code); // before the fetched one: «لحد ما أغيّره» means the typed rate
+    if (kept) return kept;
+  }
+  const pick = typed ?? rows.find((r) => r.kind === 'AUTO');
   if (!pick) return carried(client, day, code);
   return { code, day, rate: D(pick.rate), kind: kindOf(pick.kind) };
+}
+
+/** «خلّيه ماشي لحد ما أغيّره»: the newest typed rate before this day, with no limit of days. Never reaches forward; null when the currency is not held or nothing was typed yet. */
+async function held(client: Client, day: string, code: string): Promise<RateAnswer | null> {
+  if (!(await heldCodes(client)).includes(code)) return null;
+  const r = await client.exchangeRate.findFirst({ where: { currencyCode: code, kind: 'MANUAL', date: { lt: dayToDate(day) } }, orderBy: { date: 'desc' } });
+  return r ? { code, day, rate: D(r.rate), kind: 'CARRIED', from: dateToDay(r.date), held: true } : null;
 }
 
 /**
@@ -78,8 +96,8 @@ export async function rateFor(client: Client, day: string, rawCode: string): Pro
  * `rates.carryMaxDays` days before it (typed
  * before fetched on that day), marked CARRIED with the day it comes from. Nothing is written: every reader (a preview, a check, the posting itself, the
  * statements) gets the same answer for the same day, and a typed or fetched rate for the day wins as soon as it exists (lines already written keep the
- * rate they were written with). Never reaches forward. A working day never carries: a currency typed by hand (`rates.manualOnly`) waits for that
- * day's rate, and a fetched one waits for the fetch (owner, 29/12). Null when the owner's switch is off, the day is a working day, or nothing is close enough.
+ * rate they were written with). Never reaches forward. A working day never carries: a currency typed by hand waits for that day's rate, and a fetched
+ * one waits for the fetch (owner, 29/12) — except a currency the owner holds «لحد ما أغيّره» (`rates.holdTyped`, owner 1/1/2027), read by `held` first. Null when the owner's switch is off, the day is a working day, or nothing is close enough.
  * Lines that wait for a rate are never rated by a carried one (`ledger/rating.ts`).
  */
 async function carried(client: Client, day: string, code: string): Promise<RateAnswer | null> {
@@ -159,13 +177,15 @@ export async function setManualRate(
 export interface RateRow {
   code: string;
   /** The rate that counts on the requested day, or null. */
-  today: { rate: string; kind: RateKind; day: string; from?: string } | null;
+  today: { rate: string; kind: RateKind; day: string; from?: string; held?: boolean } | null;
   /** The newest earlier rate, shown as «أمس» when nothing is known for the requested day. */
   earlier: { rate: string; kind: RateKind; day: string } | null;
   /** An automatic rate older than the stale limit. */
   stale: boolean;
   /** This code is never fetched; only typed. */
   manualOnly: boolean;
+  /** Its typed rate stays until the next typed one. */
+  hold: boolean;
 }
 
 export function daysBetween(from: string, to: string): number {
@@ -178,10 +198,11 @@ export async function rateRows(client: Client, day: string): Promise<RateRow[]> 
   const base = await baseCurrency(client);
   const stale = await getSetting(client, 'rates.staleDays');
   const manualOnly = await manualOnlyCodes(client);
+  const hold = await heldCodes(client);
   const rows: RateRow[] = [];
   for (const code of codes) {
     if (code === base) {
-      rows.push({ code, today: { rate: '1', kind: 'FIXED', day }, earlier: null, stale: false, manualOnly: false });
+      rows.push({ code, today: { rate: '1', kind: 'FIXED', day }, earlier: null, stale: false, manualOnly: false, hold: false });
       continue;
     }
     const now = await rateFor(client, day, code);
@@ -191,9 +212,9 @@ export async function rateRows(client: Client, day: string): Promise<RateRow[]> 
       const p = prev.find((r) => r.kind === 'MANUAL') ?? prev[0];
       if (p) earlier = { rate: D(p.rate).toString(), kind: kindOf(p.kind), day: dateToDay(p.date) };
     }
-    const shown = now ? { rate: now.rate.toString(), kind: now.kind, day, ...(now.from ? { from: now.from } : {}) } : null;
+    const shown = now ? { rate: now.rate.toString(), kind: now.kind, day, ...(now.from ? { from: now.from } : {}), ...(now.held ? { held: true } : {}) } : null;
     const isStale = !!earlier && earlier.kind === 'AUTO' && daysBetween(earlier.day, day) > stale;
-    rows.push({ code, today: shown, earlier, stale: isStale, manualOnly: manualOnly.includes(code) });
+    rows.push({ code, today: shown, earlier, stale: isStale, manualOnly: manualOnly.includes(code), hold: hold.includes(code) });
   }
   return rows;
 }

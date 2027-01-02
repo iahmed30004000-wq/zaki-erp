@@ -31,9 +31,9 @@ export function WalletPanel({ wallet, stores, countries, today, canManage, canMo
   const activeFilters = Object.values(filters).filter(Boolean).length;
   return (
     <>
-      <div className="btn-row">
+      <div className="page-act">
         {canMove && wallet.isActive && <button type="button" className="btn btn-primary" onClick={() => setSheet('move')}>حركة جديدة</button>}
-        <button type="button" className="btn" onClick={() => setSheet('filters')}>فلاتر ({activeFilters})</button>
+        <button type="button" className="btn" onClick={() => setSheet('filters')}>فلاتر{activeFilters ? ` (${activeFilters})` : ''}</button>
         {canManage && <button type="button" className="btn" onClick={() => setSheet('edit')}>عدّل</button>}
         {canCount && <button type="button" className="btn" onClick={() => setSheet('opening')}>رصيد افتتاحي</button>}
       </div>

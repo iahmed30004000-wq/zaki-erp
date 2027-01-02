@@ -24,8 +24,8 @@ export default async function DamagePage({ searchParams }: { searchParams: Promi
         <h1>الإتلاف</h1>
         <p>أي قطعة طلعت من المخزون بغير بيع بتنكتب هون، وشخص ثاني بيعتمدها. لحد ما تنعتمد القطع محجوزة.</p>
       </div>
-      {me.permissions.has('damage.request') && <div className="btn-row"><Link className="btn btn-primary" href="/stock/damage/new">بلّغ عن إتلاف</Link></div>}
-      <div className="chips" role="group" aria-label="الحالة">{tab('/stock/damage', 'بانتظار الاعتماد', !old)}{tab('/stock/damage?tab=old', 'القديمة', old)}</div>
+      {me.permissions.has('damage.request') && <div className="page-act"><Link className="btn btn-primary" href="/stock/damage/new">بلّغ عن إتلاف</Link></div>}
+      <div className="chips tabs" role="group" aria-label="الحالة">{tab('/stock/damage', 'بانتظار الاعتماد', !old)}{tab('/stock/damage?tab=old', 'القديمة', old)}</div>
       <DamageScreen
         rows={rows}
         old={old}

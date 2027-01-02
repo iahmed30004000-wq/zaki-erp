@@ -38,10 +38,10 @@ export interface RealProfit {
   needsRate: UnratedNote | null;
 }
 
-const EQUITY = ['EQUITY_OPENING', 'EQUITY_PARTNER'];
+export const EQUITY = ['EQUITY_OPENING', 'EQUITY_PARTNER'];
 const STOCKISH = ['STOCK_FINISHED', 'STOCK_MATERIALS', 'WIP', 'TRANSIT'];
 const RECEIVABLES = ['RECEIVABLE_COURIER', 'RECEIVABLE_COMPENSATION'];
-const RESULT = ['INCOME_SALES', 'INCOME_OTHER', 'COGS', 'EXPENSE', 'LOSS_DAMAGE', 'SHIPPED_OUT'];
+export const RESULT = ['INCOME_SALES', 'INCOME_OTHER', 'COGS', 'EXPENSE', 'LOSS_DAMAGE', 'SHIPPED_OUT'];
 
 const entryIn = (p: Period, noEquity: boolean): Prisma.JournalEntryWhereInput => ({
   occurredOn: { gte: dayToDate(p.from), lte: dayToDate(p.to) },

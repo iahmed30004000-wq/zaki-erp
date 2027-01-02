@@ -10,8 +10,8 @@ import { NAV_GROUPS, NAV_ITEMS } from '@/core/layout/registry';
 const group = (id: string) => NAV_ITEMS.find((n) => n.id === id)?.group;
 
 describe('the menu follows the plan', () => {
-  it('the groups, in the plan’s order, then «أنا»', () => {
-    expect(NAV_GROUPS.map((g) => g.label)).toEqual(['الرئيسية', 'المخزون', 'المال', 'التحليلات', 'الذكاء', 'الإدارة العامة', 'الربط', 'الإدارة', 'أنا']);
+  it('the groups, in the plan’s order, then «أنا», then «تعرّف أكتر» (owner, 1/1)', () => {
+    expect(NAV_GROUPS.map((g) => g.label)).toEqual(['الرئيسية', 'المخزون', 'المال', 'التحليلات', 'الذكاء', 'الإدارة العامة', 'الربط', 'الإدارة', 'أنا', 'تعرّف أكتر']);
   });
 
   it('every line is in a group that exists, and no group is empty', () => {
@@ -56,6 +56,9 @@ describe('the menu follows the plan', () => {
   it('every icon is one the kit draws', () => {
     const svg = readFileSync(join(process.cwd(), 'packages/zaki-ui/icons.svg'), 'utf8');
     for (const n of NAV_ITEMS) expect(svg.includes(`id="zk-${n.icon}"`), `${n.id}: ${n.icon}`).toBe(true);
+    // the rail's section pictures (29/12): each exists, and no two sections share one
+    for (const g of NAV_GROUPS) expect(svg.includes(`id="zk-${g.icon}"`), `${g.key}: ${g.icon}`).toBe(true);
+    expect(new Set(NAV_GROUPS.map((g) => g.icon)).size).toBe(NAV_GROUPS.length);
   });
 
   it('no two lines of one group share an icon', () => {

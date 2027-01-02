@@ -4,6 +4,8 @@ export const LIMITS = {
   smallNumbers: 3,
   cardsAboveFold: 4,
   cardsPerScreen: 5,
+  /** The home only (owner, 1/1: the dashboard look he chose): the blocks it may hold. Every other screen keeps the five above. */
+  homeBlocks: 10,
   tableColumnsDesktop: 5,
   filterChips: 2,
   filledButtonsPerScreen: 1,

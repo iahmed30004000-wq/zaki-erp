@@ -21,6 +21,7 @@ import { assertAmount, assertRealDay, momentInZone } from '../wallets/dates';
 import { type CostLineInput, checkOpeningLine, postCostLineMayBeUnrated, postOpeningCostLine } from './cost-lines';
 import { StockError } from './errors';
 import { afterReceipt } from './mirror/after';
+import { settleEarlierLots } from './mirror/before-opening';
 import { writeMove } from './moves';
 
 type Client = PrismaClient | Prisma.TransactionClient;
@@ -123,6 +124,8 @@ export function receiveBatch(client: Client, input: ReceiveInput, userId: string
       if (mixed) throw new StockError('BAD_INPUT', mixed);
     }
     const at = await momentOf(tx, c.day);
+    // the first goods of this item here, as an opening: what shipped before today is not on the shelf that is being entered
+    if (input.opening && !(await tx.batch.findFirst({ where: { warehouseId: c.wh.id, itemId: c.item.id }, select: { id: true } }))) await settleEarlierLots(tx, { warehouseId: c.wh.id, itemId: c.item.id, until: new Date() });
     const [{ n }] = await tx.$queryRaw<{ n: bigint }[]>`SELECT nextval('batch_number_seq') AS n`;
     const number = `${await getSetting(tx, 'stock.batchPrefix')}${String(n).padStart(6, '0')}`;
     const id = randomUUID();

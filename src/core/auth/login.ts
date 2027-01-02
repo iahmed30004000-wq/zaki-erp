@@ -37,14 +37,15 @@ export async function attemptLogin(client: PrismaClient, input: LoginInput, now:
   const lockSeconds = await getSetting(client, 'auth.lockSeconds');
 
   const fail = async (reason: 'bad' | 'badcode'): Promise<LoginResult> => {
-    const failed = user.failedLogins + 1;
+    // Counted by the database in one step: tries sent at the same moment each count (a count read first and written
+    // back let two of them write the same number, so many tries at once never locked).
+    const { failedLogins: failed } = await client.user.update({ where: { id: user.id }, data: { failedLogins: { increment: 1 } }, select: { failedLogins: true } });
     if (failed >= maxFailures) {
       const until = new Date(now.getTime() + lockSeconds * 1000);
       await client.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: until } });
       await audit(client, { userId: user.id, action: 'auth.locked', entity: 'User', entityId: user.id });
       return { ok: false, reason: 'locked', seconds: lockSeconds };
     }
-    await client.user.update({ where: { id: user.id }, data: { failedLogins: failed } });
     return { ok: false, reason };
   };
 

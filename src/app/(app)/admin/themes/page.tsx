@@ -5,7 +5,7 @@ import { db } from '@/core/db';
 import { themeFor } from '@/core/layout/theme';
 import { chooseMyTheme, chooseRoleTheme } from './actions';
 
-// Clarity check. Seen first: الثيمات الخمسة عشر وعلامة على اللي مستعمله · Behind a tap: ثيم افتراضي لكل دور (للمالك).
+// Clarity check. Seen first: الثيمات النهارية وعلامة على اللي مستعمله · Behind a tap: ثيم افتراضي لكل دور (للمالك).
 export default async function ThemesPage({ searchParams }: { searchParams: Promise<{ r?: string }> }) {
   const user = await requireUser();
   const mine = await themeFor(db, user);
@@ -17,7 +17,7 @@ export default async function ThemesPage({ searchParams }: { searchParams: Promi
     <div className="page">
       <div className="page-head">
         <h1>الثيمات</h1>
-        <p>اختار الشكل اللي بيريّح عينك. «تلقائي» بيتبع جهازك: غامق بالليل وفاتح بالنهار.</p>
+        <p>اختار اللون اللي بيريّح عينك. كل الثيمات نهارية وفاتحة.</p>
       </div>
       <section className="card">
         <h2>ثيمي</h2>
@@ -27,7 +27,7 @@ export default async function ThemesPage({ searchParams }: { searchParams: Promi
         <section className="card">
           <h2>الثيم الافتراضي للدور</h2>
           <p className="note">بيبلّش فيه أي حدا من هالدور ما اختار ثيم لحاله.</p>
-          <div className="chips" role="tablist" aria-label="الدور">
+          <div className="chips tabs" role="tablist" aria-label="الدور">
             {roles.map((x) => (
               <Link key={x.id} className="chipbtn" role="tab" aria-selected={x.id === role.id} href={`/admin/themes?r=${x.id}`}>{x.name}</Link>
             ))}

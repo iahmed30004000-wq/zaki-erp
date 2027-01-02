@@ -31,10 +31,11 @@ export function AdsScreen(p: {
   const close = () => setSheet(null);
   return (
     <>
+      {p.tab === 'pending' && p.canApprove && <div className="page-act"><button type="button" className="btn" onClick={() => setSheet({ kind: 'manual' })}>صرف بإيدي</button></div>}
       {p.tab === 'pending' && <Pending {...p} open={setSheet} />}
       {p.tab === 'topups' && (
         <>
-          {p.canTopUp && <div className="btn-row"><button type="button" className="btn" onClick={() => setSheet({ kind: 'topup' })}>شحن جديد</button></div>}
+          {p.canTopUp && <div className="page-act"><button type="button" className="btn" onClick={() => setSheet({ kind: 'topup' })}>شحن جديد</button></div>}
           {p.topups.length === 0 ? (
             <div className="empty"><h2>ما في شحن لسا</h2><p>أول ما تشحن حساب إعلانات بيظهر هون مع عمولته.</p></div>
           ) : (
@@ -70,13 +71,12 @@ export function AdsScreen(p: {
   );
 }
 
-function Pending(p: { days: AdDay[]; canApprove: boolean; actions: { approve: Act }; open: (s: { kind: 'manual' } | { kind: 'reject'; row: AdRow } | { kind: 'product'; row: AdRow } | { kind: 'account'; row: AdRow }) => void }) {
+function Pending(p: { days: AdDay[]; canApprove: boolean; actions: { approve: Act }; open: (s: { kind: 'reject'; row: AdRow } | { kind: 'product'; row: AdRow } | { kind: 'account'; row: AdRow }) => void }) {
   const [state, act, busy] = useActionState<AdsState, FormData>(p.actions.approve, {});
   const all = p.days.flatMap((d) => d.rows);
   if (all.length === 0) {
     return (
       <>
-        {p.canApprove && <div className="btn-row"><button type="button" className="btn" onClick={() => p.open({ kind: 'manual' })}>صرف بإيدي</button></div>}
         <div className="empty"><h2>ما في صرف بانتظارك</h2><p>صرف كل يوم بيجي من نظام الطلبات الصبح، وبيستنى موافقتك هون.</p></div>
       </>
     );
@@ -88,7 +88,6 @@ function Pending(p: { days: AdDay[]; canApprove: boolean; actions: { approve: Ac
         <div className="btn-row">
           <button className="btn btn-primary" type="submit" name="intent" value="all" disabled={busy}>{busy ? 'لحظة…' : 'اعتمد الكل'}</button>
           <button className="btn" type="submit" name="intent" value="pick" disabled={busy}>اعتمد المحدد</button>
-          <button type="button" className="btn btn-ghost" onClick={() => p.open({ kind: 'manual' })}>صرف بإيدي</button>
         </div>
       )}
       {state.error && <p className="err" role="alert">{state.error}</p>}

@@ -9,7 +9,7 @@ import { afterChange } from './after';
 import { contextOf, ensureOrder, mirrorCounter, shipUnits } from './common';
 
 export async function onShipped(tx: Prisma.TransactionClient, ev: HandlerInput): Promise<void> {
-  const c = await contextOf(tx, ev.data, ev.key);
+  const c = await contextOf(tx, ev);
   await ensureOrder(tx, c);
   await mirrorCounter(tx, c, { reserved: -c.e.qty, shipped: c.e.qty });
   if (await tx.shipLot.findFirst({ where: { eventKey: c.evKey, orderItemId: c.e.order_item_id }, select: { id: true } })) return;

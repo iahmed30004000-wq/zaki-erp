@@ -51,8 +51,8 @@ describe('the registry of what can be arranged', () => {
   });
 
   it('a person sees only the lines their keys allow — arranging starts from that', () => {
-    expect(ids(visibleNav(new Set()))).toEqual(['mine', 'security', 'themes']);
-    expect(ids(visibleNav(new Set(['users.manage', 'dashboard.view'])))).toEqual(['home', 'mine', 'security', 'users', 'themes']);
+    expect(ids(visibleNav(new Set()))).toEqual(['mine', 'security', 'themes', 'learn']);
+    expect(ids(visibleNav(new Set(['users.manage', 'dashboard.view'])))).toEqual(['home', 'mine', 'security', 'users', 'themes', 'learn']);
   });
 
   it('every surface has entries with unique ids', () => {

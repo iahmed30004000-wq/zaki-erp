@@ -51,12 +51,13 @@ describe.runIf(hasDb)('«سعر قديم»: the last known rate is read for a da
     // 2026-11-09 is a Monday: JOD has no rate that day and is refused (or waits), even with Saturday's rate two days before
     expect(await rateFor(c(), '2026-11-09', 'JOD')).toBeNull();
     expect(await code(tx((t) => post(t, entry('mon-1', '2026-11-09'))))).toBe('RATE_REQUIRED');
-    await setManualRate(c(), { day: '2026-11-05', code: 'SYP', rate: '0.0001', userId: null });
-    await setManualRate(c(), { day: '2026-11-08', code: 'SYP', rate: '0.0001', userId: null }); // Sunday, a working day, one day before: still no carry
-    const { entry: waits } = await tx((t) => post(t, { ...entry('syp-mon', '2026-11-09', 'SYP'), allowUnrated: true }));
+    // a currency typed by hand that the owner does NOT hold «لحد ما أغيّره» (1/1/2027 holds SYP and USDT): it waits on a working day
+    await setManualRate(c(), { day: '2026-11-05', code: 'TRY', rate: '0.0001', userId: null });
+    await setManualRate(c(), { day: '2026-11-08', code: 'TRY', rate: '0.0001', userId: null }); // Sunday, a working day, one day before: still no carry
+    const { entry: waits } = await tx((t) => post(t, { ...entry('try-mon', '2026-11-09', 'TRY'), allowUnrated: true }));
     expect(waits.lines.every((l) => l.rate === null)).toBe(true);
-    // Friday is a day off (the owner's sample week): the same pound takes Thursday's rate
-    expect((await rateFor(c(), '2026-11-06', 'SYP'))?.kind).toBe('CARRIED');
+    // Friday is a day off (the owner's sample week): the same currency takes Thursday's rate
+    expect((await rateFor(c(), '2026-11-06', 'TRY'))?.kind).toBe('CARRIED');
     // a public holiday the owner typed counts like the weekend
     await setSetting(c(), 'rates.holidays', '2026-11-09', null);
     try {
@@ -89,6 +90,22 @@ describe.runIf(hasDb)('«سعر قديم»: the last known rate is read for a da
   it('never reaches forward', async () => {
     await setManualRate(c(), { day: '2026-09-10', code: 'GBP', rate: '1.3', userId: null });
     expect(await code(tx((t) => post(t, entry('fwd-1', '2026-09-09', 'GBP'))))).toBe('RATE_REQUIRED');
+  });
+
+  it('«خلّيه ماشي لحد ما أغيّره»: a held typed rate has no limit of days, beats the fetched one, never reaches back, and ends when it is unticked', async () => {
+    await setManualRate(c(), { day: '2026-03-01', code: 'SYP', rate: '0.00658', userId: null }); // held by default, as USDT is
+    const r = await rateFor(c(), '2026-07-20', 'SYP');
+    expect([r?.kind, r?.from, r?.held, r?.rate.toString()]).toEqual(['CARRIED', '2026-03-01', true, '0.00658']);
+    expect(await rateFor(c(), '2026-02-28', 'SYP')).toBeNull();
+    expect(await code(tx((t) => post(t, entry('held-1', '2026-07-20', 'SYP'))))).toBeNull();
+    const row = (await rateRows(c(), '2026-07-20')).find((x) => x.code === 'SYP');
+    expect([row?.today?.held, row?.hold]).toEqual([true, true]);
+    await c().exchangeRate.create({ data: { date: new Date('2026-07-20T00:00:00Z'), currencyCode: 'SYP', kind: 'AUTO', rate: '0.0082', source: 'auto' } });
+    expect((await rateFor(c(), '2026-07-20', 'SYP'))?.rate.toString()).toBe('0.00658');
+    await setManualRate(c(), { day: '2026-07-20', code: 'SYP', rate: '0.0065', userId: null });
+    expect((await rateFor(c(), '2026-07-25', 'SYP'))?.rate.toString()).toBe('0.0065');
+    await setSetting(c(), 'rates.holdTyped', '', null);
+    expect(await rateFor(c(), '2026-07-25', 'SYP')).toBeNull();
   });
 
   it('a line that waits for a rate is never rated by a carried one; a typed rate rates it', async () => {

@@ -14,11 +14,13 @@ export interface HistoryRow {
 const kindWord = (k: HistoryRow['kind']) => (k === 'MANUAL' ? 'يدوي' : k === 'FIXED' ? 'ثابت' : 'تلقائي');
 
 /** «عدّل سعر اليوم» / «اكتب السعر»: one number for one day; the past days are behind it. */
-export function RateEditButton({ code, day, current, label, history, save }: {
+export function RateEditButton({ code, day, current, label, hold, history, save }: {
   code: string;
   day: string;
   current: string;
   label: string;
+  /** «خلّي هالسعر ماشي لحد ما أغيّره» is on for this currency. */
+  hold: boolean;
   history: HistoryRow[];
   save: Act;
 }) {
@@ -28,7 +30,7 @@ export function RateEditButton({ code, day, current, label, history, save }: {
       <button type="button" className="btn" onClick={() => setOpen(true)}>{label}</button>
       {open && (
         <Sheet title={`سعر ${code} لليوم`} onClose={() => setOpen(false)}>
-          <RateForm code={code} day={day} current={current} save={save} done={() => setOpen(false)} />
+          <RateForm code={code} day={day} current={current} hold={hold} save={save} done={() => setOpen(false)} />
           {history.length > 0 && (
             <div className="split">
               <h3 className="subhead">الأيام اللي فاتت</h3>
@@ -47,7 +49,7 @@ export function RateEditButton({ code, day, current, label, history, save }: {
   );
 }
 
-function RateForm({ code, day, current, save, done }: { code: string; day: string; current: string; save: Act; done: () => void }) {
+function RateForm({ code, day, current, hold, save, done }: { code: string; day: string; current: string; hold: boolean; save: Act; done: () => void }) {
   const [state, action, pending] = useActionState<RateState, FormData>(async (p, fd) => {
     const r = await save(p, fd);
     if (r.ok && !r.note) done(); // a note (what the new rate finished) stays on screen until it is read
@@ -64,6 +66,10 @@ function RateForm({ code, day, current, save, done }: { code: string; day: strin
         <label htmlFor={`r-rate-${code}`}>كم بتسوى وحدة وحدة من {code} بعملة الأساس؟</label>
         <input id={`r-rate-${code}`} name="rate" className="input" inputMode="decimal" defaultValue={current} required dir="ltr" autoComplete="off" />
       </div>
+      <label className="hrow">
+        <input type="checkbox" name="hold" defaultChecked={hold} />
+        <span>خلّي هالسعر ماشي لحد ما أغيّره</span>
+      </label>
       <p className="note">السعر اللي بتكتبه بيمشي على هاليوم وبيغلب السعر التلقائي. القيود اللي انسجلت قبل ما بتتغيّر.</p>
       {state.error && <p className="err" role="alert">{state.error}</p>}
       {state.confirm && (

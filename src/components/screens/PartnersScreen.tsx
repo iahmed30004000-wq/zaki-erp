@@ -33,7 +33,7 @@ export function PartnersScreen({ statement, moves, wallets, stores, today, canMa
   const hasBroken = brokenAll !== null && !/^-?0(\.0+)?$/.test(brokenAll);
   return (
     <>
-      <div className="btn-row">
+      <div className="page-act">
         {canDraw && active.length > 0 && <button type="button" className="btn btn-primary" onClick={() => setSheet('move')}>سحب جديد</button>}
         {canManage && <button type="button" className="btn" onClick={() => setSheet('shares')}>{statement.lines.length === 0 ? 'أضف الشركاء' : 'عدّل الشركاء'}</button>}
       </div>

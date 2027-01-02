@@ -20,6 +20,7 @@ export function ProvidersScreen({ rows, kinds, save, move, test }: {
   const [edit, setEdit] = useState<ProviderRow | 'new' | null>(null);
   return (
     <>
+      <div className="page-act"><button type="button" className="btn btn-primary" onClick={() => setEdit('new')}>مزوّد جديد</button></div>
       {rows.length === 0 ? (
         <div className="empty"><b>ما في مزوّد مربوط</b><p>الأرقام والشرح شغّالين عادي. اربط مزوّد إذا بدك تسأل بكلامك.</p></div>
       ) : (
@@ -27,7 +28,6 @@ export function ProvidersScreen({ rows, kinds, save, move, test }: {
           {rows.map((r, i) => <Row key={r.id} r={r} first={i === 0} last={i === rows.length - 1} move={move} test={test} onEdit={() => setEdit(r)} />)}
         </div>
       )}
-      <div className="btn-row"><button type="button" className="btn btn-primary" onClick={() => setEdit('new')}>مزوّد جديد</button></div>
       {edit && (
         <Sheet title={edit === 'new' ? 'مزوّد جديد' : 'عدّل المزوّد'} onClose={() => setEdit(null)}>
           <Form row={edit === 'new' ? null : edit} kinds={kinds} save={save} onDone={() => setEdit(null)} />

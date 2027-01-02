@@ -18,6 +18,7 @@ export function TokensScreen({ rows, scopes, systems, canCosts, create, revoke }
   const [sheet, setSheet] = useState(false);
   return (
     <>
+      <div className="page-act"><button type="button" className="btn btn-primary" onClick={() => setSheet(true)}>مفتاح جديد</button></div>
       {rows.length === 0 ? (
         <div className="empty"><p>لسا ما عملت أي مفتاح.</p><p className="note">اعمل مفتاح لكل نظام لحاله، وإذا بدك توقف نظام الغي مفتاحه بس.</p></div>
       ) : (
@@ -25,7 +26,6 @@ export function TokensScreen({ rows, scopes, systems, canCosts, create, revoke }
           {rows.map((r) => <Row key={r.id} r={r} revoke={revoke} />)}
         </div>
       )}
-      <div className="btn-row"><button type="button" className="btn btn-primary" onClick={() => setSheet(true)}>مفتاح جديد</button></div>
       {sheet && (
         <Sheet title="مفتاح جديد" onClose={() => setSheet(false)}>
           <NewKey scopes={scopes} systems={systems} canCosts={canCosts} create={create} onClose={() => setSheet(false)} />

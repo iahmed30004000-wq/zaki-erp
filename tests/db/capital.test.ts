@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { capitalOf, explainCapital } from '@/core/capital/capital';
 import { drillOf } from '@/core/capital/drill';
 import { changeSince, checkIntegrity, openAlert, runIntegrity, takeSnapshot } from '@/core/capital/snapshot';
+import { createExpense } from '@/core/expenses/expenses';
+import { expensesByType, homeFigures, rangeOf } from '@/core/home/dashboard';
 import { defaultUnitId } from '@/core/items/items';
 import { ledgerIsBalanced } from '@/core/ledger/balance';
 import { post } from '@/core/ledger/post';
@@ -255,5 +257,31 @@ describe.runIf(hasDb)('capital and profit on a seeded book (real Postgres)', () 
     const s = await statementOf(c(), p.real);
     expect(s.profitKnown).toBe(true);
     expect(s.lines[0]!.entitlement).toBe(D(p.real).isNegative() ? '0.00' : D(p.real).toFixed(2));
+  });
+
+  it('the home reads the same book: its profit is the profit screen’s, its days add up to it, and the expenses by type add up to the expenses', async () => {
+    // three kinds of expense, so the breakdown has more kinds than it shows by name
+    for (const [name, amount, on] of [['نوع تجريبي 1', '30', today], ['نوع تجريبي 2', '20', yesterday], ['نوع تجريبي 3', '5', today]] as const) {
+      const type = (await c().expenseType.create({ data: { name, group: 'عام', defaultLevel: 'GENERAL', defaultSplit: 'EQUAL' } })).id;
+      await createExpense(c(), { expenseTypeId: type, amount, walletId: usd, level: 'GENERAL', method: 'EQUAL', day: on }, user);
+    }
+    const add = (v: string[]) => v.reduce((a, x) => a.plus(D(x)), D('0')).toFixed(3);
+    for (const key of ['7d', '30d', '90d', '12m'] as const) {
+      const r = rangeOf(key, today);
+      const f = await homeFigures(c(), r);
+      const p = await realProfit(c(), r.now);
+      expect(f.profit.now, key).toBe(p.real);
+      expect(f.profit.before, key).toBe((await realProfit(c(), r.before)).real);
+      for (const x of [f.sales, f.expenses, f.profit]) expect(add(x.days), key).toBe(x.now);
+      expect(add(f.chart.map((x) => x.before)), key).toBe(f.sales.before);
+      expect(add((await expensesByType(c(), r.now, 2)).map((x) => x.amount)), key).toBe(f.expenses.now);
+    }
+    // the book above sold something and paid something: the test is not comparing zeros
+    const all = await homeFigures(c(), rangeOf('12m', today));
+    expect(D(all.sales.now).greaterThan(D('0'))).toBe(true);
+    expect(D(all.expenses.now).greaterThanOrEqualTo(D('55'))).toBe(true);
+    const byType = await expensesByType(c(), rangeOf('7d', today).now, 2);
+    // two lines: the biggest by its name, and the other two in one line
+    expect(byType.map((x) => [x.label, x.amount])).toEqual([['نوع تجريبي 1', '30.000'], [expect.any(String), '25.000']]);
   });
 });

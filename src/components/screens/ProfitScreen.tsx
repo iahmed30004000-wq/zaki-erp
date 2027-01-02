@@ -31,19 +31,21 @@ export function ProfitScreen(p: {
         <h1>الأرباح</h1>
         <p>الربح الحقيقي = ربح الكاش + فرق المخزون + فرق المستحقات. البضاعة اللي اشتريتها وما انباعت مش خسارة، بتضل مخزون.</p>
       </div>
-      <div className="chips" role="group" aria-label="المدة">
-        {KEYS.map((k) => <Link key={k} className="chipbtn" aria-pressed={p.periodKey === k} href={href(q({ p: k, from: '', to: '' }))}>{PERIOD_LABELS[k]}</Link>)}
+      <div className="tools">
+        <div className="chips tabs" role="group" aria-label="المدة">
+          {KEYS.map((k) => <Link key={k} className="chipbtn" aria-pressed={p.periodKey === k} href={href(q({ p: k, from: '', to: '' }))}>{PERIOD_LABELS[k]}</Link>)}
+        </div>
+        <details className="filters" open={p.periodKey === 'custom'}>
+          <summary>{PERIOD_LABELS.custom}</summary>
+          <form method="get" action="/money/profit" className="stack">
+            <input type="hidden" name="p" value="custom" />
+            <input type="hidden" name="by" value={p.by} />
+            <div className="field"><label htmlFor="pf-from">من</label><input id="pf-from" className="input" type="date" name="from" defaultValue={p.period.from === '1970-01-01' ? '' : p.period.from} required /></div>
+            <div className="field"><label htmlFor="pf-to">لحد</label><input id="pf-to" className="input" type="date" name="to" defaultValue={p.period.to} required /></div>
+            <div className="btn-row"><button type="submit" className="btn">اعرض</button></div>
+          </form>
+        </details>
       </div>
-      <details className="note" open={p.periodKey === 'custom'}>
-        <summary className="hrow">{PERIOD_LABELS.custom}</summary>
-        <form method="get" action="/money/profit" className="stack">
-          <input type="hidden" name="p" value="custom" />
-          <input type="hidden" name="by" value={p.by} />
-          <div className="field"><label htmlFor="pf-from">من</label><input id="pf-from" className="input" type="date" name="from" defaultValue={p.period.from === '1970-01-01' ? '' : p.period.from} required /></div>
-          <div className="field"><label htmlFor="pf-to">لحد</label><input id="pf-to" className="input" type="date" name="to" defaultValue={p.period.to} required /></div>
-          <div className="btn-row"><button type="submit" className="btn">اعرض</button></div>
-        </form>
-      </details>
 
       <section className="card hero" aria-label="الربح الحقيقي">
         <span className="note">الربح الحقيقي · {ltr(p.period.from === '1970-01-01' ? 'من البداية' : p.period.from)} {p.period.from === '1970-01-01' ? null : <>← {ltr(p.period.to)}</>}</span>
@@ -63,7 +65,7 @@ export function ProfitScreen(p: {
         {fig(p.real.fx) !== '0' && <p className="note">فرق الصرف بالمدة {ltr(fig(p.real.fx))} — لحاله، ما دخل بالربح.</p>}
       </section>
 
-      <div className="chips" role="group" aria-label="حسب">
+      <div className="chips tabs" role="group" aria-label="حسب">
         {(['STORE', 'ITEM', 'COUNTRY'] as NodeKind[]).map((k) => <Link key={k} className="chipbtn" aria-pressed={p.by === k} href={href(q({ by: k }))}>حسب {NODE_LABELS[k]}</Link>)}
       </div>
       {p.nodes.rows.length === 0 && !p.nodes.rest ? (

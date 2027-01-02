@@ -17,6 +17,8 @@ describe.runIf(hasDb)('a saved night does not change when a rate is typed later 
   let h: NonNullable<Awaited<ReturnType<typeof makeDb>>>;
   let today = '', syp = '', usd = '', country = '';
   const c = () => h.client;
+  /** `n` days after today (YYYY-MM-DD). */
+  const plus = (n: number) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
   beforeAll(async () => {
     h = (await makeDb())!;
@@ -26,8 +28,6 @@ describe.runIf(hasDb)('a saved night does not change when a rate is typed later 
     usd = (await createWallet(c(), { name: 'دولار الختم', currencyCode: 'USD', kind: 'BANK', countryId: country, storeIds: [] }, 'u')).id;
   }, 60_000);
   afterAll(async () => h?.drop());
-  /** A day counted from today, so no night ever lands on a day an earlier test already saved (the days used to be fixed, and failed on the day they named). */
-  const after = (n: number) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
   it('rating a line after the night leaves the night true; the stamp is the database\'s and cannot be written by hand', async () => {
     const posted = await c().$transaction((tx) => post(tx, { key: 'ra-1', occurredOn: today, docType: 'TEST', docId: 'ra1', allowUnrated: true, lines: [{ account: 'EXPENSE', amount: '1000', currencyCode: 'SYP' }, { account: 'WALLET', amount: '-1000', currencyCode: 'SYP', walletId: syp, countryId: country }] }));
@@ -59,7 +59,8 @@ describe.runIf(hasDb)('a saved night does not change when a rate is typed later 
     const posted = await c().$transaction((tx) => post(tx, { key: 'ra-4', occurredOn: '2026-11-23', docType: 'TEST', docId: 'ra4', allowUnrated: true, lines: [{ account: 'EXPENSE', amount: '700', currencyCode: 'SYP' }, { account: 'WALLET', amount: '-700', currencyCode: 'SYP', walletId: syp, countryId: country }] }));
     await setManualRate(c(), { day: '2026-11-23', code: 'SYP', rate: '0.002', userId: null });
     await rateWaiting(c(), { code: 'SYP', day: '2026-11-23' });
-    const night = await takeSnapshot(c(), after(1)); // never today: the first test already saved today's night, a day has one night, and the proof reads the newest
+    // nights AFTER today's (the first test took today's): fixed dates caught up with the calendar on 29/12 and the night came back as today's own
+    const night = await takeSnapshot(c(), plus(30));
     const proof = await checkIntegrity(c());
     expect(proof.problems).toEqual([]);
     expect(proof.figures.recomputedLedger).toBe(proof.figures.snapshotLedger);
@@ -69,15 +70,15 @@ describe.runIf(hasDb)('a saved night does not change when a rate is typed later 
     const held = new Promise<void>((r) => (release = r));
     const holder = c().$transaction(async (tx) => { await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('rating-pass'))`; await held; }, { timeout: 30_000 });
     await new Promise((r) => setTimeout(r, 200));
-    await expect(takeSnapshot(c(), after(2), { tries: 2, waitMs: 20 })).rejects.toThrow(/شغّال/);
+    await expect(takeSnapshot(c(), plus(32), { tries: 2, waitMs: 20 })).rejects.toThrow(/شغّال/);
     release();
     await holder;
-    expect((await takeSnapshot(c(), after(2))).day.toISOString().slice(0, 10)).toBe(after(2));
+    expect((await takeSnapshot(c(), plus(32))).day.toISOString().slice(0, 10)).toBe(plus(32));
   });
 
   it('a line cannot be INSERTED with a stamp — a balanced pair slipped into an old night is still caught by the proof', async () => {
     const posted = await c().$transaction((tx) => post(tx, { key: 'ra-3', occurredOn: '2026-11-21', docType: 'TEST', docId: 'ra3', lines: [{ account: 'EXPENSE', amount: '10', currencyCode: 'USD' }, { account: 'WALLET', amount: '-10', currencyCode: 'USD', walletId: usd }] }));
-    await takeSnapshot(c(), after(10)); // later than the other nights: the proof reads the newest
+    await takeSnapshot(c(), plus(37)); // later than the other nights: the proof reads the newest
     expect((await checkIntegrity(c())).problems).toEqual([]);
     const eid = posted.entry.id;
     // the forged stamp is refused outright

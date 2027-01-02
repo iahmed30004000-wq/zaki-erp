@@ -8,9 +8,10 @@ import { isTest, read, walk } from '../helpers/files';
  * Never raise these numbers: add a class to `globals.css` instead.
  */
 const ALLOWED: Record<string, { max: number; why: string }> = {
-  'src/components/screens/ThemePicker.tsx': { max: 6, why: 'each theme’s swatch is drawn in that theme’s own colours' },
+  'src/components/screens/ThemePicker.tsx': { max: 4, why: 'each theme’s swatch is drawn in that theme’s own colours' },
   'src/components/screens/AnalyticsFrame.tsx': { max: 1, why: 'a bar’s width is its figure' },
   'src/components/screens/RecipeBuilder.tsx': { max: 1, why: 'the dragged line follows the finger' },
+  'src/components/screens/SalesChart.tsx': { max: 1, why: 'the tooltip stands where the finger is' },
   'src/components/ui/ProductTile.tsx': { max: 1, why: 'the tile’s hue comes from the product’s name' },
 };
 
