@@ -216,10 +216,11 @@ export function ExpenseSheet({ wallets, tree, types, today, baseCurrency, action
         )}
         <div className="field"><label htmlFor="ne-day">اليوم</label><input id="ne-day" name="day" type="date" className="input" value={f.day} max={today} required onChange={(e) => set({ day: e.target.value })} /></div>
         <details>
-          <summary>عمولة وملاحظة</summary>
+          <summary>عمولة وملاحظة وصورة الإيصال</summary>
           <div className="stack mt">
             <div className="field"><label htmlFor="ne-comm">عمولة المحفظة (اختياري)</label><input id="ne-comm" name="commission" className="input" inputMode="decimal" dir="ltr" autoComplete="off" value={f.commission} onChange={(e) => set({ commission: e.target.value })} /></div>
             <div className="field"><label htmlFor="ne-note">ملاحظة</label><input id="ne-note" name="note" className="input" autoComplete="off" value={f.note} onChange={(e) => set({ note: e.target.value })} /></div>
+            <div className="field"><label htmlFor="ne-proof">صورة الإيصال (اختياري)</label><input id="ne-proof" name="proof" type="file" className="input" accept="image/*" /></div>
           </div>
         </details>
         <section aria-label="وين بينزل هالمصروف" className="stack-sm">

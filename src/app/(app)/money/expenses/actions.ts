@@ -17,7 +17,10 @@ const LIST = '/money/expenses';
 export async function createExpenseAction(_prev: ExpenseState, fd: FormData): Promise<ExpenseState> {
   const me = await requirePermission('expenses.create');
   try {
-    const e = await createExpense(db, readExpense(fd), me.id);
+    // the photo of the receipt, when one was taken: kept like a batch's receipt, then named on the expense
+    const file = fd.get('proof');
+    const proof = file instanceof File && file.size > 0 ? { name: file.name, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) } : null;
+    const e = await createExpense(db, { ...readExpense(fd), proof }, me.id);
     revalidatePath(LIST);
     return { ok: true, id: e.id };
   } catch (e) {

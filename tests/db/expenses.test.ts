@@ -189,4 +189,19 @@ describe.runIf(hasDb)('expenses and their split down the levels (real Postgres)'
     const again = await rebuildCurrentMonth(c());
     expect(again.month).toBe(month);
   });
+
+  it('an expense keeps the photo of its receipt (owner, 2/1/2027); a refused expense leaves no photo behind', async () => {
+    const photo = { name: 'إيصال.jpg', mime: 'image/jpeg', bytes: new Uint8Array([255, 216, 255, 224, 1, 2, 3]) };
+    const files0 = await c().proofFile.count();
+    const e = await createExpense(c(), input({ amount: '7', note: 'كهربا', proof: photo }), user);
+    expect(e.proofFileId).not.toBeNull();
+    expect(await c().proofFile.count()).toBe(files0 + 1);
+    const row = (await listExpenses(c(), { take: 50 })).rows.find((r) => r.id === e.id)!;
+    expect([row.hasProof, row.note]).toEqual([true, 'كهربا']);
+    await expect(createExpense(c(), input({ amount: '-1', proof: photo }), user)).rejects.toThrow();
+    await expect(createExpense(c(), input({ amount: '7', proof: { ...photo, mime: 'text/html' } }), user)).rejects.toThrow('صورة');
+    expect(await c().proofFile.count()).toBe(files0 + 1);
+    const plain = await createExpense(c(), input({ amount: '3' }), user);
+    expect(plain.proofFileId).toBeNull();
+  });
 });

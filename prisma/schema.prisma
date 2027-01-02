@@ -719,6 +719,8 @@ model Expense {
   percents      Json?
   occurredOn    DateTime @db.Date
   note          String?
+  /// The photo of the receipt («صورة الإيصال», a proof_file row), when one was taken (migration 0028).
+  proofFileId   String?
   /// ERP · STORE (typed in the order system) · ADS · PAYROLL · TEAM
   source        String   @default("ERP")
   sourceRef     String?
@@ -729,6 +731,7 @@ model Expense {
   @@unique([source, sourceRef])
   @@index([occurredOn])
   @@index([level, countryId, warehouseId, storeId])
+  @@index([proofFileId])
   @@map("expense")
 }
 

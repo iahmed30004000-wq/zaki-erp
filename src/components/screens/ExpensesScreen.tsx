@@ -72,6 +72,7 @@ export function ExpensesScreen({ rows, more, monthLabel, costs, waiting, wallets
                   <p className="note">المستوى: {r.levelLabel} · الطريقة: {r.methodLabel}</p>
                   {r.commission !== '0.000' && <p className="note">عمولة: <bdi dir="ltr">{fig(r.commission)} {r.currencyCode}</bdi></p>}
                   {r.note && <p className="note">{r.note}</p>}
+                  {r.hasProof && <p className="note"><a href={`/api/money/expense-proof/${r.id}`} target="_blank" rel="noreferrer">صورة الإيصال</a></p>}
                   {r.voided && r.voidReason && <p className="note">سبب الإلغاء: {r.voidReason}</p>}
                   <div className="btn-row">
                     {!r.voided && <button type="button" className="btn" onClick={() => open(r)}>كيف انقسم؟</button>}

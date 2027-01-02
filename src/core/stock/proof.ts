@@ -12,7 +12,7 @@ type Client = PrismaClient | Prisma.TransactionClient;
 export const PROOF_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'] as const;
 
 export async function saveProof(client: Client, file: { name: string; mime: string; bytes: Uint8Array }, userId: string | null): Promise<string> {
-  if (!(PROOF_MIMES as readonly string[]).includes(file.mime)) throw new StockError('BAD_INPUT', 'الصورة لازم تكون صورة عادية (jpg أو png أو webp)');
+  if (!(PROOF_MIMES as readonly string[]).includes(file.mime)) throw new StockError('BAD_INPUT', 'الملف لازم يكون صورة عادية من الكاميرا أو المعرض');
   if (file.bytes.length === 0) throw new StockError('BAD_INPUT', 'الملف فاضي');
   const maxKb = await getSetting(client, 'stock.proofMaxKb');
   if (file.bytes.length > maxKb * 1024) throw new StockError('BAD_INPUT', `الصورة كبيرة — الحد الأقصى ${maxKb} كيلو`);
