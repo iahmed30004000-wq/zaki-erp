@@ -45,6 +45,8 @@ export interface NewExpense {
   percents?: Record<string, string> | null;
   day: string;
   note?: string;
+  /** The photo of the receipt, already saved (`saveProof`). */
+  proofFileId?: string | null;
   /** Where it was typed: ERP (default), STORE (the order system), PAYOUT. With `sourceRef` it is unique: the same one is never booked twice. */
   source?: string;
   sourceRef?: string;
@@ -156,6 +158,8 @@ export function createExpense(client: Client, input: NewExpense, userId: string 
     const amount = assertAmount(input.amount, 'المبلغ', { positive: true });
     const commission = input.commission?.trim() ? assertAmount(input.commission, 'العمولة') : '0';
     const day = await assertRealDay(tx, input.day);
+    const proofFileId = input.proofFileId?.trim() || null;
+    if (proofFileId && !(await tx.proofFile.findUnique({ where: { id: proofFileId }, select: { id: true } }))) throw new ExpenseError('BAD_INPUT', 'صورة الإيصال ما انحفظت — جرّب ترفعها مرة تانية');
     const tree = await loadTree(tx);
     const c = await check(tx, tree, input);
 
@@ -182,7 +186,7 @@ export function createExpense(client: Client, input: NewExpense, userId: string 
       data: {
         id, expenseTypeId: type.id, amount, currencyCode: w.currencyCode, walletId: w.id, commission, level: c.level,
         countryId: c.countryId, warehouseId: c.warehouseId, storeId: c.storeId, itemId: c.itemId, method: c.method,
-        percents: c.percents ?? undefined, occurredOn: new Date(`${day}T00:00:00Z`), note: clean(input.note) || null,
+        percents: c.percents ?? undefined, occurredOn: new Date(`${day}T00:00:00Z`), note: clean(input.note) || null, proofFileId,
         source: input.source ?? 'ERP', sourceRef: input.sourceRef ?? null, entryId: entry.id, createdById: userId,
       },
     });
@@ -350,6 +354,8 @@ export interface ExpenseListRow {
   method: Method;
   methodLabel: string;
   note: string | null;
+  /** The photo of the receipt, when one was taken. */
+  proofFileId: string | null;
   source: string;
   voided: boolean;
   voidReason: string | null;
@@ -407,7 +413,7 @@ export async function listExpenses(client: Client, f: ExpenseFilter = {}): Promi
       id: e.id, day: dateToDay(e.occurredOn), typeName: t?.name ?? '—', group: t?.group ?? '', amount: fixed(D(e.amount), 3), commission: fixed(D(e.commission), 3),
       currencyCode: e.currencyCode, walletName: wMap.get(e.walletId) ?? '—', level, levelLabel: LEVEL_LABELS[level],
       where: level === 'GENERAL' ? 'كل البلدان' : node ? nm.get(node) ?? '—' : '—', method: e.method as Method, methodLabel: METHOD_LABELS[e.method as Method] ?? e.method,
-      note: e.note, source: e.source, voided: rev !== undefined, voidReason: rev ?? null, ratePending: waiting.has(e.entryId),
+      note: e.note, proofFileId: e.proofFileId, source: e.source, voided: rev !== undefined, voidReason: rev ?? null, ratePending: waiting.has(e.entryId),
     };
   });
   return { rows, more: list.length > take };

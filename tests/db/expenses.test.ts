@@ -7,6 +7,7 @@ import { rebuildOncePerDay, _resetForTests } from '@/jobs/rebuild-allocations';
 import { D } from '@/core/money/decimal';
 import { dayToDate, todayOf } from '@/core/rates/rates';
 import { createWallet } from '@/core/wallets/wallets';
+import { saveProof } from '@/core/stock/proof';
 import { hasDb, makeDb } from '../helpers/tempdb';
 
 vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32));
@@ -188,5 +189,16 @@ describe.runIf(hasDb)('expenses and their split down the levels (real Postgres)'
     expect(await c().expenseAllocation.count({ where: { month } })).toBeGreaterThan(0);
     const again = await rebuildCurrentMonth(c());
     expect(again.month).toBe(month);
+  });
+
+  it('an expense keeps the photo of its receipt (owner, 2/1/2027), and a photo that was never saved is refused', async () => {
+    const proof = await saveProof(c(), { name: 'إيصال.jpg', mime: 'image/jpeg', bytes: new Uint8Array([255, 216, 255, 224, 1, 2, 3]) }, user);
+    const e = await createExpense(c(), input({ amount: '7', note: 'كهربا', proofFileId: proof }), user);
+    expect(e.proofFileId).toBe(proof);
+    const row = (await listExpenses(c(), { take: 50 })).rows.find((r) => r.id === e.id)!;
+    expect([row.proofFileId, row.note]).toEqual([proof, 'كهربا']);
+    await expect(createExpense(c(), input({ amount: '7', proofFileId: 'no-such-file' }), user)).rejects.toThrow('صورة الإيصال');
+    const plain = await createExpense(c(), input({ amount: '3' }), user);
+    expect(plain.proofFileId).toBeNull();
   });
 });
