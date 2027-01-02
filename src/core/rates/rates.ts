@@ -92,14 +92,17 @@ async function held(client: Client, day: string, code: string): Promise<RateAnsw
 }
 
 /**
- * «سعر قديم» (decision 6 of 26/12): a day with no rate (a weekend, a holiday) reads the newest rate of the `rates.carryMaxDays` days before it (typed
+ * «سعر قديم» (decision 6 of 26/12, narrowed 29/12): a DAY OFF with no rate (`rates.weekendDays`, `rates.holidays`) reads the newest rate of the
+ * `rates.carryMaxDays` days before it (typed
  * before fetched on that day), marked CARRIED with the day it comes from. Nothing is written: every reader (a preview, a check, the posting itself, the
  * statements) gets the same answer for the same day, and a typed or fetched rate for the day wins as soon as it exists (lines already written keep the
- * rate they were written with). Never reaches forward. Null when the owner's switch is off or nothing is close enough. Lines that wait for a rate are
- * never rated by a carried one (`ledger/rating.ts`).
+ * rate they were written with). Never reaches forward. A working day never carries: a currency typed by hand waits for that day's rate, and a fetched
+ * one waits for the fetch (owner, 29/12) — except a currency the owner holds «لحد ما أغيّره» (`rates.holdTyped`, owner 1/1/2027), read by `held` first. Null when the owner's switch is off, the day is a working day, or nothing is close enough.
+ * Lines that wait for a rate are never rated by a carried one (`ledger/rating.ts`).
  */
 async function carried(client: Client, day: string, code: string): Promise<RateAnswer | null> {
   if (!(await getSetting(client, 'rates.carryLastKnown'))) return null;
+  if (!(await isDayOff(client, day))) return null;
   const max = Math.max(0, Math.floor(await getSetting(client, 'rates.carryMaxDays')));
   if (max === 0) return null;
   const from = dayToDate(day);
@@ -109,6 +112,28 @@ async function carried(client: Client, day: string, code: string): Promise<RateA
   const newest = prev.filter((r) => r.date.getTime() === prev[0]!.date.getTime());
   const pick = newest.find((r) => r.kind === 'MANUAL') ?? newest[0]!;
   return { code, day, rate: D(pick.rate), kind: 'CARRIED', from: dateToDay(pick.date) };
+}
+
+/** The owner's list of public holidays, as typed: dates separated by commas or spaces. `bad` is the first that is not a real date (e.g. 2027-02-30). */
+export function parseHolidays(text: string): { days: string[]; bad: string | null } {
+  const parts = text.split(/[\s,،]+/).map((x) => x.trim()).filter(Boolean);
+  const bad = parts.find((d) => !isDay(d) || dateToDay(dayToDate(d)) !== d) ?? null;
+  return { days: [...new Set(parts)].sort(), bad };
+}
+
+/** The owner's days of the week off, as checked on the screen: digits 0 (Sunday) to 6 (Saturday), each once; none at all is allowed. */
+export function cleanWeekend(values: string[]): string {
+  return [...new Set(values.filter((d) => /^[0-6]$/.test(d)))].sort().join(',');
+}
+
+/** The owner's days off: a day of the week in `rates.weekendDays`, or a date in `rates.holidays`. */
+export async function isDayOff(client: Client, day: string): Promise<boolean> {
+  if (!isDay(day)) return false;
+  const weekday = String(dayToDate(day).getUTCDay());
+  const weekend = String(await getSetting(client, 'rates.weekendDays')).split(',').map((x) => x.trim()).filter(Boolean);
+  if (weekend.includes(weekday)) return true;
+  const holidays = String(await getSetting(client, 'rates.holidays')).split(',').map((x) => x.trim()).filter(Boolean);
+  return holidays.includes(day);
 }
 
 export class RateInputError extends Error {}

@@ -21,7 +21,7 @@ export default async function RatesPage() {
   });
   const rows = await rateRows(db, day);
   const histories = new Map(await Promise.all(rows.filter((r) => r.code !== base).map(async (r) => [r.code, await rateHistory(db, r.code, 15)] as const)));
-  const [provider, lastError, autoRating, carryOn, carryDays] = await Promise.all([secretStatus(db, 'rates.providerUrl'), getSetting(db, 'rates.lastError'), getSetting(db, 'rates.rateWaitingByAuto'), getSetting(db, 'rates.carryLastKnown'), getSetting(db, 'rates.carryMaxDays')]);
+  const [provider, lastError, autoRating, carryOn, carryDays, weekend, holidays] = await Promise.all([secretStatus(db, 'rates.providerUrl'), getSetting(db, 'rates.lastError'), getSetting(db, 'rates.rateWaitingByAuto'), getSetting(db, 'rates.carryLastKnown'), getSetting(db, 'rates.carryMaxDays'), getSetting(db, 'rates.weekendDays'), getSetting(db, 'rates.holidays')]);
   return (
     <div className="page">
       <div className="page-head">
@@ -34,7 +34,7 @@ export default async function RatesPage() {
         <div className="page-act">
           {canEdit && <AddCurrencyButton add={addCurrency} primary />}
           {canRules && <Link className="btn" href="/admin/accounting">قواعد الحساب</Link>}
-          {canEdit && <ProviderButton hint={provider.hint} save={saveProvider} refresh={refreshNow} lastError={lastError} autoRating={autoRating} saveAuto={saveAutoRating} carry={{ on: carryOn, days: carryDays }} saveCarry={saveCarry} />}
+          {canEdit && <ProviderButton hint={provider.hint} save={saveProvider} refresh={refreshNow} lastError={lastError} autoRating={autoRating} saveAuto={saveAutoRating} carry={{ on: carryOn, days: carryDays, weekend, holidays }} saveCarry={saveCarry} />}
         </div>
       )}
       <section aria-label="الأسعار">
