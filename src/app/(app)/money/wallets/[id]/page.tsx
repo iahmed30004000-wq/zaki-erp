@@ -12,7 +12,7 @@ import { KIND_LABEL, type WalletKind } from '@/core/wallets/labels';
 import { explainBalance, listMovements } from '@/core/wallets/movements';
 import { BELOW_ZERO_NOTE, isBelowZero } from '@/core/wallets/below-zero';
 import { balanceOf } from '@/core/wallets/wallets';
-import { openingCountAction, recordMovementAction, reverseMovementAction, setWalletActiveAction, updateWalletAction } from '../actions';
+import { joinWalletAction, openingCountAction, recordMovementAction, reverseMovementAction, setWalletActiveAction, updateWalletAction } from '../actions';
 
 // Clarity check. Seen first: the balance, then the last movements, one line each (what, how much, which day) · Behind a tap: a movement's store, rate and commission; «عكس»; the filters; «كيف انحسب؟».
 export default async function WalletPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -69,6 +69,8 @@ export default async function WalletPage({ params, searchParams }: { params: Pro
         move={recordMovementAction}
         update={updateWalletAction.bind(null, id)}
         setActive={setWalletActiveAction.bind(null, id)}
+        join={joinWalletAction.bind(null, id)}
+        joinTargets={(await db.wallet.findMany({ where: { isActive: true, currencyCode: wallet.currencyCode, id: { not: id } }, orderBy: { name: 'asc' }, select: { id: true, name: true } })).map((w) => ({ id: w.id, label: w.name }))}
         opening={openingCountAction.bind(null, id)}
       />
       {wallet.opening && <p className="note">انفتحت برصيد <bdi dir="ltr">{formatDecimalString(String(wallet.opening.countedAmount), 3)}</bdi> بعدّ {wallet.opening.countedByName} بتاريخ <bdi dir="ltr">{wallet.opening.countedAt.toISOString().slice(0, 10)}</bdi>.</p>}

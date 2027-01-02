@@ -13,7 +13,7 @@ import type { WalletKind } from '@/core/wallets/labels';
 import { recordMovement, reverseMovement } from '@/core/wallets/movements';
 import { recordOpeningCount } from '@/core/wallets/opening';
 import { createTransfer, reverseTransfer } from '@/core/wallets/transfers';
-import { createWallet, setWalletActive, setWalletStores, updateWallet } from '@/core/wallets/wallets';
+import { createWallet, joinWallets, setWalletActive, setWalletStores, updateWallet } from '@/core/wallets/wallets';
 
 export interface MoneyState {
   error?: string;
@@ -63,6 +63,12 @@ export async function updateWalletAction(id: string, _prev: MoneyState, fd: Form
 export async function setWalletActiveAction(id: string, active: boolean): Promise<MoneyState> {
   const me = await requirePermission('wallets.manage');
   return run(() => setWalletActive(db, id, active, me.id), [LIST, ONE(id)]);
+}
+
+/** «ضمّها لمحفظة تانية»: two wallets that are one real account; the stores move, this one stops (zero balance only). Nothing of the ledger moves. */
+export async function joinWalletAction(id: string, intoId: string): Promise<MoneyState> {
+  const me = await requirePermission('wallets.manage');
+  return run(() => joinWallets(db, { fromId: id, intoId }, me.id).then(() => undefined), [LIST, ONE(id), ONE(intoId)]);
 }
 
 export async function recordMovementAction(_prev: MoneyState, fd: FormData): Promise<MoneyState> {

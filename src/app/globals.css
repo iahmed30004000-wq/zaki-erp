@@ -685,6 +685,7 @@ section.card[aria-label='المجموع'] .bigfig { font-size: 34px; }
 .stack { display: grid; gap: 14px; }
 .stack-sm { display: grid; gap: 8px; }
 .stack-xs { display: grid; gap: 6px; }
+.by-country { list-style: none; margin: 0; padding: 0; }
 .pt { padding-top: 10px; }
 .mt { margin-top: 10px; }
 .split { border-top: 1px solid var(--sys-border); padding-top: 14px; }

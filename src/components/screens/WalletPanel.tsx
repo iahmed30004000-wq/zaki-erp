@@ -11,7 +11,7 @@ type FormAction = (prev: MoneyState, fd: FormData) => Promise<MoneyState>;
 export interface PanelWallet { id: string; name: string; kind: WalletKind; countryId: string; currencyCode: string; isActive: boolean; storeIds: string[] }
 
 /** What a wallet's page can do: a new movement (the one filled button), edit, the opening count, and the filters. */
-export function WalletPanel({ wallet, stores, countries, today, canManage, canMove, canCount, filters, move, update, setActive, opening }: {
+export function WalletPanel({ wallet, stores, countries, today, canManage, canMove, canCount, filters, move, update, setActive, join, joinTargets = [], opening }: {
   wallet: PanelWallet;
   stores: Opt[];
   countries: Opt[];
@@ -23,6 +23,8 @@ export function WalletPanel({ wallet, stores, countries, today, canManage, canMo
   move: FormAction;
   update: FormAction;
   setActive: (active: boolean) => Promise<MoneyState>;
+  join?: (intoId: string) => Promise<MoneyState>;
+  joinTargets?: Opt[];
   opening: FormAction;
 }) {
   const [sheet, setSheet] = useState<'move' | 'edit' | 'opening' | 'filters' | null>(null);
@@ -38,7 +40,7 @@ export function WalletPanel({ wallet, stores, countries, today, canManage, canMo
         {canCount && <button type="button" className="btn" onClick={() => setSheet('opening')}>رصيد افتتاحي</button>}
       </div>
       {sheet === 'move' && <NewMovementSheet wallets={[walletOpt]} countries={countries} today={today} walletId={wallet.id} action={move} onClose={close} />}
-      {sheet === 'edit' && <EditSheet wallet={wallet} stores={stores} countries={countries} update={update} setActive={setActive} onClose={close} />}
+      {sheet === 'edit' && <EditSheet wallet={wallet} stores={stores} countries={countries} update={update} setActive={setActive} join={join} joinTargets={joinTargets} onClose={close} />}
       {sheet === 'opening' && <OpeningSheet today={today} action={opening} onClose={close} currencyCode={wallet.currencyCode} />}
       {sheet === 'filters' && (
         <Sheet title="فلاتر الحركات" onClose={close}>
@@ -79,14 +81,18 @@ export function WalletPanel({ wallet, stores, countries, today, canManage, canMo
   );
 }
 
-function EditSheet({ wallet, stores, countries, update, setActive, onClose }: {
+function EditSheet({ wallet, stores, countries, update, setActive, join, joinTargets, onClose }: {
   wallet: PanelWallet;
   stores: Opt[];
   countries: Opt[];
   update: FormAction;
   setActive: (active: boolean) => Promise<MoneyState>;
+  join?: (intoId: string) => Promise<MoneyState>;
+  joinTargets: Opt[];
   onClose: () => void;
 }) {
+  const [into, setInto] = useState(joinTargets[0]?.id ?? '');
+  const [sure, setSure] = useState(false);
   const [state, act, pending] = useActionState<MoneyState, FormData>(async (p, fd) => {
     const r = await update(p, fd);
     if (r.ok) onClose();
@@ -127,6 +133,26 @@ function EditSheet({ wallet, stores, countries, update, setActive, onClose }: {
         })}>{wallet.isActive ? 'وقّفها' : 'رجّعها'}</button>
       </div>
       {stopErr && <p className="err" role="alert">{stopErr}</p>}
+      {join && wallet.isActive && joinTargets.length > 0 && (
+        <div className="stack-sm split">
+          <p className="note">إذا هالمحفظة وغيرها حساب واحد بالحقيقة: متاجرها بتنتقل للتانية وهي بتوقف (لازم رصيدها صفر). الحركات القديمة بتضل مكانها.</p>
+          <div className="field"><label htmlFor="ew-into">ضمّها لـ</label><select id="ew-into" className="select" value={into} onChange={(e) => setInto(e.target.value)}>{joinTargets.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></div>
+          {!sure ? (
+            <button type="button" className="btn" disabled={!into} onClick={() => setSure(true)}>ضمّها</button>
+          ) : (
+            <>
+              <p className="err" role="status">متأكد؟ هالمحفظة بتوقف ومتاجرها بتروح لـ«{joinTargets.find((t) => t.id === into)?.label}»، و«رجّعها» ما بيرجّع المتاجر.</p>
+              <div className="btn-row">
+                <button type="button" className="btn btn-danger" disabled={busy} onClick={() => start(async () => {
+                  const r = await join(into);
+                  if (r.error) { setStopErr(r.error); setSure(false); } else onClose();
+                })}>إي، ضمّها</button>
+                <button type="button" className="btn" onClick={() => setSure(false)}>لا</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </Sheet>
   );
 }

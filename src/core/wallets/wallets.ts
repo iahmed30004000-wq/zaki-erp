@@ -139,6 +139,9 @@ export interface WalletRow {
   balance: string;
   /// Only under a country or store filter: the sum of the lines tagged with it («حركة المتجر على هالمحفظة»).
   filtered: string | null;
+  /// One real account may serve several countries (owner, 2/1/2027): its countries (home, its stores', and any its lines carry), each with the
+  /// balance its lines hold, in the wallet's currency. Lines with no country are under the home country. They add up to `balance`.
+  countries: { id: string; name: string; balance: string }[];
 }
 
 /** The wallets a filter shows, each with its real balance and — under a filter — the movement that filter holds. */
@@ -148,7 +151,12 @@ export async function listWallets(client: Client, f: WalletFilter): Promise<Wall
   if (f.currencyCode) where.currencyCode = normCode(f.currencyCode);
   if (f.kind) where.kind = f.kind;
   const rows = await client.wallet.findMany({ where, orderBy: { name: 'asc' }, include: { stores: true } });
-  const storeNames = new Map((await client.storeMirror.findMany({ select: { id: true, name: true } })).map((s) => [s.id, s.name]));
+  const stores = await client.storeMirror.findMany({ select: { id: true, name: true, countryId: true } });
+  const storeNames = new Map(stores.map((s) => [s.id, s.name]));
+  const storeCountry = new Map(stores.map((s) => [s.id, s.countryId]));
+  const countryNames = new Map((await client.country.findMany({ select: { id: true, name: true } })).map((c) => [c.id, c.name]));
+  // the balance of every wallet split by the country its lines carry, in one read
+  const byCountry = await client.journalLine.groupBy({ by: ['walletId', 'countryId', 'currencyCode'], where: { account: 'WALLET', walletId: { in: rows.map((w) => w.id) } }, _sum: { amount: true } });
   const out: WalletRow[] = [];
   for (const w of rows) {
     const balance = await balanceOf(client, w);
@@ -166,9 +174,60 @@ export async function listWallets(client: Client, f: WalletFilter): Promise<Wall
     out.push({
       id: w.id, name: w.name, currencyCode: w.currencyCode, kind: w.kind as WalletKind, countryId: w.countryId, isActive: w.isActive,
       stores: w.stores.map((s) => ({ id: s.storeId, name: storeNames.get(s.storeId) ?? '—' })), balance, filtered,
+      countries: countriesOf(w, byCountry.filter((g) => g.walletId === w.id && g.currencyCode === w.currencyCode), storeCountry, countryNames),
     });
   }
   return out;
+}
+
+/** A wallet's countries with the balance each holds: the home country first, then the rest by name. Only in the wallet's own currency (its lines are). */
+function countriesOf(
+  w: { countryId: string; currencyCode: string; stores: { storeId: string }[] },
+  groups: { countryId: string | null; _sum: { amount: Prisma.Decimal | null } }[],
+  storeCountry: Map<string, string | null>,
+  names: Map<string, string>,
+): WalletRow['countries'] {
+  const sums = new Map<string, Dec>();
+  const add = (id: string, v: Dec) => sums.set(id, (sums.get(id) ?? ZERO).plus(v));
+  add(w.countryId, ZERO);
+  for (const s of w.stores) { const c = storeCountry.get(s.storeId); if (c && names.has(c)) add(c, ZERO); }
+  for (const g of groups) add(g.countryId ?? w.countryId, g._sum.amount ? D(g._sum.amount) : ZERO);
+  return [...sums]
+    .map(([id, v]) => ({ id, name: names.get(id) ?? '—', balance: fixed(v, 3) }))
+    .sort((a, b) => (a.id === w.countryId ? -1 : b.id === w.countryId ? 1 : a.name.localeCompare(b.name, 'ar')));
+}
+
+/**
+ * «ضمّها لمحفظة تانية» (owner, 2/1/2027): two wallets that are one real account become one. The stores of the first move to the second and the first
+ * is stopped — only when its balance is zero (move the money first with a transfer). Nothing of the ledger is merged or moved: every movement keeps its
+ * wallet, and the stopped one stays readable.
+ */
+export function joinWallets(client: Client, input: { fromId: string; intoId: string }, userId: string | null) {
+  return inTx(client, async (tx) => {
+    if (input.fromId === input.intoId) throw new WalletError('BAD_INPUT', 'اختار محفظة تانية');
+    // both rows locked in one order, so two joins the other way round cannot both pass
+    await tx.$executeRaw`SELECT id FROM wallet WHERE id IN (${input.fromId}, ${input.intoId}) ORDER BY id FOR UPDATE`;
+    const [from, into] = await Promise.all([
+      tx.wallet.findUnique({ where: { id: input.fromId }, include: { stores: true } }),
+      tx.wallet.findUnique({ where: { id: input.intoId }, include: { stores: true } }),
+    ]);
+    if (!from || !into) throw new WalletError('NOT_FOUND', 'المحفظة مو موجودة');
+    if (!from.isActive || !into.isActive) throw new WalletError('NOT_ALLOWED', 'المحفظتين لازم يكونوا شغّالين');
+    if (from.currencyCode !== into.currencyCode) throw new WalletError('BAD_INPUT', `«${from.name}» بـ${from.currencyCode} و«${into.name}» بـ${into.currencyCode} — الحساب الواحد إلو عملة وحدة`);
+    const bal = D((await walletBalance(tx, from.id))[from.currencyCode] ?? '0');
+    if (!bal.isZero()) throw new WalletError('HAS_BALANCE', `«${from.name}» فيها ${fixed(bal, 3)} ${from.currencyCode} — حوّلها لـ«${into.name}» أول، وبعدين ضمّها`);
+    const have = new Set(into.stores.map((s) => s.storeId));
+    const moving = from.stores.map((s) => s.storeId);
+    const add = moving.filter((s) => !have.has(s));
+    if (add.length) await tx.walletStoreLink.createMany({ data: add.map((storeId) => ({ walletId: into.id, storeId })) });
+    if (moving.length) await tx.walletStoreLink.deleteMany({ where: { walletId: from.id } });
+    await tx.wallet.update({ where: { id: from.id }, data: { isActive: false } });
+    await audit(tx, { userId, action: 'wallet.join', entity: 'Wallet', entityId: from.id, before: { stores: moving, isActive: true }, after: { into: into.id, stores: [], isActive: false } });
+    if (add.length) await audit(tx, { userId, action: 'wallet.stores', entity: 'Wallet', entityId: into.id, before: { stores: [...have] }, after: { stores: [...have, ...add], joinedFrom: from.id } });
+    await mirrorWallet(tx, into.id);
+    await mirrorWallet(tx, from.id);
+    return { into: into.id, moved: add.length };
+  });
 }
 
 export interface Totals {
