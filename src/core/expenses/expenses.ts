@@ -18,6 +18,8 @@ import { assertAmount, assertRealDay } from '../wallets/dates';
 import { type AllocRow, type Basis, type ExpenseInput, type Level, type Method, type RowLevel, type Tree, allocate, firstChildren } from './allocate';
 import { loadBasis } from './basis';
 import { ExpenseError } from './errors';
+import { StockError } from '../stock/errors';
+import { saveProof } from '../stock/proof';
 import { loadTree } from './tree';
 import { baseOf as lineBase } from '../ledger/unrated';
 
@@ -45,8 +47,8 @@ export interface NewExpense {
   percents?: Record<string, string> | null;
   day: string;
   note?: string;
-  /** The photo of the receipt, already saved (`saveProof`). */
-  proofFileId?: string | null;
+  /** The photo of the receipt as sent: saved inside the expense's own transaction, only once every check passed (a refused expense leaves no photo). */
+  proof?: { name: string; mime: string; bytes: Uint8Array } | null;
   /** Where it was typed: ERP (default), STORE (the order system), PAYOUT. With `sourceRef` it is unique: the same one is never booked twice. */
   source?: string;
   sourceRef?: string;
@@ -158,8 +160,6 @@ export function createExpense(client: Client, input: NewExpense, userId: string 
     const amount = assertAmount(input.amount, 'المبلغ', { positive: true });
     const commission = input.commission?.trim() ? assertAmount(input.commission, 'العمولة') : '0';
     const day = await assertRealDay(tx, input.day);
-    const proofFileId = input.proofFileId?.trim() || null;
-    if (proofFileId && !(await tx.proofFile.findUnique({ where: { id: proofFileId }, select: { id: true } }))) throw new ExpenseError('BAD_INPUT', 'صورة الإيصال ما انحفظت — جرّب ترفعها مرة تانية');
     const tree = await loadTree(tx);
     const c = await check(tx, tree, input);
 
@@ -181,6 +181,15 @@ export function createExpense(client: Client, input: NewExpense, userId: string 
     }
     // Fix 1c: a wallet whose currency has no rate for the day does not refuse the expense — its two lines are written unrated (the wallet is true in its own currency at once),
     // and the expense is spread over the tree when the rate is typed (the rating pass rebuilds its month)
+    let proofFileId: string | null = null;
+    if (input.proof && input.proof.bytes.length > 0) {
+      try {
+        proofFileId = await saveProof(tx, input.proof, userId);
+      } catch (e) {
+        if (e instanceof StockError) throw new ExpenseError('BAD_INPUT', e.message);
+        throw e;
+      }
+    }
     const { entry } = await post(tx, { key: `expense:${id}`, occurredOn: day, docType: 'EXPENSE', docId: id, memo: clean(input.note) || undefined, createdById: userId, lines, allowUnrated: true });
     const row = await tx.expense.create({
       data: {
@@ -354,8 +363,8 @@ export interface ExpenseListRow {
   method: Method;
   methodLabel: string;
   note: string | null;
-  /** The photo of the receipt, when one was taken. */
-  proofFileId: string | null;
+  /** A photo of the receipt was taken (served by the expense's id, never by the file's). */
+  hasProof: boolean;
   source: string;
   voided: boolean;
   voidReason: string | null;
@@ -413,7 +422,7 @@ export async function listExpenses(client: Client, f: ExpenseFilter = {}): Promi
       id: e.id, day: dateToDay(e.occurredOn), typeName: t?.name ?? '—', group: t?.group ?? '', amount: fixed(D(e.amount), 3), commission: fixed(D(e.commission), 3),
       currencyCode: e.currencyCode, walletName: wMap.get(e.walletId) ?? '—', level, levelLabel: LEVEL_LABELS[level],
       where: level === 'GENERAL' ? 'كل البلدان' : node ? nm.get(node) ?? '—' : '—', method: e.method as Method, methodLabel: METHOD_LABELS[e.method as Method] ?? e.method,
-      note: e.note, proofFileId: e.proofFileId, source: e.source, voided: rev !== undefined, voidReason: rev ?? null, ratePending: waiting.has(e.entryId),
+      note: e.note, hasProof: !!e.proofFileId, source: e.source, voided: rev !== undefined, voidReason: rev ?? null, ratePending: waiting.has(e.entryId),
     };
   });
   return { rows, more: list.length > take };

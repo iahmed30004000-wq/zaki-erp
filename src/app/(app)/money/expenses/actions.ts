@@ -5,8 +5,6 @@ import { requirePermission } from '@/core/auth/guard';
 import { db } from '@/core/db';
 import { type Preview, type TreeRow, createExpense, explainExpense, previewExpense, voidExpense } from '@/core/expenses/expenses';
 import { readExpense, sentence, text } from '@/core/expenses/form';
-import { StockError } from '@/core/stock/errors';
-import { saveProof } from '@/core/stock/proof';
 
 export interface ExpenseState {
   error?: string;
@@ -21,12 +19,12 @@ export async function createExpenseAction(_prev: ExpenseState, fd: FormData): Pr
   try {
     // the photo of the receipt, when one was taken: kept like a batch's receipt, then named on the expense
     const file = fd.get('proof');
-    const proofFileId = file instanceof File && file.size > 0 ? await saveProof(db, { name: file.name, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) }, me.id) : null;
-    const e = await createExpense(db, { ...readExpense(fd), proofFileId }, me.id);
+    const proof = file instanceof File && file.size > 0 ? { name: file.name, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) } : null;
+    const e = await createExpense(db, { ...readExpense(fd), proof }, me.id);
     revalidatePath(LIST);
     return { ok: true, id: e.id };
   } catch (e) {
-    const s = sentence(e) ?? (e instanceof StockError ? e.message : null);
+    const s = sentence(e);
     if (s) return { error: s };
     throw e;
   }
