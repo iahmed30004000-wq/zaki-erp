@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enqueueFullMirror } from '@/core/links/mirror';
-import { setWalletActive, setWalletStores, updateWallet, createWallet } from '@/core/wallets/wallets';
+import { joinWallets, setWalletActive, setWalletStores, updateWallet, createWallet } from '@/core/wallets/wallets';
 import { hasDb, makeDb } from '../helpers/tempdb';
 
 vi.stubEnv('ENCRYPTION_KEY', 'ab'.repeat(32));
@@ -55,5 +55,19 @@ describe.runIf(hasDb)('the wallets and expense types go to the order system thro
     const full = rows.at(-1)!.body as { wallets: { store_ids: string[] }[] };
     expect(full.wallets.every((w) => !w.store_ids.includes('sm-b'))).toBe(true);
     expect(full.wallets.some((w) => w.store_ids.includes('sm-a'))).toBe(true);
+  });
+
+  it('after «ضمّها لمحفظة تانية» the order system is told, in order: the wallet kept with the stores it gained, then the joined one stopped with no store', async () => {
+    await c().storeMirror.update({ where: { id: 'sm-b' }, data: { goneAt: null } });
+    const kept = await createWallet(c(), { name: 'الحساب الأصلي', currencyCode: 'JOD', kind: 'BANK', countryId: jo, storeIds: ['sm-a'] }, null);
+    const twin = await createWallet(c(), { name: 'نفس الحساب', currencyCode: 'JOD', kind: 'BANK', countryId: jo, storeIds: ['sm-b'] }, null);
+    const before = (await sent()).length;
+    await joinWallets(c(), { fromId: twin.id, intoId: kept.id }, null);
+    const calls = (await sent()).slice(before) as { wallets: { id: string; store_ids: string[]; is_active: boolean }[] }[];
+    expect(calls).toHaveLength(2);
+    expect(calls[0]!.wallets).toEqual([expect.objectContaining({ id: kept.id, store_ids: ['sm-a', 'sm-b'], is_active: true })]);
+    expect(calls[1]!.wallets).toEqual([expect.objectContaining({ id: twin.id, store_ids: [], is_active: false })]);
+    const rows = await c().outbox.findMany({ where: { orderingKey: 'mirror:wallets' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+    expect(rows.slice(-2).every((r) => r.orderingKey === 'mirror:wallets')).toBe(true);
   });
 });

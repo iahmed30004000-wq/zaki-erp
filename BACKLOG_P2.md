@@ -232,5 +232,5 @@ Each line: what · where it was seen · why it was not done now.
 
 ## 2/1/2027 (the owner's money order)
 - **A movement posted while a wallet is being stopped or joined** can still leave a stopped wallet holding a balance: the posting code never locks the wallet row (older than the join; `setWalletActive` has it too). The posters would take `FOR SHARE` on the wallet.
-- **«ضمّها لمحفظة تانية»:** a receipt of the order system already on its way to the joined (now stopped) wallet is refused «موقوفة» and waits for a decision. No test yet checks the order system's mirror after a join (target with its stores, source inactive with none).
+- **«ضمّها لمحفظة تانية»:** a receipt of the order system already on its way to the joined (now stopped) wallet is refused «موقوفة» and waits for a decision.
 - **«بانتظار الاستلام»** (receipts typed in the ERP, a rate typed when the wallet's currency differs) waits for the order system to stop sending its own approvals; built after it, or the money would count twice.
